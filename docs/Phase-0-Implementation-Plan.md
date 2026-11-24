@@ -10,7 +10,7 @@ Create a clean, testable foundation that runs the web and collaboration processe
 
 | ID | Question | Recommendation | Reason |
 |---|---|---|---|
-| D1 | Product name? | Keep **DocSpace** as the working name, set in one configuration value, and settle it before Phase 19. | A rename stays cheap. ONLYOFFICE DocSpace exists, so check trademarks before release. |
+| D1 | Product name? | **Scribehall**, set in one configuration value (`src/config/product.ts`). | Chosen by the owner's request on 2026-11-24, replacing the working name DocSpace. Do a trademark check before release. |
 | D2 | Runtime? | **Node 26**, pinned in `.nvmrc`. | Matches `restaurant-operations`; installed here as 26.13.0. |
 | D3 | One package or a workspace? | **One npm package, two entry points.** | Both processes share the same modules and permission rules. |
 | D4 | Local ports? | Web **3100**, collaboration **3101**, PostgreSQL **5433**, all on loopback. | `restaurant-operations` uses 5432 and Next.js defaults to 3000, so both projects can run together. |
@@ -64,7 +64,7 @@ Sign-in, tables, permissions, pages, editor, files, AWS, and empty placeholder f
 - **Integration:** `SELECT 1` through the database layer; two Yjs clients exchange an edit through the collaboration process; an unknown document is refused; production mode refuses every document.
 - **Browser:** the start page shows the product name and both processes healthy.
 
-Integration tests use `TEST_DATABASE_URL`, an isolated `docspace_test` database. Test tooling refuses a database that isn't on loopback or whose name doesn't end in `_test`.
+Integration tests use `TEST_DATABASE_URL`, an isolated `scribehall_test` database. Test tooling refuses a database that isn't on loopback or whose name doesn't end in `_test`.
 
 ## Validation checklist
 

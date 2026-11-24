@@ -15,21 +15,21 @@ jobs:
       postgres:
         image: postgres:17-alpine
         env:
-          POSTGRES_DB: docspace
-          POSTGRES_USER: docspace_app
+          POSTGRES_DB: scribehall
+          POSTGRES_USER: scribehall_app
           POSTGRES_PASSWORD: ci_only_password
         ports:
           - 5433:5432
         options: >-
-          --health-cmd "pg_isready -U docspace_app -d docspace"
+          --health-cmd "pg_isready -U scribehall_app -d scribehall"
           --health-interval 5s
           --health-timeout 5s
           --health-retries 10
     # Throwaway credentials for the service above, which exists only for this job.
     env:
       APP_BASE_URL: http://127.0.0.1:3100
-      DATABASE_URL: postgresql://docspace_app:ci_only_password@127.0.0.1:5433/docspace
-      TEST_DATABASE_URL: postgresql://docspace_app:ci_only_password@127.0.0.1:5433/docspace_test
+      DATABASE_URL: postgresql://scribehall_app:ci_only_password@127.0.0.1:5433/scribehall
+      TEST_DATABASE_URL: postgresql://scribehall_app:ci_only_password@127.0.0.1:5433/scribehall_test
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7

@@ -4,7 +4,7 @@ import { parseEnv } from "./env";
 import { assertSafeTestDatabaseUrl } from "./test-database-url";
 
 const valid = {
-  DATABASE_URL: "postgresql://user:secret-value@127.0.0.1:5433/docspace",
+  DATABASE_URL: "postgresql://user:secret-value@127.0.0.1:5433/scribehall",
   APP_BASE_URL: "http://127.0.0.1:3100",
 };
 
@@ -18,7 +18,7 @@ describe("parseEnv", () => {
   });
 
   it.each([
-    ["DATABASE_URL", "mysql://user@localhost/docspace"],
+    ["DATABASE_URL", "mysql://user@localhost/scribehall"],
     ["APP_BASE_URL", "not a url"],
     ["COLLAB_PORT", "70000"],
     ["NODE_ENV", "staging"],
@@ -41,14 +41,14 @@ describe("parseEnv", () => {
 describe("assertSafeTestDatabaseUrl", () => {
   it("accepts a loopback database ending in _test", () => {
     expect(() =>
-      assertSafeTestDatabaseUrl("postgresql://u:p@127.0.0.1:5433/docspace_test"),
+      assertSafeTestDatabaseUrl("postgresql://u:p@127.0.0.1:5433/scribehall_test"),
     ).not.toThrow();
   });
 
   it.each([
-    "postgresql://u:p@db.example.com/docspace_test",
-    "postgresql://u:p@127.0.0.1/docspace",
-    "postgresql://u:p@127.0.0.1/docspace_test?host=db.example.com",
+    "postgresql://u:p@db.example.com/scribehall_test",
+    "postgresql://u:p@127.0.0.1/scribehall",
+    "postgresql://u:p@127.0.0.1/scribehall_test?host=db.example.com",
   ])("refuses %s", (url) => {
     expect(() => assertSafeTestDatabaseUrl(url)).toThrow();
   });

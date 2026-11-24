@@ -1,2 +1,2 @@
-/** The working product name. Change it here only (Phase 0 decision D1). */
-export const PRODUCT_NAME = "DocSpace";
+/** The product name. Change it here only. */
+export const PRODUCT_NAME = "Scribehall";

@@ -1,6 +1,6 @@
-# DocSpace
+# Scribehall
 
-DocSpace (working name) is a self-hosted, open source place for teams to document and share information. Pages live in spaces, spaces belong to Strategic Business Units (SBUs) or to one user, and several people can edit a page at once.
+Scribehall is a self-hosted, open source place for teams to document and share information. Pages live in spaces, spaces belong to Strategic Business Units (SBUs) or to one user, and several people can edit a page at once.
 
 **Status: approved by the owner, 2026-11-24.**
 

@@ -1,4 +1,4 @@
-# DocSpace
+# Scribehall
 
 Self-hosted, open source team documentation with Confluence-like features. `README.md` is the architecture contract, `docs/Feature-Walkthrough.md` holds approved features and `docs/Roadmap.md` the phases. Read the relevant parts of all three before working.
 
@@ -40,7 +40,7 @@ npm run dev                   # web 3100 and collaboration 3101
 npm run lint
 npm run typecheck
 npm run test:unit
-npm run test:integration      # recreates docspace_test
+npm run test:integration      # recreates scribehall_test
 npm run test:e2e              # stop npm run dev first
 npm run build
 npm run db:generate
