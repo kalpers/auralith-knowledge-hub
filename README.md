@@ -97,7 +97,7 @@ Access is decided in one place, the `permissions` module. A user can act on a pa
 - `snake_case` names, UUID primary keys, `TIMESTAMPTZ` for instants.
 - `organization_id` on organization-owned tables.
 - Constrained strings instead of native enums for lifecycle states.
-- Generated, reviewed migrations only. Applied migrations are never edited.
+- Generated, reviewed migrations only. SQL that Drizzle can't express, such as triggers, uses `drizzle-kit generate --custom`. Applied migrations are never edited.
 
 ## 9. Errors and logging
 
@@ -116,4 +116,4 @@ An SBU admin creates a space. Two editors write a page together and see each oth
 
 ## 11. Local setup
 
-Needs Node 26 and Docker. Copy `.env.example` to `.env`, replace `change_me`, then run `npm ci`, `docker compose up -d --wait` and `npm run dev`. Open http://127.0.0.1:3100.
+Needs Node 26 and Docker. Copy `.env.example` to `.env`, replace `change_me`, then run `npm ci`, `docker compose up -d --wait`, `npm run db:migrate`, `npm run db:seed` and `npm run dev`. Open http://127.0.0.1:3100.

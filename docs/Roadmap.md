@@ -5,7 +5,7 @@
 | Phase | Name | Feature areas |
 |---|---|---|
 | 0 | Project bootstrap, with both processes running | None |
-| 1 | Database foundation: conventions, transactions, errors, outbox, idempotency, audit table, seeds | 13.7 (table) |
+| 1 | Database foundation: conventions, minimal organization table, transactions, errors, outbox, idempotency, audit table, seeds | 13.7 (table) |
 | 2 | Organization, accounts and sign-in: first admin, invitations, passwords, two-step, SMTP | 13.1 to 13.6 |
 | 3 | SBUs, groups, spaces and the permission engine | 1.1 to 1.4, 1.7, 10.1 to 10.3, 10.8 |
 | 4 | Pages and tree: titles, slugs, trash, page restrictions, moves and copies in a space, basic editor and publishing | 2.1 to 2.3, 2.5 to 2.7, 2.11 to 2.13, 10.4 to 10.7 |

@@ -40,6 +40,16 @@ jobs:
       - run: npm audit --omit=dev
       - run: npm run lint
       - run: npm run typecheck
+      - name: Migrations match the schema
+        run: |
+          npm run db:generate
+          test -z "$(git status --porcelain drizzle)"
+      - name: Migrate and seed, twice
+        run: |
+          npm run db:migrate
+          npm run db:seed
+          npm run db:migrate
+          npm run db:seed
       - run: npm run test:unit
       - run: npm run test:integration
       - run: npm run build

@@ -1,13 +1,12 @@
 import { getEnv } from "@/config/env";
 import { PRODUCT_NAME } from "@/config/product";
-import { getDatabase } from "@/db";
 import { isCollaborationHealthy, isDatabaseHealthy } from "@/infrastructure/health/check-health";
 
 export const dynamic = "force-dynamic";
 
 export default async function StartPage() {
   const [database, collaboration] = await Promise.all([
-    isDatabaseHealthy(getDatabase),
+    isDatabaseHealthy(),
     isCollaborationHealthy(getEnv().COLLAB_INTERNAL_URL),
   ]);
 

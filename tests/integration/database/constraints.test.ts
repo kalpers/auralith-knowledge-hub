@@ -1,0 +1,84 @@
+import { randomUUID } from "node:crypto";
+
+import { sql, type SQL } from "drizzle-orm";
+import { beforeAll, expect, it } from "vitest";
+
+import { getDatabase } from "@/db";
+import { auditEvents, organizations, outboxEvents } from "@/db/schema";
+
+import { getTestOrganizationId } from "../../helpers/organization";
+
+let organizationId: string;
+beforeAll(async () => {
+  organizationId = await getTestOrganizationId();
+});
+
+async function failure(work: PromiseLike<unknown>) {
+  const error = await Promise.resolve(work).then(
+    () => undefined,
+    (caught: Error) => caught.cause as { code: string; constraint_name?: string },
+  );
+  return { code: error?.code, constraint: error?.constraint_name };
+}
+
+const audit = (values: object) =>
+  getDatabase()
+    .insert(auditEvents)
+    .values({
+      organizationId,
+      event: "organization.created",
+      actorType: "system",
+      targetType: "organization",
+      targetId: organizationId,
+      details: {},
+      ...values,
+    });
+
+const outbox = (values: object) =>
+  getDatabase()
+    .insert(outboxEvents)
+    .values({ organizationId, event: "test.sent", payload: {}, ...values });
+
+it("refuses a second organization", async () => {
+  expect(await failure(getDatabase().insert(organizations).values({ name: "Second" }))).toEqual({
+    code: "23505",
+    constraint: "organizations_singleton_unique",
+  });
+  expect(
+    await failure(getDatabase().insert(organizations).values({ name: "Second", singleton: false })),
+  ).toEqual({ code: "23514", constraint: "organizations_singleton_check" });
+});
+
+it.each([
+  [{ actorType: "robot" }, "audit_events_actor_type_check"],
+  [{ actorType: "user" }, "audit_events_actor_user_check"],
+  [{ actorUserId: randomUUID() }, "audit_events_actor_user_check"],
+])("refuses audit values %j", async (values, constraint) => {
+  expect(await failure(audit(values))).toEqual({ code: "23514", constraint });
+});
+
+it.each([
+  [{ status: "lost" }, "outbox_events_status_check"],
+  [{ status: "processing" }, "outbox_events_lease_check"],
+  [{ status: "processing", leaseToken: randomUUID() }, "outbox_events_lease_check"],
+  [{ leaseToken: randomUUID() }, "outbox_events_lease_check"],
+  [{ leaseExpiresAt: new Date() }, "outbox_events_lease_check"],
+  [{ status: "delivered" }, "outbox_events_delivered_check"],
+  [{ deliveredAt: new Date() }, "outbox_events_delivered_check"],
+  [{ attempts: -1 }, "outbox_events_attempts_check"],
+])("refuses outbox values %j", async (values, constraint) => {
+  expect(await failure(outbox(values))).toEqual({ code: "23514", constraint });
+});
+
+it.each<[string, SQL]>([
+  ["update", sql`update audit_events set event = 'changed'`],
+  ["delete", sql`delete from audit_events`],
+  ["truncate", sql`truncate audit_events`],
+  ["cascading truncate", sql`truncate organizations cascade`],
+])("refuses %s of audit rows", async (_name, statement) => {
+  const rows = () => getDatabase().select().from(auditEvents);
+  const before = await rows();
+  expect(before.length).toBeGreaterThan(0);
+  expect((await failure(getDatabase().execute(statement))).code).toBe("23001");
+  expect(await rows()).toEqual(before);
+});

@@ -31,6 +31,17 @@ const envSchema = z.object({
 
 export type Env = z.infer<typeof envSchema>;
 
+/** Holds the names of the invalid variables, which are safe to log, never their values. */
+export class ConfigurationError extends Error {
+  constructor(
+    message: string,
+    readonly variables: string[],
+  ) {
+    super(message);
+    this.name = "ConfigurationError";
+  }
+}
+
 /** Validates configuration. Error messages name variables, never their values. */
 export function parseEnv(source: Record<string, string | undefined>): Env {
   const result = envSchema.safeParse(source);
@@ -39,7 +50,10 @@ export function parseEnv(source: Record<string, string | undefined>): Env {
     const problems = result.error.issues.map(
       (issue) => `  ${issue.path.join(".")}: ${issue.message}`,
     );
-    throw new Error(`Invalid environment configuration:\n${problems.join("\n")}`);
+    throw new ConfigurationError(
+      `Invalid environment configuration:\n${problems.join("\n")}`,
+      result.error.issues.map((issue) => issue.path.join(".")),
+    );
   }
 
   return result.data;

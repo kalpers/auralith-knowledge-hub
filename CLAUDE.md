@@ -22,7 +22,7 @@ Self-hosted, open source team documentation with Confluence-like features. `READ
 - No raw HTML or scripts in content. Validate content on the server.
 - Multi-step changes run in one transaction, with no network calls inside. Notifications and email go through the outbox.
 - React components never touch Drizzle. Route handlers stay thin. `process.env` is read only in `src/config/`.
-- Generated, reviewed migrations only. Never edit an applied migration or use schema push.
+- Generated, reviewed migrations only, using `drizzle-kit generate --custom` for SQL Drizzle can't express. Never edit an applied migration or use schema push.
 - Use only free packages with licenses compatible with AGPL-3.0. No paid Tiptap extensions.
 - Original design and text. No Atlassian branding, icons or copy.
 - Never log or audit passwords, tokens, secrets or page content. Never commit secrets.
@@ -45,5 +45,6 @@ npm run test:e2e              # stop npm run dev first
 npm run build
 npm run db:generate
 npm run db:migrate
+npm run db:seed               # creates the organization once
 ```
 To run browser tests against the production build as CI does: `npm run build`, then set `CI=1` and run `npm run test:e2e`.
