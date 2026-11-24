@@ -1,0 +1,57 @@
+{
+  "name": "docspace",
+  "version": "0.0.0",
+  "description": "Self-hosted team documentation",
+  "private": true,
+  "license": "AGPL-3.0-only",
+  "engines": {
+    "node": ">=26"
+  },
+  "scripts": {
+    "dev": "concurrently -k -n web,collab \"npm:dev:web\" \"npm:dev:collab\"",
+    "dev:web": "next dev -H 127.0.0.1 -p 3100",
+    "dev:collab": "tsx watch src/collaboration-server/main.ts --development",
+    "build": "next build",
+    "start:web": "next start -H 127.0.0.1 -p 3100",
+    "start:collab": "tsx src/collaboration-server/main.ts",
+    "lint": "eslint .",
+    "typecheck": "next typegen && tsc --noEmit",
+    "test": "vitest run --project unit --project integration",
+    "test:unit": "vitest run --project unit",
+    "test:integration": "vitest run --project integration",
+    "test:e2e": "playwright test",
+    "db:generate": "drizzle-kit generate",
+    "db:migrate": "drizzle-kit migrate"
+  },
+  "dependencies": {
+    "@hocuspocus/server": "4.9.0",
+    "@next/env": "16.4.6",
+    "drizzle-orm": "0.45.4",
+    "next": "16.4.6",
+    "postgres": "4.1.1",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "tsx": "4.23.15",
+    "y-protocols": "1.0.7",
+    "yjs": "13.6.33",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@hocuspocus/provider": "4.9.0",
+    "@playwright/test": "1.65.1",
+    "@tailwindcss/postcss": "4.3.5",
+    "@types/node": "26.6.7",
+    "@types/react": "19.3.1",
+    "@types/react-dom": "19.3.0",
+    "concurrently": "10.0.7",
+    "drizzle-kit": "0.31.11",
+    "eslint": "9.39.5",
+    "eslint-config-next": "16.4.6",
+    "tailwindcss": "4.3.5",
+    "typescript": "6.0.3",
+    "vitest": "5.1.1"
+  },
+  "allowScripts": {
+    "esbuild": false
+  }
+}
