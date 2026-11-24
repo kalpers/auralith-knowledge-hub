@@ -1,6 +1,6 @@
 # Phase 0 Completion Report
 
-**Status: built 2026-11-24, awaiting owner review. Nothing is committed.**
+**Status: built 2026-11-24, awaiting owner review. Committed and pushed to GitHub (`ef7c220`).**
 
 ## Summary
 
@@ -33,7 +33,7 @@ No tables or migrations. `drizzle/migrations/meta/_journal.json` is an empty jou
 
 | Check | Result |
 |---|---|
-| `npm ci` | Pass, in the working folder. The folder isn't committed, so a fresh clone was not tested |
+| `npm ci` | Pass, in the working folder, and from a fresh checkout on Linux in CI |
 | PostgreSQL healthy, data survives `docker compose down` | Pass |
 | `npm run dev` starts both processes | Pass |
 | Stopping `npm run dev` stops both | Partly verified: ending the web process also ended the collaboration process. Ctrl+C in a terminal was not tested |
@@ -42,7 +42,7 @@ No tables or migrations. `drizzle/migrations/meta/_journal.json` is an empty jou
 | `npm audit --omit=dev` | 0 vulnerabilities |
 | `.env` ignored, database password in no file git would add | Pass |
 | `db:generate`, `db:migrate` | Pass, nothing to migrate |
-| CI | Not run: no remote exists |
+| CI | Pass on the first push, as reported by the owner, 2026-11-24 |
 
 ## Tests executed
 
@@ -67,7 +67,8 @@ Root configuration, `LICENSE`, `.github/workflows/ci.yml`, `.claude/commands/pha
 
 ## Remaining issues
 
-- Create the private GitHub repository and run CI (owner approval needed).
+- Confirm that the GitHub repository is private.
+- Rename the local folder from `docspace`.
 - Trademark check on the name Scribehall, before release (D1).
 
 ## Next-phase readiness
