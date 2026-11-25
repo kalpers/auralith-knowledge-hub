@@ -1,6 +1,6 @@
 # Phase 4 Completion Report
 
-**Status: built 2026-11-24, awaiting owner review. Not committed.**
+**Status: accepted by the owner. Committed and pushed to GitHub (`0f186b5`).**
 
 ## Summary
 
@@ -52,7 +52,7 @@ Node 26.13.0, PostgreSQL 17 (`postgres:17-alpine`), Windows 11. Added `@tiptap/c
 | Speed of the page engine | About 20 ms for one check or one tree, with 20,000 pages and 2,000 restrictions, on this computer |
 | No title, note or content in audit | Tested for publishing. Audit details accept IDs, codes and numbers only, by schema |
 | `POSTGRES_PASSWORD` and `APP_SECRET` in any file git would add | Not found |
-| CI | Not run. Nothing has been pushed |
+| CI | Not run before the report. The owner reported no separate result for `0f186b5`; CI passed later on `e7fcfe9`, which contains it |
 
 ## Tests executed
 

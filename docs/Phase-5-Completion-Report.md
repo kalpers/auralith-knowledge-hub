@@ -1,6 +1,6 @@
 # Phase 5 Completion Report
 
-**Status: built 2026-11-25, awaiting owner review. Not committed.**
+**Status: accepted by the owner, 2026-11-25. Committed and pushed to GitHub (`e7fcfe9`).**
 
 ## Summary
 
@@ -54,7 +54,7 @@ Node 26.13.0, PostgreSQL 17 (`postgres:17-alpine`), Windows 11. Added `@tiptap/e
 | The collaboration process killed during an edit and restarted | Nothing lost that a browser still had |
 | No content, title or token in the collaboration process's output | Tested |
 | `POSTGRES_PASSWORD` and `APP_SECRET` in any file git would add | Not found |
-| CI | Not run. Nothing has been pushed |
+| CI | Pass on `e7fcfe9`, as reported by the owner. The first run failed on a race in one test, now fixed |
 
 ## Tests executed
 
@@ -89,7 +89,6 @@ Tests ran in PowerShell. The first `next dev` run failed 2 tests on a 5-second w
 ## Remaining issues
 
 - Phase 6 must raise the schema version when it adds to the editor. Phase 8 reuses discarded drafts for 5.3.
-- Phase 4's report still says it awaits review. Its CI result isn't recorded.
 - From earlier phases: a production migration runner (Phase 19), a separate database user (Phase 17), HTTPS cookies and a real SMTP server untested, confirm the GitHub repository is private.
 
 ## Next-phase readiness
