@@ -1,6 +1,6 @@
 # Phase 2 Completion Report
 
-**Status: built 2026-11-24, awaiting owner review. Not committed.**
+**Status: built 2026-11-24, awaiting owner review. Committed and pushed to GitHub (`cfa9950`).**
 
 ## Summary
 
@@ -47,7 +47,7 @@ The local `.env` now has a generated `APP_SECRET`.
 | Outbox, audit, links and logs hold no token | Checked in the invitation email test |
 | Worker in the production web process | Delivered an email to a local test server |
 | `POSTGRES_PASSWORD` and `APP_SECRET` in any file git would add | Not found |
-| CI | Not run. Nothing has been pushed |
+| CI | Pass, as reported by the owner |
 
 ## Tests executed
 
