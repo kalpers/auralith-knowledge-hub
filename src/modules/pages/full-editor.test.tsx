@@ -8,6 +8,7 @@ import * as Y from "yjs";
 
 import { compareCells } from "@/components/compare-cells";
 import { loadEmoji, searchEmoji } from "@/components/editor/emoji";
+import { nearestColor } from "@/components/editor/nearest-color";
 import { markdownToBlocks } from "@/components/editor/markdown";
 import { PageContent, type References } from "@/components/page-content";
 import { fillDocument, readDocument } from "@/modules/collaboration/live-document";
@@ -338,6 +339,28 @@ it("sorts numbers by value, text by language, and empty cells last", () => {
   expect(sorted.slice(0, 4)).toEqual(["-3", "$2.50", "10", "1,000"]);
   expect(sorted.indexOf("a2")).toBeLessThan(sorted.indexOf("a10"));
   expect(sorted.at(-1)).toBe("");
+});
+
+it.each([
+  ["#c00000", "text", "red"],
+  ["#0070c0", "text", "blue"],
+  ["#00b050", "text", "green"],
+  ["#7030a0", "text", "purple"],
+  ["#ed7d31", "text", "orange"],
+  ["#808080", "text", "gray"],
+  ["#000000", "text", undefined],
+  ["#1f1f1f", "text", undefined],
+  ["#ffffff", "text", undefined],
+  ["#ffff00", "background", "yellow"],
+  ["#ffe699", "background", "yellow"],
+  ["#00ffff", "background", "teal"],
+  ["#ff00ff", "background", "purple"],
+  ["#d9d9d9", "background", "gray"],
+  ["#ffffff", "background", undefined],
+  ["rgba(0, 0, 0, 0)", "background", undefined],
+  ["red;x", "text", undefined],
+] as const)("color %s as %s is nearest %s", (hex, use, color) => {
+  expect(nearestColor(hex, use)).toBe(color);
 });
 
 it("finds emoji by name", async () => {

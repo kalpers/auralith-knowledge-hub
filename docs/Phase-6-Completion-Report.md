@@ -1,6 +1,6 @@
 # Phase 6 Completion Report
 
-**Status: built 2026-11-25, awaiting owner review. Not committed.**
+**Status: accepted by the owner, 2026-11-25, including the Mermaid difference (D15). Committed and pushed to GitHub (`70d052e`).**
 
 ## Summary
 
@@ -51,7 +51,7 @@ Node 26.13.0, PostgreSQL 17 (`postgres:17-alpine`), Windows 11. Added `@tiptap/e
 | A 673 KB page, 900 table rows and 6,000 lines of code | Open editor 1.0 s, type 20 letters 0.4 s, publish 2.4 s, read 0.6 s, on this computer. The plan asked for 1 MB |
 | No content in audit | Embed site events hold IDs only, by schema |
 | `POSTGRES_PASSWORD` and `APP_SECRET` in any file git would add | Not found |
-| CI | Not run. Nothing has been pushed |
+| CI | Pass on `70d052e`, as reported by the owner |
 
 ## Tests executed
 
@@ -91,3 +91,13 @@ Tests ran in PowerShell. Both browser runs first failed on one older test, which
 ## Next-phase readiness
 
 Ready to plan Phase 7 after owner review.
+
+## After acceptance
+
+The owner tried the untested items on 2026-11-25. A YouTube link worked. Pasting from Word lost its formatting, with these causes, now fixed:
+
+- **Bold was removed.** Word writes `mso-bidi-font-weight:normal` on real bold, which the rule for Google Docs' false bold matched.
+- Word's Title and Subtitle styles, and headings from Word on the web, became plain paragraphs. They become headings.
+- Text colors, highlights and cell shading were dropped. They become the nearest of the editor's colors (D2).
+
+The owner confirmed the fix with a real Word document. Fonts, text sizes and spacing are still dropped, because the editor has none (3.8). Unit tests pass (310), with lint and typecheck. A new browser test covers this. It has not been run in the app, because the owner's server was using the port. The same paste code was run in Chromium by itself, before and after the fix, with that test's sample.

@@ -1,5 +1,7 @@
 import type { PanelKind } from "@/modules/pages/content-options";
 
+import { nearestColor } from "./nearest-color";
+
 const CONFLUENCE_PANELS: Record<string, PanelKind> = {
   information: "info",
   info: "info",
@@ -9,6 +11,66 @@ const CONFLUENCE_PANELS: Record<string, PanelKind> = {
   tip: "success",
   success: "success",
 };
+
+const HEX = /^#[0-9a-f]{6}$/i;
+
+/** Any way of writing a color as #rrggbb. Undefined if it isn't one, or is see-through. */
+function readColors(): (value: string) => string | undefined {
+  const context = window.document.createElement("canvas").getContext("2d");
+  return (value) => {
+    if (!context || !value) return undefined;
+    // An unreadable color leaves the one before, so two different ones tell them apart.
+    const results = ["#000000", "#ffffff"].map((start) => {
+      context.fillStyle = start;
+      context.fillStyle = value;
+      return String(context.fillStyle);
+    });
+    return results[0] === results[1] && HEX.test(results[0]) ? results[0] : undefined;
+  };
+}
+
+/** Colors become the nearest the editor has. */
+function convertColors(body: HTMLElement): void {
+  const read = readColors();
+  for (const element of [...body.querySelectorAll<HTMLElement>("span, font")]) {
+    const style = element.getAttribute("style") ?? "";
+    const marker = /mso-highlight:\s*([a-z]+)/i.exec(style)?.[1];
+    const text = read(element.style.color || element.getAttribute("color") || "");
+    const back = read(marker ?? "") ?? read(element.style.backgroundColor);
+    const wanted = {
+      // Links have a color of their own.
+      "data-text-color": text && !element.closest("a") ? nearestColor(text, "text") : undefined,
+      "data-highlight": back ? nearestColor(back, "background") : undefined,
+    };
+    for (const [name, color] of Object.entries(wanted)) {
+      if (!color) continue;
+      // Inside, so the element's own bold or italic is still read.
+      const inner = body.ownerDocument.createElement("span");
+      inner.setAttribute(name, color);
+      inner.append(...element.childNodes);
+      element.append(inner);
+    }
+  }
+  for (const cell of body.querySelectorAll<HTMLElement>("td, th")) {
+    const back = read(cell.style.backgroundColor || cell.getAttribute("bgcolor") || "");
+    const color = back && nearestColor(back, "background");
+    if (color) cell.setAttribute("data-cell-color", color);
+  }
+}
+
+/** Headings that Word writes as paragraphs. */
+function convertWordHeadings(body: HTMLElement): void {
+  for (const paragraph of [...body.querySelectorAll("p")]) {
+    const level = paragraph.classList.contains("MsoTitle")
+      ? 1
+      : paragraph.classList.contains("MsoSubtitle")
+        ? 2
+        : paragraph.getAttribute("role") === "heading"
+          ? Math.min(Math.max(Number(paragraph.getAttribute("aria-level")) || 1, 1), 4)
+          : undefined;
+    if (level) rename(paragraph, `h${level}`);
+  }
+}
 
 function rename(element: Element, name: string): Element {
   const made = element.ownerDocument.createElement(name);
@@ -136,12 +198,15 @@ export function convertPastedHtml(html: string): { html: string; images: number 
   body.querySelectorAll("img").forEach((image) => image.remove());
 
   // Google Docs wraps everything in bold that isn't.
-  for (const wrapper of [...body.querySelectorAll("b")]) {
-    if (/font-weight:\s*(normal|400)/i.test(wrapper.getAttribute("style") ?? "")) {
+  // Read as a style, because Word's real bold has "mso-bidi-font-weight:normal".
+  for (const wrapper of [...body.querySelectorAll<HTMLElement>("b")]) {
+    if (["normal", "400"].includes(wrapper.style.fontWeight)) {
       wrapper.replaceWith(...wrapper.childNodes);
     }
   }
   convertWordLists(body);
+  convertWordHeadings(body);
+  convertColors(body);
   convertPanels(body);
   convertCode(body);
   convertStatuses(body);

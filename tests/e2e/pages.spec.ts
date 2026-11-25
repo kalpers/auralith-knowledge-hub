@@ -648,6 +648,36 @@ test("pasting keeps what the editor knows from Word, Google Docs and Confluence"
   await expect(article(reader).getByRole("heading", { name: "From Markdown" })).toBeVisible();
 });
 
+test("pasting from Word keeps bold, titles, colors, highlights and alignment", async () => {
+  await newEditorPage("From Word");
+  await paste(
+    writer,
+    `<html xmlns:o="urn:schemas-microsoft-com:office:office"><head><style>p.MsoNormal{font-family:Calibri}</style></head><body lang=EN-US>
+    <p class=MsoTitle>Report title<o:p></o:p></p><p class=MsoSubtitle>Report subtitle</p>
+    <h1><span style='mso-fareast-font-family:"Times New Roman"'>Part one<o:p></o:p></span></h1>
+    <p class=MsoNormal><b style='mso-bidi-font-weight:normal'>Word bold</b>, <i style='mso-bidi-font-style:normal'>Word italic</i>, <u>Word underline</u>, <s>Word strike</s></p>
+    <p class=MsoNormal><span style='color:#C00000'>Word red</span> <span style='color:black'>Word black</span> <span style='background:yellow;mso-highlight:yellow'>Word highlight</span> <b style='mso-bidi-font-weight:normal'><span style='font-size:20.0pt;color:#0070C0'>Word both</span></b></p>
+    <p class=MsoNormal align=center style='text-align:center'>Word centered</p>
+    <table class=MsoTableGrid border=1><tr><td style='border:solid windowtext 1.0pt;background:#FFE699'><p class=MsoNormal><b style='mso-bidi-font-weight:normal'>Word cell</b></p></td></tr></table>
+    <p role="heading" aria-level="2"><span style="font-weight:bold">Online heading</span></p><p>end</p></body></html>`,
+  );
+  const text = textOf(writer);
+  await expect(text.locator("strong", { hasText: "Word bold" })).toBeVisible();
+  await expect(text.locator("em", { hasText: "Word italic" })).toBeVisible();
+  await expect(text.locator("u", { hasText: "Word underline" })).toBeVisible();
+  await expect(text.locator("s", { hasText: "Word strike" })).toBeVisible();
+  await expect(text.locator("strong", { hasText: "Word cell" })).toBeVisible();
+  await expect(text.locator("h1")).toHaveText(["Report title", "Part one"]);
+  await expect(text.locator("h2")).toHaveText(["Report subtitle", "Online heading"]);
+  await expect(text.locator('[data-text-color="red"]')).toHaveText("Word red");
+  await expect(text.locator('[data-highlight="yellow"]')).toHaveText("Word highlight");
+  await expect(text.locator('strong [data-text-color="blue"], [data-text-color="blue"] strong')).toHaveText("Word both");
+  await expect(text.locator("[data-text-color]", { hasText: "Word black" })).toHaveCount(0);
+  await expect(text.locator("p", { hasText: "Word centered" })).toHaveCSS("text-align", "center");
+  await expect(text.locator('td[data-cell-color="yellow"]')).toContainText("Word cell");
+  await save(writer);
+});
+
 test("copying inside the editor keeps everything, and gives tasks new IDs", async () => {
   await openEditor(writer, "styles");
   const before = await textOf(writer).locator("[data-text-color], [data-status], [data-expand], [data-layout]").count();
