@@ -61,3 +61,19 @@ export function readDocument(document: Y.Doc): PageContent | undefined {
     return undefined;
   }
 }
+
+/** The file versions that a stored state names, whether or not the rest of it is valid. */
+export function filesInState(state: Uint8Array): { fileId: string; number: number }[] {
+  const document = new Y.Doc();
+  const found: { fileId: string; number: number }[] = [];
+  Y.applyUpdate(document, state);
+  for (const node of document.getXmlFragment(CONTENT_FIELD).createTreeWalker(() => true)) {
+    if (!(node instanceof Y.XmlElement) || node.nodeName !== "media") continue;
+    found.push({
+      fileId: String(node.getAttribute("fileId")),
+      number: Number(node.getAttribute("number")),
+    });
+  }
+  document.destroy();
+  return found;
+}

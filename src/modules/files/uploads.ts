@@ -215,6 +215,7 @@ async function attach(
       number,
       storedObjectId: objectId,
       visibleToReaders: input.place === "list",
+      addedIn: input.place,
       uploadedByUserId: user.id,
     });
     const target = { type: "file" as const, id: file.id };

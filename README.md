@@ -82,7 +82,7 @@ Access is decided in one place, the `permissions` module. A user can act on a pa
 ## 7. Rules
 
 1. Every protected request is authorized on the server.
-2. Published versions and audit rows are append-only. The exceptions are the audited removal of a sensitive version (5.5) and the audited purging of a trashed page with its versions (2.13).
+2. Published versions and audit rows are append-only. The exceptions are the audited removal of a sensitive version (5.5), with the file versions only it used, and the audited purging of a trashed page with its versions (2.13).
 3. Important changes run in one transaction. No network calls inside a transaction.
 4. Notifications and email go out only after commit, through a transactional outbox. Access is rechecked at delivery.
 5. Retryable critical commands (publish, copy, move, import) take an idempotency key.

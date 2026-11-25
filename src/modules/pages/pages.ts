@@ -19,6 +19,7 @@ import {
 } from "@/modules/permissions/page-access";
 import { requireSpacePermission } from "@/modules/permissions/space-access";
 
+import { addVersion } from "./add-version";
 import {
   embedUrls,
   EMPTY_CONTENT,
@@ -343,30 +344,20 @@ async function publishDraft(
     await takeSlug(tx, page.spaceId, slug);
   }
 
-  const number = (page.currentVersion ?? 0) + 1;
-  const [version] = await tx
-    .insert(pageVersions)
-    .values({
-      organizationId: page.organizationId,
-      pageId: page.id,
-      number,
-      title,
-      content,
-      schemaVersion: draft.schemaVersion,
-      publishedByUserId: actor.userId,
-      contributorUserIds: draft.editorUserIds,
-      note: input.note,
-    })
-    .returning({ id: pageVersions.id });
-  await tx
-    .update(pages)
-    .set({ title, slug, currentVersion: number, version: sql`${pages.version} + 1` })
-    .where(eq(pages.id, page.id));
+  const version = await addVersion(tx, page, {
+    title,
+    slug,
+    content,
+    schemaVersion: draft.schemaVersion,
+    publishedByUserId: actor.userId,
+    contributorUserIds: draft.editorUserIds,
+    note: input.note,
+  });
   await tx
     .update(pageDrafts)
     .set({ editorUserIds: [], version: sql`${pageDrafts.version} + 1` })
     .where(eq(pageDrafts.id, draft.id));
-  await auditPage(tx, actor, page, "pages.published", { number });
+  await auditPage(tx, actor, page, "pages.published", { number: version.number });
   return version.id;
 }
 

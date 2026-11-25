@@ -599,3 +599,22 @@ export function withFiles(
   });
   return copy;
 }
+
+/** Content with these embeds as ordinary links. */
+export function withoutEmbeds(content: PageContent, urls: ReadonlySet<string>): PageContent {
+  const copy = structuredClone(content);
+  const step = (node: { content?: unknown[] }) => {
+    node.content = node.content?.map((child) => {
+      const block = child as ContentNode;
+      if (block.type === "embed" && urls.has(block.attrs.url)) {
+        const { url } = block.attrs;
+        const marks = isSafeHref(url) ? [{ type: "link", attrs: { href: url } }] : undefined;
+        return { type: "paragraph", content: [{ type: "text", text: url, ...(marks && { marks }) }] };
+      }
+      if ("content" in block) step(block as { content?: unknown[] });
+      return block;
+    });
+  };
+  step(copy);
+  return copy;
+}

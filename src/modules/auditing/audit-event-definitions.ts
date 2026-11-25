@@ -1,5 +1,7 @@
 import { z } from "zod";
 
+import { REMOVAL_REASONS } from "@/modules/versions/removal-reasons";
+
 const none = z.strictObject({});
 const person = z.strictObject({ userId: z.uuid() });
 const permission = z.enum([
@@ -69,6 +71,12 @@ export const auditEventDefinitions = {
   "pages.published": z.strictObject({ number: z.int() }),
   "pages.draft-discarded": z.strictObject({ generation: z.int() }),
   "pages.draft-recovered": z.strictObject({ generation: z.int() }),
+  "pages.version-restored": z.strictObject({ fromNumber: z.int(), number: z.int() }),
+  "pages.versions-removed": z.strictObject({
+    numbers: z.array(z.int()),
+    reason: z.enum(REMOVAL_REASONS),
+    discardedDraftsDeleted: z.boolean(),
+  }),
   "pages.moved": z.strictObject({ fromParentId: z.uuid().nullable(), toParentId: z.uuid().nullable() }),
   "pages.copied": z.strictObject({ fromPageId: z.uuid() }),
   "pages.trashed": none,
@@ -92,6 +100,7 @@ export const auditEventDefinitions = {
   "files.renamed": z.strictObject({ pageId: z.uuid() }),
   "files.trashed": z.strictObject({ pageId: z.uuid() }),
   "files.restored": z.strictObject({ pageId: z.uuid() }),
+  "files.version-removed": z.strictObject({ pageId: z.uuid(), number: z.int() }),
   "files.purged": z.strictObject({ pageId: z.uuid() }),
   "files.refused-infected": none,
   "spaces.access-changed": z.strictObject({

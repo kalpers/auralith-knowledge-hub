@@ -83,13 +83,13 @@ export async function publishFiles(
   if (references.length === 0) return;
   const ids = [...new Set(references.map(({ fileId }) => fileId))];
   const found = await tx
-    .select({ id: files.id, pageId: files.pageId })
+    .select({ id: files.id, pageId: files.pageId, newest: files.newestVersion })
     .from(files)
     .where(inArray(files.id, ids));
   if (found.some((file) => file.pageId !== pageId)) throw new AppError("validation_failed");
   // Those not found were purged. They show as deleted.
   if (found.length === 0) return;
-  const own = new Set(found.map(({ id }) => id));
+  const own = new Map(found.map(({ id, newest }) => [id, newest]));
   const rows = await tx
     .select({
       id: fileVersions.id,
@@ -98,13 +98,18 @@ export async function publishFiles(
       visible: fileVersions.visibleToReaders,
     })
     .from(fileVersions)
-    .where(inArray(fileVersions.fileId, [...own]));
+    .where(inArray(fileVersions.fileId, [...own.keys()]));
   const byKey = new Map(rows.map((row) => [fileKey(row), row]));
   const shown = new Set<string>();
   for (const reference of references) {
-    if (!own.has(reference.fileId)) continue;
+    const newest = own.get(reference.fileId);
+    if (newest === undefined) continue;
     const row = byKey.get(fileKey(reference));
-    if (!row) throw new AppError("validation_failed");
+    if (!row) {
+      // Removed, so it shows as deleted too. Numbers never given are refused.
+      if (reference.number <= newest) continue;
+      throw new AppError("validation_failed");
+    }
     if (!row.visible) shown.add(row.id);
   }
   if (shown.size === 0) return;
@@ -223,6 +228,7 @@ export async function copyFiles(
         number: index + 1,
         storedObjectId: version.storedObjectId,
         visibleToReaders: false,
+        addedIn: "editor",
         uploadedByUserId: actor.userId,
       });
       replacements.set(fileKey({ fileId: id, number: version.number }), {
@@ -280,6 +286,57 @@ async function deleteFileRow(tx: Transaction, fileId: string): Promise<string[]>
   await tx.execute(sql`select set_config('scribehall.purging_file', '', true)`);
   await tx.delete(files).where(eq(files.id, fileId));
   return removed.map(({ objectId }) => objectId);
+}
+
+/**
+ * Deletes single versions of the page's files, and files left without any. Can't be undone. The
+ * numbers are never used again.
+ */
+export async function removeFileVersions(
+  tx: Transaction,
+  actor: Actor,
+  page: PageRef,
+  versions: { id: string; fileId: string; number: number }[],
+): Promise<void> {
+  const objectIds: string[] = [];
+  for (const { id, fileId, number } of versions) {
+    // Lets the append-only trigger accept deletion of this version, in this transaction only.
+    await tx.execute(sql`select set_config('scribehall.removing_file_version', ${id}, true)`);
+    const removed = await tx
+      .delete(fileVersions)
+      .where(eq(fileVersions.id, id))
+      .returning({ objectId: fileVersions.storedObjectId });
+    await tx.execute(sql`select set_config('scribehall.removing_file_version', '', true)`);
+    objectIds.push(...removed.map(({ objectId }) => objectId));
+    await auditFile(tx, actor, { type: "file", id: fileId }, page, "files.version-removed", {
+      pageId: page.id,
+      number,
+    });
+  }
+  const fileIds = [...new Set(versions.map(({ fileId }) => fileId))];
+  if (fileIds.length > 0) {
+    const empty = await tx
+      .select({ id: files.id })
+      .from(files)
+      .where(
+        and(
+          inArray(files.id, fileIds),
+          notExists(
+            tx
+              .select({ id: fileVersions.id })
+              .from(fileVersions)
+              .where(eq(fileVersions.fileId, files.id)),
+          ),
+        ),
+      );
+    await purgeFileRows(
+      tx,
+      actor,
+      page,
+      empty.map(({ id }) => id),
+    );
+  }
+  await releaseObjects(tx, objectIds);
 }
 
 /** Deletes files, their names and all their versions. Can't be undone. */

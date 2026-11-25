@@ -53,6 +53,7 @@ it("applies migrations to an empty database, and nothing the second time", async
     "page_slugs",
     "page_versions",
     "pages",
+    "removed_page_versions",
     "sbu_memberships",
     "sbus",
     "space_grants",

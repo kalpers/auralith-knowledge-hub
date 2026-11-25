@@ -124,7 +124,7 @@ function InlineNode({ node, to }: { node: Inline; to: References }): ReactNode {
   return result;
 }
 
-function Inlines({ nodes, to }: { nodes?: Inline[]; to: References }) {
+export function Inlines({ nodes, to }: { nodes?: Inline[]; to: References }) {
   return nodes?.map((node, index) => <InlineNode key={index} node={node} to={to} />);
 }
 
@@ -362,7 +362,7 @@ function ColumnsNode({ node, to }: { node: Extract<Block, { type: "columns" }>; 
   );
 }
 
-function Blocks({ nodes, to }: { nodes: Block[]; to: References }) {
+export function Blocks({ nodes, to }: { nodes: Block[]; to: References }) {
   return nodes.map((node, index) => (
     <Fragment key={index}>
       <BlockNode node={node} to={to} />

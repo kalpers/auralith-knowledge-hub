@@ -1,0 +1,40 @@
+import { eq, sql } from "drizzle-orm";
+
+import { pages, pageVersions } from "@/db/schema";
+import type { Transaction } from "@/infrastructure/transactions/with-transaction";
+import type { PageRow } from "@/modules/permissions/page-access";
+
+import type { PageContent } from "./content";
+
+/** Makes the page's next version, and shows it to readers. The page is authorized and locked. */
+export async function addVersion(
+  tx: Transaction,
+  page: PageRow,
+  version: {
+    title: string;
+    slug: string;
+    content: PageContent;
+    schemaVersion: number;
+    publishedByUserId: string;
+    contributorUserIds: string[];
+    note: string | null;
+    restoredFrom?: number;
+  },
+): Promise<{ id: string; number: number }> {
+  const { slug, ...values } = version;
+  const number = (page.currentVersion ?? 0) + 1;
+  const [{ id }] = await tx
+    .insert(pageVersions)
+    .values({ organizationId: page.organizationId, pageId: page.id, number, ...values })
+    .returning({ id: pageVersions.id });
+  await tx
+    .update(pages)
+    .set({
+      title: values.title,
+      slug,
+      currentVersion: number,
+      version: sql`${pages.version} + 1`,
+    })
+    .where(eq(pages.id, page.id));
+  return { id, number };
+}

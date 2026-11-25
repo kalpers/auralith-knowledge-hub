@@ -220,6 +220,7 @@ export async function copyFileToPage(
       number: 1,
       storedObjectId: object.id,
       visibleToReaders: false,
+      addedIn: "editor",
       uploadedByUserId: user.id,
     });
     await auditFile(tx, actor!, { type: "file", id: made.id }, target, "files.copied", {

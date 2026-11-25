@@ -8,6 +8,8 @@ export type ActionState =
       message: string;
       /** People to name before confirming. */
       people?: { id: string; name: string }[];
+      /** What restoring a version can't bring back as it was. */
+      lost?: { embeds: number; files: number };
       /** What the editor shows of files. */
       files?: FileView[];
       /** Where to go next. */

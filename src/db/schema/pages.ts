@@ -15,6 +15,8 @@ import {
   type AnyPgColumn,
 } from "drizzle-orm/pg-core";
 
+import { REMOVAL_REASONS } from "../../modules/versions/removal-reasons";
+
 import { groups } from "./groups";
 import { organizations } from "./organizations";
 import { spaces } from "./spaces";
@@ -144,7 +146,10 @@ export const discardedDrafts = pgTable(
   ],
 );
 
-/** Append-only: triggers refuse changes, apart from deletion when a page is purged. */
+/**
+ * Append-only: triggers refuse changes, apart from deletion when a page is purged, or of a version
+ * that isn't current once its removal is recorded.
+ */
 export const pageVersions = pgTable(
   "page_versions",
   {
@@ -162,11 +167,49 @@ export const pageVersions = pgTable(
       .references(() => users.id),
     contributorUserIds: uuid("contributor_user_ids").array().notNull(),
     note: text("note"),
+    // The number of the version whose content this is, when restored.
+    restoredFrom: integer("restored_from"),
     createdAt: createdAt(),
   },
   (table) => [
     unique("page_versions_number_unique").on(table.pageId, table.number),
     check("page_versions_number_check", sql`${table.number} > 0`),
+    check(
+      "page_versions_restored_check",
+      sql`${table.restoredFrom} > 0 and ${table.restoredFrom} < ${table.number}`,
+    ),
+  ],
+);
+
+/** What remains of a removed version (5.5). Append-only, apart from deletion when a page is purged. */
+export const removedPageVersions = pgTable(
+  "removed_page_versions",
+  {
+    id: id(),
+    organizationId: organizationId(),
+    pageId: uuid("page_id")
+      .notNull()
+      .references(() => pages.id),
+    number: integer("number").notNull(),
+    publishedByUserId: uuid("published_by_user_id")
+      .notNull()
+      .references(() => users.id),
+    publishedAt: timestamp("published_at", { withTimezone: true }).notNull(),
+    removedByUserId: uuid("removed_by_user_id")
+      .notNull()
+      .references(() => users.id),
+    removedAt: timestamp("removed_at", { withTimezone: true }).notNull().defaultNow(),
+    reason: text("reason", { enum: REMOVAL_REASONS }).notNull(),
+    // Only for space admins who can view the page. Never audited.
+    note: text("note"),
+  },
+  (table) => [
+    unique("removed_page_versions_number_unique").on(table.pageId, table.number),
+    check("removed_page_versions_number_check", sql`${table.number} > 0`),
+    check(
+      "removed_page_versions_reason_check",
+      sql`${table.reason} in ('personal-data', 'credential', 'confidential', 'legal', 'other')`,
+    ),
   ],
 );
 

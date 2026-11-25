@@ -100,7 +100,7 @@ export const files = pgTable(
 
 /**
  * Append-only: triggers refuse changes, apart from becoming visible to readers, and deletion when
- * the file is purged.
+ * the file is purged, or with the only page version that used it.
  */
 export const fileVersions = pgTable(
   "file_versions",
@@ -116,6 +116,8 @@ export const fileVersions = pgTable(
       .references(() => storedObjects.id),
     // Until then only people who can edit the page see it.
     visibleToReaders: boolean("visible_to_readers").notNull(),
+    // Unknown for those added before this was recorded.
+    addedIn: text("added_in", { enum: ["list", "editor"] }),
     uploadedByUserId: uuid("uploaded_by_user_id")
       .notNull()
       .references(() => users.id),
@@ -124,6 +126,7 @@ export const fileVersions = pgTable(
   (table) => [
     unique("file_versions_number_unique").on(table.fileId, table.number),
     check("file_versions_number_check", sql`${table.number} > 0`),
+    check("file_versions_added_check", sql`${table.addedIn} in ('list', 'editor')`),
     index("file_versions_object_index").on(table.storedObjectId),
   ],
 );

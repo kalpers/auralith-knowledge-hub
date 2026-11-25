@@ -1,66 +1,18 @@
-import { and, desc, eq, inArray, sql } from "drizzle-orm";
+import { and, desc, eq, sql } from "drizzle-orm";
 
 import type { Database } from "@/db";
-import { discardedDrafts, pageDrafts, pageVersions, users } from "@/db/schema";
+import { discardedDrafts, pageVersions, users } from "@/db/schema";
 import { AppError } from "@/infrastructure/errors/app-error";
 import { withTransaction, type Transaction } from "@/infrastructure/transactions/with-transaction";
 import { requireUser, type Actor } from "@/modules/permissions/authorize";
 import { requirePagePermission } from "@/modules/permissions/page-access";
 
-import { readContent, type PageContent } from "./content";
+import { readContent } from "./content";
 import { auditPage } from "./page-audit";
 import { findPageId, pagePath, resolveReferences } from "./pages";
+import { loadDraft, namesOf, replaceDraft } from "./replace-draft";
 
 export const KEEP_DISCARDED_DAYS = 30;
-
-type DraftRow = typeof pageDrafts.$inferSelect;
-
-async function loadDraft(tx: Transaction, pageId: string): Promise<DraftRow> {
-  const [draft] = await tx.select().from(pageDrafts).where(eq(pageDrafts.pageId, pageId));
-  return draft;
-}
-
-async function namesOf(tx: Transaction, userIds: string[]) {
-  if (userIds.length === 0) return [];
-  return tx
-    .select({ id: users.id, name: users.name })
-    .from(users)
-    .where(inArray(users.id, userIds))
-    .orderBy(users.name, users.id);
-}
-
-/**
- * Starts a new generation with the given content, and keeps the old draft. Connections to the old
- * one close, and edits accepted but not yet stored join the kept copy.
- */
-async function replaceDraft(
-  tx: Transaction,
-  actor: Actor,
-  draft: DraftRow,
-  next: { title: string; content: PageContent; schemaVersion: number; editorUserIds: string[] },
-): Promise<void> {
-  await tx.insert(discardedDrafts).values({
-    organizationId: draft.organizationId,
-    pageId: draft.pageId,
-    generation: draft.generation,
-    title: draft.title,
-    content: draft.content,
-    state: draft.state,
-    stateVersion: draft.stateVersion,
-    schemaVersion: draft.schemaVersion,
-    editorUserIds: draft.editorUserIds,
-    discardedByUserId: actor.userId,
-  });
-  await tx
-    .update(pageDrafts)
-    .set({
-      ...next,
-      state: null,
-      generation: draft.generation + 1,
-      version: sql`${pageDrafts.version} + 1`,
-    })
-    .where(eq(pageDrafts.id, draft.id));
-}
 
 /** Whose edits discarding would lose. */
 export async function previewDiscard(

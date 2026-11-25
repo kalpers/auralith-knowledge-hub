@@ -1,0 +1,58 @@
+import Link from "next/link";
+
+import { Page } from "@/components/fields";
+import { PageContent } from "@/components/page-content";
+import { RestoreVersion } from "@/components/restore-version";
+import { requirePageAccount } from "@/http/current-actor";
+import { loadVersionPage, pageId, pageNumber, pageSlug } from "@/http/page-data";
+
+export default async function VersionPage({
+  params,
+}: {
+  params: Promise<{ spaceId: string; slug: string; number: string }>;
+}) {
+  const { actor } = await requirePageAccount();
+  const { spaceId, slug, number } = await params;
+  const result = await loadVersionPage(
+    actor,
+    pageId(spaceId),
+    pageSlug(slug),
+    pageNumber(number),
+  );
+  const { page, version } = result;
+  const history = `${page.path}/history`;
+
+  return (
+    <Page title={version.title}>
+      <p className="flex flex-wrap gap-3 underline">
+        <Link href={page.path}>Page</Link>
+        <Link href={history}>History</Link>
+        {version.previous && (
+          <Link href={`${history}/compare?from=${version.previous}&to=${version.number}`}>
+            Compare with version {version.previous}
+          </Link>
+        )}
+        {!version.current && (
+          <Link href={`${history}/compare?from=${version.number}&to=${page.currentVersion}`}>
+            Compare with the current version
+          </Link>
+        )}
+      </p>
+      <p role="note" className="my-2 border p-2">
+        {version.current
+          ? `This is version ${version.number}, the current one.`
+          : `This is version ${version.number}. It is not the current one.`}
+      </p>
+      <p>
+        Published {version.publishedAt.toISOString().slice(0, 10)} by {version.publishedBy}.
+        Contributors: {version.contributors.join(", ")}.
+        {version.restoredFrom && ` Restored from version ${version.restoredFrom}.`}
+      </p>
+      {version.note && <p className="whitespace-pre-wrap">{version.note}</p>}
+      {page.mayRestore && !version.current && (
+        <RestoreVersion pageId={page.id} number={version.number} />
+      )}
+      <PageContent content={result.content} {...result.references} />
+    </Page>
+  );
+}

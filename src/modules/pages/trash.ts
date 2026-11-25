@@ -9,6 +9,7 @@ import {
   pages,
   pageSlugs,
   pageVersions,
+  removedPageVersions,
   users,
 } from "@/db/schema";
 import { AppError } from "@/infrastructure/errors/app-error";
@@ -164,6 +165,7 @@ async function purge(tx: Transaction, actor: Actor | "system", page: PageRow): P
   // Lets the append-only trigger accept deletions for this page, in this transaction only.
   await tx.execute(sql`select set_config('scribehall.purging_page', ${page.id}, true)`);
   await tx.delete(pageVersions).where(eq(pageVersions.pageId, page.id));
+  await tx.delete(removedPageVersions).where(eq(removedPageVersions.pageId, page.id));
   await tx.execute(sql`select set_config('scribehall.purging_page', '', true)`);
 
   const restrictions = await tx

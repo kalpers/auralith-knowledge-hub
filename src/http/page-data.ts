@@ -16,6 +16,8 @@ import { getUser, listUsers } from "@/modules/organization/users";
 import type { Actor } from "@/modules/permissions/authorize";
 import { getSbu, listSbuMembers, listSbus, reviewSbuAccess } from "@/modules/sbus/sbus";
 import { getSpace, getSpaceAccess, listSpaces, searchPeople } from "@/modules/spaces/spaces";
+import { previewRemoval } from "@/modules/versions/removal";
+import { compareVersions, getVersion, listVersions } from "@/modules/versions/versions";
 
 import { loadForPage } from "./current-actor";
 
@@ -24,6 +26,15 @@ export function pageId(value: string): string {
   if (!z.uuid().safeParse(value).success) notFound();
   return value;
 }
+
+/** A version number from an address. A malformed one looks the same as a missing one. */
+export function pageNumber(value: string | string[] | undefined): number {
+  if (typeof value !== "string" || !/^[1-9]\d{0,8}$/.test(value)) notFound();
+  return Number(value);
+}
+
+export const optionalNumber = (value: string | string[] | undefined) =>
+  value === undefined ? undefined : pageNumber(value);
 
 /** A single search parameter. */
 export function pageText(value: string | string[] | undefined): string {
@@ -162,3 +173,66 @@ export const loadSpaceSettingsPage = (actor: Actor, spaceId: string, find: strin
     access: await getSpaceAccess(getDatabase(), actor, spaceId),
     people: find ? await searchPeople(getDatabase(), actor, find) : [],
   }));
+
+/** Follows old addresses, for someone who may view the page. */
+function followOld(page: { slug: string; path: string }, slug: string, rest: string): void {
+  if (page.slug !== slug.normalize("NFC")) redirect(`${page.path}/history${rest}`);
+}
+
+export async function loadHistoryPage(
+  actor: Actor,
+  spaceId: string,
+  slug: string,
+  before: number | undefined,
+) {
+  const result = await loadForPage(() =>
+    listVersions(getDatabase(), actor, { spaceId, slug, before }),
+  );
+  followOld(result.page, slug, "");
+  return result;
+}
+
+export async function loadVersionPage(
+  actor: Actor,
+  spaceId: string,
+  slug: string,
+  number: number,
+) {
+  const result = await loadForPage(() =>
+    getVersion(getDatabase(), actor, { spaceId, slug, number }),
+  );
+  followOld(result.page, slug, `/${number}`);
+  return result;
+}
+
+export async function loadComparisonPage(
+  actor: Actor,
+  spaceId: string,
+  slug: string,
+  numbers: [number, number],
+) {
+  const result = await loadForPage(() =>
+    compareVersions(getDatabase(), actor, { spaceId, slug, numbers }),
+  );
+  followOld(result.page, slug, `/compare?from=${numbers[0]}&to=${numbers[1]}`);
+  return result;
+}
+
+export const loadRemovalPage = (
+  actor: Actor,
+  spaceId: string,
+  slug: string,
+  numbers: number[],
+  deleteDiscarded: boolean,
+) =>
+  loadForPage(async () => {
+    const { page } = await listVersions(getDatabase(), actor, { spaceId, slug });
+    return {
+      pageId: page.id,
+      ...(await previewRemoval(getDatabase(), actor, {
+        pageId: page.id,
+        numbers,
+        deleteDiscarded,
+      })),
+    };
+  });
