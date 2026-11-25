@@ -1,6 +1,6 @@
 # Phase 7 Completion Report
 
-**Status: awaiting owner review. Not committed.**
+**Status: accepted by the owner, 2026-11-25. Committed and pushed to GitHub (`542cdef`).**
 
 ## Summary
 
@@ -56,7 +56,7 @@ Node 26.13.0, PostgreSQL 17 (`postgres:17-alpine`), Versity S3 Gateway 1.11.0 fo
 | No names, content or checksums in audit or outbox | Pass, tested |
 | `POSTGRES_PASSWORD` and `APP_SECRET` in any file git would add | Not found |
 | Phase 6 paste fix's browser test | Pass, in both modes |
-| CI | Not run. It needs a push |
+| CI | Pass, as reported by the owner after pushing `542cdef` |
 
 ## Tests executed
 
@@ -97,4 +97,4 @@ Tests ran in PowerShell. The owner's server was using the ports, so browser test
 
 ## Next-phase readiness
 
-Ready to plan Phase 8 after owner review.
+The owner tested image and PDF files and accepted the phase. Ready to plan Phase 8.
