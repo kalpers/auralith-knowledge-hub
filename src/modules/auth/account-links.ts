@@ -6,6 +6,8 @@ import { AppError } from "@/infrastructure/errors/app-error";
 import { withTransaction, type Transaction } from "@/infrastructure/transactions/with-transaction";
 import { writeAuditEvent, type AuditActor } from "@/modules/auditing/write-audit-event";
 
+import { ensurePersonalSpace } from "@/modules/spaces/personal-spaces";
+
 import { createNotice } from "./account-events";
 import { hashPassword } from "./password-hash";
 import { assertPasswordAllowed } from "./password-rules";
@@ -149,6 +151,9 @@ export async function completeLink(
       })
       .where(eq(users.id, user.id));
     await endSessions(tx, user.id);
+    if (input.purpose === "invitation") {
+      await ensurePersonalSpace(tx, user, { type: "user", userId: user.id }, input.requestId);
+    }
     await writeAuditEvent(tx, {
       organizationId: user.organizationId,
       event: input.purpose === "invitation" ? "users.invitation-accepted" : "auth.password-reset",

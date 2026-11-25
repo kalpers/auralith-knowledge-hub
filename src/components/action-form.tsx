@@ -4,7 +4,7 @@ import { useActionState, type ReactNode } from "react";
 
 import type { FormAction } from "@/http/action-state";
 
-import { Button } from "./fields";
+import { SubmitButton } from "./submit-button";
 
 /** A form that runs a server action and shows its result. */
 export function ActionForm({
@@ -26,7 +26,7 @@ export function ActionForm({
       {!(done && hideWhenDone) && (
         <form action={run} className="flex flex-col items-start gap-3">
           {children}
-          <Button disabled={pending}>{submit}</Button>
+          <SubmitButton pending={pending}>{submit}</SubmitButton>
         </form>
       )}
       <div aria-live="polite" className="mt-2">

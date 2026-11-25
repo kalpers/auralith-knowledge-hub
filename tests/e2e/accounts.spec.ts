@@ -14,16 +14,24 @@ const NEW_PASSWORD = "another good passphrase";
 const PAGES: Record<string, "public" | "signed in" | "admin"> = {
   "/": "signed in",
   "/account": "signed in",
+  "/admin/groups": "admin",
   "/admin/settings": "admin",
   "/admin/users": "admin",
   "/admin/users/[userId]": "admin",
+  "/groups/[groupId]": "admin",
   "/invitation": "public",
   "/reset": "public",
   "/reset/complete": "public",
+  "/sbus": "signed in",
+  "/sbus/[sbuId]": "signed in",
+  "/sbus/[sbuId]/people/[userId]": "admin",
   "/sign-in": "public",
+  "/spaces": "signed in",
+  "/spaces/[spaceId]": "signed in",
+  "/spaces/[spaceId]/settings": "signed in",
   "/two-step-setup": "signed in",
 };
-const address = (page: string) => page.replace("[userId]", crypto.randomUUID());
+const address = (page: string) => page.replace(/\[\w+\]/g, () => crypto.randomUUID());
 
 // Tests share one database and build on each other.
 // A retry would start again with the accounts already there.
@@ -245,4 +253,15 @@ test("required two-step sends people to set it up", async ({ browser }) => {
   await expect(person.getByLabel("Recovery codes")).toBeVisible();
   await person.getByRole("link", { name: /Continue/ }).click();
   await expect(person.getByText("Signed in as Rita Required.")).toBeVisible();
+});
+
+test.describe("before the page's script loads", () => {
+  test.use({ javaScriptEnabled: false });
+
+  test("forms can't be submitted", async ({ page }) => {
+    for (const path of ["/sign-in", "/reset", "/invitation", "/reset/complete"]) {
+      await page.goto(path);
+      await expect(page.locator("main form button")).toBeDisabled();
+    }
+  });
 });

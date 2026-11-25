@@ -1,4 +1,5 @@
 import { spawn } from "node:child_process";
+import { rmSync } from "node:fs";
 
 import { loadLocalEnv, requireTestDatabaseUrl, testWebProcessEnv } from "../../src/config/tooling-env";
 import { recreateTestDatabase } from "./test-database";
@@ -7,6 +8,9 @@ async function main() {
   const mode = process.argv[2] === "start" ? "start" : "dev";
   loadLocalEnv();
   await recreateTestDatabase(requireTestDatabaseUrl());
+
+  // Playwright kills `next dev`, which leaves a cache that makes the next run reload pages endlessly.
+  if (mode === "dev") rmSync(".next/dev", { recursive: true, force: true });
 
   const child = spawn(
     process.execPath,

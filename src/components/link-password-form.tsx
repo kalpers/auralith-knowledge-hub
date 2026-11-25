@@ -5,7 +5,8 @@ import { useActionState, useEffect, useRef } from "react";
 
 import type { FormAction } from "@/http/action-state";
 
-import { Button, Field } from "./fields";
+import { Field } from "./fields";
+import { SubmitButton } from "./submit-button";
 
 /** Sets a password with the token in the URL fragment, which is removed from the address bar. */
 export function LinkPasswordForm({ action }: { action: FormAction }) {
@@ -44,7 +45,7 @@ export function LinkPasswordForm({ action }: { action: FormAction }) {
         type="password"
         autoComplete="new-password"
       />
-      <Button disabled={pending}>Set password</Button>
+      <SubmitButton pending={pending}>Set password</SubmitButton>
       {state.status === "failed" && <p role="alert">{state.message}</p>}
     </form>
   );

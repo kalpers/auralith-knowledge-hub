@@ -7,7 +7,7 @@
 | 0 | Project bootstrap, with both processes running | None |
 | 1 | Database foundation: conventions, minimal organization table, transactions, errors, outbox, idempotency, audit table, seeds | 13.7 (table) |
 | 2 | Organization, accounts and sign-in: first admin, invitations, passwords, two-step, SMTP, organization permissions | 13.1 to 13.6 (SBU admin invitations in Phase 3) |
-| 3 | SBUs, groups, spaces and the permission engine | 1.1 to 1.4, 1.7, 10.1 to 10.3, 10.8, 13.3 (SBU admin invitations) |
+| 3 | SBUs, groups, spaces and the permission engine | 1.1 to 1.4, 1.7, 1.9, 10.1 to 10.3, 10.8, 13.3 (SBU admin invitations) |
 | 4 | Pages and tree: titles, slugs, trash, page restrictions, moves and copies in a space, basic editor and publishing | 2.1 to 2.3, 2.5 to 2.7, 2.11 to 2.13, 10.4 to 10.7 |
 | 5 | Live editing | 4 |
 | 6 | Full editor | 3 (media in Phase 7) |
@@ -18,7 +18,7 @@
 | 11 | Search, labels, favorites and recent | 8 |
 | 12 | Templates and macros | 11 |
 | 13 | Verification, tasks, home and profiles | 2.9, 2.14, 3.4 (My tasks), 12 |
-| 14 | Moving, copying, archiving and deleting across spaces and SBUs | 1.5, 1.6, 1.8 to 1.11, 2.4, 2.10 |
+| 14 | Moving, copying, archiving and deleting across spaces and SBUs | 1.5, 1.6, 1.8, 1.10, 1.11, 2.4, 2.10 |
 | 15 | Import and export | 14.1, 14.2 |
 | 16 | Look and feel, accessibility, light and dark modes | Project decisions |
 | 17 | Hardening: audit viewer, retention, rate limits, security headers, backups | 13.7, 14.4 |

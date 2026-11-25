@@ -1,9 +1,26 @@
+import { notFound } from "next/navigation";
+import { z } from "zod";
+
 import { getDatabase } from "@/db";
+import { getGroup, listOrganizationGroups, listSbuGroups } from "@/modules/groups/groups";
 import { getSettings } from "@/modules/organization/settings";
 import { getUser, listUsers } from "@/modules/organization/users";
 import type { Actor } from "@/modules/permissions/authorize";
+import { getSbu, listSbuMembers, listSbus, reviewSbuAccess } from "@/modules/sbus/sbus";
+import { getSpace, getSpaceAccess, listSpaces, searchPeople } from "@/modules/spaces/spaces";
 
 import { loadForPage } from "./current-actor";
+
+/** An ID from an address. A malformed one looks the same as a missing one. */
+export function pageId(value: string): string {
+  if (!z.uuid().safeParse(value).success) notFound();
+  return value;
+}
+
+/** A single search parameter. */
+export function pageText(value: string | string[] | undefined): string {
+  return typeof value === "string" ? value.slice(0, 100) : "";
+}
 
 export const loadUsersPage = (actor: Actor) => loadForPage(() => listUsers(getDatabase(), actor));
 
@@ -12,3 +29,56 @@ export const loadUserPage = (actor: Actor, userId: string) =>
 
 export const loadSettingsPage = (actor: Actor) =>
   loadForPage(() => getSettings(getDatabase(), actor));
+
+export const loadSbusPage = (actor: Actor) => loadForPage(() => listSbus(getDatabase(), actor));
+
+export const loadSbuPage = (actor: Actor, sbuId: string) =>
+  loadForPage(async () => {
+    const sbu = await getSbu(getDatabase(), actor, sbuId);
+    const may = new Set(sbu.permissions);
+    return {
+      sbu,
+      members: may.has("sbu.view-members")
+        ? await listSbuMembers(getDatabase(), actor, sbuId)
+        : undefined,
+      groups: may.has("sbu.manage-groups")
+        ? await listSbuGroups(getDatabase(), actor, sbuId)
+        : undefined,
+      spaces: await listSpaces(getDatabase(), actor, { sbuId }),
+    };
+  });
+
+export const loadSbuPersonPage = (actor: Actor, sbuId: string, userId: string) =>
+  loadForPage(async () => ({
+    sbu: await getSbu(getDatabase(), actor, sbuId),
+    review: await reviewSbuAccess(getDatabase(), actor, { sbuId, userId }),
+  }));
+
+export const loadOrganizationGroupsPage = (actor: Actor) =>
+  loadForPage(() => listOrganizationGroups(getDatabase(), actor));
+
+export const loadGroupPage = (actor: Actor, groupId: string, find: string) =>
+  loadForPage(async () => {
+    const group = await getGroup(getDatabase(), actor, groupId);
+    const inGroup = new Set(group.members.map((member) => member.userId));
+    const candidates = group.sbuId
+      ? (await listSbuMembers(getDatabase(), actor, group.sbuId))
+          .filter((member) => member.status === "active")
+          .map((member) => ({ id: member.userId, name: member.name, email: member.email }))
+      : find
+        ? await searchPeople(getDatabase(), actor, find)
+        : [];
+    return { group, candidates: candidates.filter((person) => !inGroup.has(person.id)) };
+  });
+
+export const loadSpacesPage = (actor: Actor) => loadForPage(() => listSpaces(getDatabase(), actor));
+
+export const loadSpacePage = (actor: Actor, spaceId: string) =>
+  loadForPage(() => getSpace(getDatabase(), actor, spaceId));
+
+export const loadSpaceSettingsPage = (actor: Actor, spaceId: string, find: string) =>
+  loadForPage(async () => ({
+    space: await getSpace(getDatabase(), actor, spaceId),
+    access: await getSpaceAccess(getDatabase(), actor, spaceId),
+    people: find ? await searchPeople(getDatabase(), actor, find) : [],
+  }));

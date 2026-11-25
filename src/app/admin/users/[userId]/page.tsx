@@ -94,6 +94,11 @@ export default async function UserPage({ params }: { params: Promise<{ userId: s
             button(deactivateUserAction, "Deactivate")}
           {user.status === "deactivated" && (
             <>
+              <p>
+                Reactivating restores membership of{" "}
+                {user.sbuNames.length > 0 ? user.sbuNames.join(", ") : "no SBUs"}, {user.groupCount}{" "}
+                groups and direct access to {user.directGrantCount} spaces.
+              </p>
               {button(reactivateUserAction, "Reactivate")}
               <p>Anonymizing removes the name and email address. It can&apos;t be undone.</p>
               {button(anonymizeUserAction, "Anonymize")}

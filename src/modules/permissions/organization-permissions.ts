@@ -1,6 +1,8 @@
 export const ORGANIZATION_PERMISSIONS = [
   "organization.manage-settings",
   "organization.manage-admins",
+  "sbus.manage",
+  "groups.manage",
   "users.view",
   "users.invite",
   "users.manage",

@@ -10,6 +10,10 @@ const baseURL = "http://127.0.0.1:3100";
 
 export default defineConfig({
   testDir: "./tests/e2e",
+  // Every file shares one database.
+  workers: 1,
+  // `next dev` compiles each page when it is first opened.
+  timeout: isCi() ? 30_000 : 90_000,
   forbidOnly: isCi(),
   retries: isCi() ? 2 : 0,
   reporter: "list",

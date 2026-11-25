@@ -3,7 +3,8 @@
 import { signIn } from "next-auth/react";
 import { useState, type FormEvent } from "react";
 
-import { Button, Field } from "./fields";
+import { Field } from "./fields";
+import { SubmitButton } from "./submit-button";
 
 /** Asks for a two-step code only once the password is right. */
 export function SignInForm({ returnTo }: { returnTo: string }) {
@@ -57,7 +58,7 @@ export function SignInForm({ returnTo }: { returnTo: string }) {
           autoFocus
         />
       )}
-      <Button disabled={pending}>Sign in</Button>
+      <SubmitButton pending={pending}>Sign in</SubmitButton>
       <p role="alert">{message}</p>
     </form>
   );

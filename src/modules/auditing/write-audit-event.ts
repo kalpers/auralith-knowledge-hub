@@ -13,6 +13,8 @@ export async function writeAuditEvent<E extends AuditEventName>(
     actor: AuditActor;
     target: { type: string; id: string };
     details: AuditDetails<E>;
+    /** Required in practice for anything about an SBU, its spaces or its groups. */
+    sbuId?: string | null;
     requestId?: string;
   },
 ): Promise<void> {
@@ -21,6 +23,7 @@ export async function writeAuditEvent<E extends AuditEventName>(
     event: input.event,
     actorType: input.actor.type,
     actorUserId: input.actor.type === "user" ? input.actor.userId : null,
+    sbuId: input.sbuId,
     targetType: input.target.type,
     targetId: input.target.id,
     details: parseAuditDetails(input.event, input.details),

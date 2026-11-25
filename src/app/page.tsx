@@ -32,11 +32,22 @@ export default async function HomePage() {
       <nav aria-label="Main">
         <ul className="my-4 underline">
           <li>
+            <Link href="/spaces">Spaces</Link>
+          </li>
+          <li>
+            <Link href="/sbus">SBUs</Link>
+          </li>
+          <li>
             <Link href="/account">My account</Link>
           </li>
           {can.has("users.view") && (
             <li>
               <Link href="/admin/users">Users</Link>
+            </li>
+          )}
+          {can.has("groups.manage") && (
+            <li>
+              <Link href="/admin/groups">Organization groups</Link>
             </li>
           )}
           {can.has("organization.manage-settings") && (

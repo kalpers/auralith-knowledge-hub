@@ -1,6 +1,15 @@
 import { z } from "zod";
 
 const none = z.strictObject({});
+const person = z.strictObject({ userId: z.uuid() });
+const permission = z.enum([
+  "space.view",
+  "space.comment",
+  "space.edit",
+  "space.delete",
+  "space.export",
+  "space.administer",
+]);
 
 /**
  * Every audit event and the details it may hold: IDs and small values only.
@@ -36,6 +45,29 @@ export const auditEventDefinitions = {
   "users.deactivated": none,
   "users.reactivated": none,
   "users.anonymized": none,
+  "sbus.created": none,
+  "sbus.renamed": none,
+  "sbus.member-added": person,
+  "sbus.member-removed": person,
+  "sbus.admin-added": person,
+  "sbus.admin-removed": person,
+  "sbus.access-self-granted": z.strictObject({ role: z.enum(["member", "admin"]) }),
+  "groups.created": none,
+  "groups.renamed": none,
+  "groups.deleted": none,
+  "groups.member-added": person,
+  "groups.member-removed": person,
+  "groups.access-self-granted": none,
+  "spaces.created": z.strictObject({ type: z.enum(["sbu", "personal"]) }),
+  "spaces.updated": none,
+  "spaces.archived": none,
+  "spaces.reactivated": none,
+  "spaces.access-changed": z.strictObject({
+    principalType: z.enum(["user", "group", "sbu", "everyone"]),
+    principalId: z.uuid().nullable(),
+    before: z.array(permission),
+    after: z.array(permission),
+  }),
 } as const;
 
 export type AuditEventName = keyof typeof auditEventDefinitions;
