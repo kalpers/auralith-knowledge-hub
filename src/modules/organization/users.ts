@@ -5,6 +5,8 @@ import {
   accessRequests,
   accountNotices,
   groupMemberships,
+  notificationPreferences,
+  notifications,
   organizationRoleAssignments,
   organizations,
   pageRestrictionMembers,
@@ -13,6 +15,7 @@ import {
   spaceGrants,
   twoStepCredentials,
   users,
+  watches,
 } from "@/db/schema";
 import { AppError } from "@/infrastructure/errors/app-error";
 import { updateVersioned } from "@/infrastructure/transactions/update-versioned";
@@ -409,6 +412,16 @@ export async function anonymizeUser(
     await tx.delete(groupMemberships).where(eq(groupMemberships.userId, user.id));
     await tx.delete(spaceGrants).where(eq(spaceGrants.userId, user.id));
     await tx.delete(pageRestrictionMembers).where(eq(pageRestrictionMembers.userId, user.id));
+    await tx.delete(notifications).where(eq(notifications.userId, user.id));
+    // Notices to others about their access requests, and the notes they wrote.
+    await tx
+      .delete(notifications)
+      .where(
+        sql`${notifications.accessRequestId} in (select ${accessRequests.id} from ${accessRequests} where ${accessRequests.requesterUserId} = ${user.id})`,
+      );
+    await tx.update(notifications).set({ note: null }).where(eq(notifications.actorUserId, user.id));
+    await tx.delete(watches).where(eq(watches.userId, user.id));
+    await tx.delete(notificationPreferences).where(eq(notificationPreferences.userId, user.id));
     await tx.delete(accessRequests).where(eq(accessRequests.requesterUserId, user.id));
     await tx.delete(accountNotices).where(eq(accountNotices.userId, user.id));
     await audit(tx, actor!, user, "users.anonymized");

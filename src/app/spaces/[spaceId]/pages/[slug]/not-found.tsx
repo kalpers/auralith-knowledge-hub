@@ -1,6 +1,6 @@
 import Link from "next/link";
 
-import { Page } from "@/components/fields";
+import { Page } from "@/components/signed-in-page";
 import { RequestAccess } from "@/components/request-access";
 
 /** The same for a page that is missing, hidden or in the trash. */

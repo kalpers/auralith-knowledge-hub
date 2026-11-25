@@ -4,6 +4,7 @@ import type { Database } from "@/db";
 import {
   accessRequests,
   discardedDrafts,
+  notifications,
   pageDrafts,
   pageRestrictions,
   pages,
@@ -11,6 +12,7 @@ import {
   pageVersions,
   removedPageVersions,
   users,
+  watches,
 } from "@/db/schema";
 import { AppError } from "@/infrastructure/errors/app-error";
 import { updateVersioned } from "@/infrastructure/transactions/update-versioned";
@@ -179,6 +181,8 @@ async function purge(tx: Transaction, actor: Actor | "system", page: PageRow): P
   await tx.delete(discardedDrafts).where(eq(discardedDrafts.pageId, page.id));
   await tx.delete(pageDrafts).where(eq(pageDrafts.pageId, page.id));
   await tx.delete(pageSlugs).where(eq(pageSlugs.pageId, page.id));
+  await tx.delete(notifications).where(eq(notifications.pageId, page.id));
+  await tx.delete(watches).where(eq(watches.pageId, page.id));
   await tx.delete(accessRequests).where(eq(accessRequests.pageId, page.id));
   // Only other trashed pages can still name it as their parent.
   await tx.update(pages).set({ parentId: null }).where(eq(pages.parentId, page.id));

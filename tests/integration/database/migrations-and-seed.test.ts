@@ -44,6 +44,8 @@ it("applies migrations to an empty database, and nothing the second time", async
     "group_memberships",
     "groups",
     "idempotency_keys",
+    "notification_preferences",
+    "notifications",
     "organization_role_assignments",
     "organizations",
     "outbox_events",
@@ -63,6 +65,7 @@ it("applies migrations to an empty database, and nothing the second time", async
     "two_step_recovery_codes",
     "user_sessions",
     "users",
+    "watches",
   ]);
   await migrateTestDatabase(url.toString());
   expect(await state()).toEqual(before);

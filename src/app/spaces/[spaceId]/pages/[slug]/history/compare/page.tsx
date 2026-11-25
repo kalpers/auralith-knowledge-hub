@@ -1,7 +1,7 @@
 import Link from "next/link";
 
 import { Comparison } from "@/components/comparison";
-import { Page } from "@/components/fields";
+import { Page } from "@/components/signed-in-page";
 import { requirePageAccount } from "@/http/current-actor";
 import { loadComparisonPage, pageId, pageNumber, pageSlug } from "@/http/page-data";
 

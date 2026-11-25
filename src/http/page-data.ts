@@ -13,6 +13,10 @@ import { listTrash } from "@/modules/pages/trash";
 import { listEmbedSites } from "@/modules/organization/embed-sites";
 import { getSettings } from "@/modules/organization/settings";
 import { getUser, listUsers } from "@/modules/organization/users";
+import { getMyPreferences } from "@/modules/notifications/preferences";
+import { getShareOptions } from "@/modules/notifications/sharing";
+import { listNotifications } from "@/modules/notifications/notifications";
+import { getPageWatch, getSpaceWatch, listMyWatches } from "@/modules/notifications/watching";
 import type { Actor } from "@/modules/permissions/authorize";
 import { getSbu, listSbuMembers, listSbus, reviewSbuAccess } from "@/modules/sbus/sbus";
 import { getSpace, getSpaceAccess, listSpaces, searchPeople } from "@/modules/spaces/spaces";
@@ -99,7 +103,30 @@ export const loadSpacePage = (actor: Actor, spaceId: string) =>
   loadForPage(async () => ({
     space: await getSpace(getDatabase(), actor, spaceId),
     tree: await getTree(getDatabase(), actor, spaceId),
+    watch: await getSpaceWatch(getDatabase(), actor, spaceId),
   }));
+
+export const loadPageWatch = (actor: Actor, pageId: string) =>
+  loadForPage(() => getPageWatch(getDatabase(), actor, pageId));
+
+export const loadNotificationsPage = (actor: Actor, before: string) =>
+  loadForPage(() =>
+    listNotifications(getDatabase(), actor, { before: before ? pageId(before) : undefined }),
+  );
+
+export const loadNotificationChoicesPage = (actor: Actor) =>
+  loadForPage(async () => ({
+    preferences: await getMyPreferences(getDatabase(), actor),
+    watches: await listMyWatches(getDatabase(), actor),
+  }));
+
+export async function loadSharePage(actor: Actor, spaceId: string, slug: string) {
+  const { page } = await loadPage(actor, spaceId, slug);
+  return loadForPage(async () => ({
+    pageId: page.id,
+    ...(await getShareOptions(getDatabase(), actor, page.id)),
+  }));
+}
 
 /** A slug from an address, which arrives encoded. */
 export function pageSlug(value: string): string {

@@ -7,9 +7,9 @@ import * as Y from "yjs";
 import { getDatabase } from "@/db";
 import {
   accessRequests,
-  accountNotices,
   auditEvents,
   discardedDrafts,
+  notifications,
   outboxEvents,
   pageDrafts,
   pageRestrictionMembers,
@@ -122,7 +122,7 @@ const setOwn = async (
     expectedVersion: (await pageRow(pageId)).version,
   });
 const noticesOf = async (userId: string) =>
-  (await db().select().from(accountNotices).where(eq(accountNotices.userId, userId))).map(
+  (await db().select().from(notifications).where(eq(notifications.userId, userId))).map(
     ({ kind }) => kind,
   );
 
@@ -417,7 +417,7 @@ describe("nothing widens access", () => {
     expect(restrictions.map(({ source }) => source).sort()).toEqual(["kept", "own"]);
     expect((await getRestrictions(db(), editor, below.id)).restrictions).toHaveLength(0);
     // Removing the kept one is a choice someone makes.
-    await removeRestriction(db(), editor, restrictions.find(({ source }) => source === "kept")!.id);
+    await removeRestriction(db(), editor, { restrictionId: restrictions.find(({ source }) => source === "kept")!.id, emailEnabled: false });
     expect((await get(reader, "child")).page.title).toBe("Child");
   });
 
@@ -470,7 +470,7 @@ describe("nothing widens access", () => {
     await deleteGroup(db(), organizationAdmin, group.id);
     await expect(get(reader, "secret")).rejects.toMatchObject(notFound);
     const [hidden] = await listHiddenRestrictions(db(), admin, spaceId);
-    await removeRestriction(db(), admin, hidden.id);
+    await removeRestriction(db(), admin, { restrictionId: hidden.id, emailEnabled: false });
     await get(reader, "secret");
   });
 
@@ -479,7 +479,7 @@ describe("nothing widens access", () => {
     const secret = await page("Secret");
     await restrict(secret, "view", [{ userId: editorUser.id }, { userId: readerUser.id }]);
     const outsider = await createUser();
-    await requestAccess(db(), await actorFor(outsider), { spaceId, slug: "secret", note: "me" });
+    await requestAccess(db(), await actorFor(outsider), { spaceId, slug: "secret", note: "me", emailEnabled: false });
     for (const user of [readerUser, outsider]) {
       await deactivateUser(db(), organizationAdmin, user.id);
       await anonymizeUser(db(), organizationAdmin, user.id);
@@ -590,7 +590,7 @@ describe("trash", () => {
     await edit(editor, id, "x", "Renamed");
     await publish(editor, id);
     await setOwn(editor, id, "view", [editorUser.id]);
-    await requestAccess(db(), reader, { spaceId, slug: "renamed", note: "" });
+    await requestAccess(db(), reader, { spaceId, slug: "renamed", note: "", emailEnabled: false });
     const copied = await copyPage(db(), editor, { pageId: id, parentId: null, withChildren: false, key: key() });
     await trash(id);
     await purgePage(db(), admin, { spaceId, pageId: id });
@@ -682,8 +682,8 @@ describe("restrictions", () => {
     const listed = await listHiddenRestrictions(db(), admin, spaceId);
     expect(listed).toMatchObject([{ kind: "view", title: null, setBy: "Test Person" }]);
     expect(JSON.stringify(listed)).not.toContain("Secret");
-    await expect(removeRestriction(db(), reader, listed[0].id)).rejects.toMatchObject(notFound);
-    await removeRestriction(db(), admin, listed[0].id);
+    await expect(removeRestriction(db(), reader, { restrictionId: listed[0].id, emailEnabled: false })).rejects.toMatchObject(notFound);
+    await removeRestriction(db(), admin, { restrictionId: listed[0].id, emailEnabled: false });
     expect(await noticesOf(editorUser.id)).toEqual(["restriction_removed"]);
     const [event] = await db()
       .select()
@@ -697,13 +697,13 @@ describe("restrictions", () => {
     const { id } = await page("Page");
     await setOwn(editor, id, "edit", [editorUser.id]);
     const [own] = (await getRestrictions(db(), editor, id)).restrictions;
-    await removeRestriction(db(), editor, own.id);
+    await removeRestriction(db(), editor, { restrictionId: own.id, emailEnabled: false });
     expect(await noticesOf(editorUser.id)).toEqual([]);
   });
 });
 
 describe("access requests", () => {
-  const ask = (actor: Actor, slug: string, note = "please") => requestAccess(db(), actor, { spaceId, slug, note });
+  const ask = (actor: Actor, slug: string, note = "please") => requestAccess(db(), actor, { spaceId, slug, note, emailEnabled: false });
 
   it("reach admins, and the owner when a restriction is in the way", async () => {
     const secret = await page("Secret");
@@ -731,7 +731,7 @@ describe("access requests", () => {
   it("reach the owner of a personal space", async () => {
     const own = await createPersonalSpaceRow(editorUser);
     await makePage(editor, own.id, { title: "Mine" });
-    await requestAccess(db(), reader, { spaceId: own.id, slug: "mine", note: "" });
+    await requestAccess(db(), reader, { spaceId: own.id, slug: "mine", note: "", emailEnabled: false });
     expect(await noticesOf(editorUser.id)).toEqual(["access_requested"]);
   });
 
@@ -741,7 +741,7 @@ describe("access requests", () => {
     await page("Open");
     for (const slug of ["never", "gone", "open"]) expect(await ask(reader, slug)).toBeUndefined();
     await expect(
-      requestAccess(db(), reader, { spaceId: randomUUID(), slug: "x", note: "" }),
+      requestAccess(db(), reader, { spaceId: randomUUID(), slug: "x", note: "", emailEnabled: false }),
     ).resolves.toBeUndefined();
     expect(await db().select().from(accessRequests).where(eq(accessRequests.requesterUserId, readerUser.id))).toEqual([]);
   });

@@ -1,7 +1,8 @@
 import Link from "next/link";
 
 import { ActionForm } from "@/components/action-form";
-import { Field, Page, Section } from "@/components/fields";
+import { Field, Section } from "@/components/fields";
+import { Page } from "@/components/signed-in-page";
 import { requirePageAccount } from "@/http/current-actor";
 import { loadSbusPage } from "@/http/page-data";
 

@@ -2,7 +2,7 @@ import Link from "next/link";
 
 import { removeVersionsAction } from "@/app/spaces/[spaceId]/pages/version-actions";
 import { ActionForm } from "@/components/action-form";
-import { Page } from "@/components/fields";
+import { Page } from "@/components/signed-in-page";
 import { requirePageAccount } from "@/http/current-actor";
 import { loadRemovalPage, pageId, pageNumber, pageSlug } from "@/http/page-data";
 import { REMOVAL_REASON_LABELS } from "@/modules/versions/removal-reasons";

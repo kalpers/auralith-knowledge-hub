@@ -12,7 +12,7 @@ import {
 import { AppError } from "@/infrastructure/errors/app-error";
 import { updateVersioned } from "@/infrastructure/transactions/update-versioned";
 import { withTransaction, type Transaction } from "@/infrastructure/transactions/with-transaction";
-import { createNotice } from "@/modules/auth/account-events";
+import { addNotification } from "@/modules/notifications/notification-events";
 import { requireUser, type Actor } from "@/modules/permissions/authorize";
 import {
   getPagePermissions,
@@ -213,7 +213,7 @@ export async function setRestriction(
 export async function removeRestriction(
   database: Database,
   actor: Actor | null,
-  restrictionId: string,
+  input: { restrictionId: string; emailEnabled: boolean },
 ): Promise<void> {
   await withTransaction(database, async (tx) => {
     const user = await requireUser(tx, actor);
@@ -225,7 +225,7 @@ export async function removeRestriction(
           .innerJoin(pages, eq(pages.id, pageRestrictions.pageId))
           .where(
             and(
-              eq(pageRestrictions.id, restrictionId),
+              eq(pageRestrictions.id, input.restrictionId),
               eq(pages.organizationId, user.organizationId),
               isNull(pages.trashedAt),
             ),
@@ -255,7 +255,19 @@ export async function removeRestriction(
     });
     if (!mayEdit && page.ownerUserId !== user.id) {
       const [owner] = await tx.select().from(users).where(eq(users.id, page.ownerUserId));
-      if (owner.status === "active") await createNotice(tx, owner, "restriction_removed", false);
+      if (owner.status === "active") {
+        await addNotification(
+          tx,
+          {
+            organizationId: page.organizationId,
+            userId: owner.id,
+            kind: "restriction_removed",
+            pageId: page.id,
+            actorUserId: user.id,
+          },
+          input.emailEnabled,
+        );
+      }
     }
   });
 }

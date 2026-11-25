@@ -1,7 +1,8 @@
 import Link from "next/link";
 
 import { ActionForm } from "@/components/action-form";
-import { Field, Page, Section } from "@/components/fields";
+import { Field, Section } from "@/components/fields";
+import { Page } from "@/components/signed-in-page";
 import { TwoStepSetup } from "@/components/two-step-setup";
 import { requirePageAccount } from "@/http/current-actor";
 
@@ -32,7 +33,10 @@ export default async function AccountPage() {
 
   return (
     <Page title="My account">
-      <Link href="/">Home</Link>
+      <p className="flex gap-3 underline">
+        <Link href="/">Home</Link>
+        <Link href="/account/notifications">Watching and email</Link>
+      </p>
       <Section title="Name">
         <p>Email: {account.email}</p>
         <ActionForm action={changeNameAction} submit="Save name">

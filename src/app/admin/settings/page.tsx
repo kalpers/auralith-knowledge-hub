@@ -7,7 +7,8 @@ import {
   updateSettingsAction,
 } from "@/app/admin/actions";
 import { ActionForm } from "@/components/action-form";
-import { Field, Page, Section } from "@/components/fields";
+import { Field, Section } from "@/components/fields";
+import { Page } from "@/components/signed-in-page";
 import { isEmailEnabled, isScanningEnabled } from "@/config/runtime";
 import { requirePageAccount } from "@/http/current-actor";
 import { loadSettingsPage } from "@/http/page-data";

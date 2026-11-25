@@ -5,7 +5,8 @@ import {
   setRestrictionAction,
 } from "@/app/spaces/[spaceId]/pages/actions";
 import { ActionForm } from "@/components/action-form";
-import { Page, Section } from "@/components/fields";
+import { Section } from "@/components/fields";
+import { Page } from "@/components/signed-in-page";
 import { PeopleSearch } from "@/components/people-search";
 import { requirePageAccount } from "@/http/current-actor";
 import { loadRestrictionsPage, pageId, pageSlug, pageText } from "@/http/page-data";

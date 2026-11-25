@@ -855,8 +855,8 @@ test("a space admin removes a restriction they can't open, and the owner is told
   await expect(lead.getByText("Restricted page: view restriction")).toHaveCount(0);
   await reader.goto(pageUrl("section"));
   await expect(reader.getByText("section text")).toBeVisible();
-  await writer.goto("/");
-  await expect(writer.getByText("removed a restriction from a page you own")).toBeVisible();
+  await writer.goto("/notifications");
+  await expect(writer.getByText(/removed a restriction from Chapter, so more people may view or edit it/)).toBeVisible();
 });
 
 test("an organization admin sees no pages without access", async () => {

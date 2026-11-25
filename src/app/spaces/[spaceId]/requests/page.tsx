@@ -5,7 +5,8 @@ import {
   removeRestrictionAction,
 } from "@/app/spaces/[spaceId]/pages/actions";
 import { ActionForm } from "@/components/action-form";
-import { Page, Section } from "@/components/fields";
+import { Section } from "@/components/fields";
+import { Page } from "@/components/signed-in-page";
 import { requirePageAccount } from "@/http/current-actor";
 import { loadRequestsPage, pageId } from "@/http/page-data";
 
@@ -23,7 +24,10 @@ export default async function RequestsPage({ params }: { params: Promise<{ space
         <ul>
           {requests.map((request) => (
             <li key={request.id} className="my-2">
-              {request.requester} ({request.requesterEmail}) asked on {day(request.createdAt)} for{" "}
+              {request.askedBy
+                ? `${request.askedBy} asked for ${request.requester} (${request.requesterEmail})`
+                : `${request.requester} (${request.requesterEmail}) asked`}{" "}
+              on {day(request.createdAt)} for{" "}
               {request.title ?? "a restricted page"}
               {request.note && `: ${request.note}`}
               <ActionForm action={dismissRequestAction} submit="Dismiss request">

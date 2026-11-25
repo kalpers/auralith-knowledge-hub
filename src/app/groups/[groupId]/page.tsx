@@ -7,7 +7,8 @@ import {
   renameGroupAction,
 } from "@/app/sbus/actions";
 import { ActionForm } from "@/components/action-form";
-import { Field, Page, Section } from "@/components/fields";
+import { Field, Section } from "@/components/fields";
+import { Page } from "@/components/signed-in-page";
 import { PeopleSearch } from "@/components/people-search";
 import { requirePageAccount } from "@/http/current-actor";
 import { loadGroupPage, pageId, pageText } from "@/http/page-data";

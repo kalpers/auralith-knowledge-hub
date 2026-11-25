@@ -7,7 +7,7 @@ import { getDatabase } from "@/db";
 import type { ActionState } from "@/http/action-state";
 import { runAction, text } from "@/http/run-action";
 import { storeOpenDraft } from "@/modules/collaboration/store-open-draft";
-import { pagePath } from "@/modules/pages/pages";
+import { pagePath } from "@/modules/pages/page-path";
 import { removeVersions } from "@/modules/versions/removal";
 import { REMOVAL_REASONS } from "@/modules/versions/removal-reasons";
 import { previewRestore, restoreVersion } from "@/modules/versions/restore";

@@ -1,12 +1,21 @@
 import Link from "next/link";
 
 import { createPageAction, dismissRequestAction } from "@/app/spaces/[spaceId]/pages/actions";
+import { setPageWatchAction } from "@/app/notifications/actions";
 import { ActionForm } from "@/components/action-form";
-import { Field, Page, Section } from "@/components/fields";
+import { Field, Section } from "@/components/fields";
+import { Page } from "@/components/signed-in-page";
 import { PageFiles } from "@/components/page-files";
 import { PageContent } from "@/components/page-content";
 import { requirePageAccount } from "@/http/current-actor";
-import { loadPage, loadPageFiles, loadPageRequests, pageId, pageSlug } from "@/http/page-data";
+import {
+  loadPage,
+  loadPageFiles,
+  loadPageRequests,
+  loadPageWatch,
+  pageId,
+  pageSlug,
+} from "@/http/page-data";
 
 export default async function PagePage({
   params,
@@ -19,6 +28,7 @@ export default async function PagePage({
   const { page, content, links, people, embeds, files, breadcrumbs, children, copiedFrom } = result;
   const mayEdit = result.permissions.includes("page.edit");
   const requests = page.isOwner ? await loadPageRequests(actor, page.id) : [];
+  const watch = await loadPageWatch(actor, page.id);
   const listed = await loadPageFiles(actor, page.id);
   const path = `/spaces/${page.spaceId}/pages/${encodeURIComponent(page.slug)}`;
 
@@ -36,10 +46,16 @@ export default async function PagePage({
       <p className="my-2 flex flex-wrap gap-3 underline">
         {mayEdit && <Link href={`${path}/edit`}>Edit</Link>}
         {page.published && <Link href={`${path}/history`}>History</Link>}
+        <Link href={`${path}/share`}>Share</Link>
         <Link href={`${path}/organize`}>Move, copy or delete</Link>
         {mayEdit && <Link href={`${path}/drafts`}>Discarded drafts</Link>}
         {mayEdit && <Link href={`${path}/restrictions`}>Restrictions</Link>}
       </p>
+      <ActionForm action={setPageWatchAction} submit={watch.watching ? "Stop watching" : "Watch"}>
+        <input type="hidden" name="pageId" value={page.id} />
+        <input type="hidden" name="watching" value={watch.watching ? "" : "on"} />
+        {watch.throughSpace && <p>You watch this page because you watch its space.</p>}
+      </ActionForm>
       {page.published ? (
         <p>
           Published {page.publishedAt?.toISOString().slice(0, 10)} by {page.publishedBy}.
@@ -94,7 +110,9 @@ export default async function PagePage({
           <ul>
             {requests.map((request) => (
               <li key={request.id}>
-                {request.requester} ({request.requesterEmail}){request.note && `: ${request.note}`}
+                {request.requester} ({request.requesterEmail})
+                {request.askedBy && `, asked for by ${request.askedBy}`}
+                {request.note && `: ${request.note}`}
                 <ActionForm action={dismissRequestAction} submit="Dismiss">
                   <input type="hidden" name="requestId" value={request.id} />
                 </ActionForm>

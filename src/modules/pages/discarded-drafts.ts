@@ -9,7 +9,8 @@ import { requirePagePermission } from "@/modules/permissions/page-access";
 
 import { readContent } from "./content";
 import { auditPage } from "./page-audit";
-import { findPageId, pagePath, resolveReferences } from "./pages";
+import { pagePath } from "./page-path";
+import { findPageId, resolveReferences } from "./pages";
 import { loadDraft, namesOf, replaceDraft } from "./replace-draft";
 
 export const KEEP_DISCARDED_DAYS = 30;

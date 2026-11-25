@@ -1,6 +1,7 @@
 import Link from "next/link";
 
-import { Page, Section } from "@/components/fields";
+import { Section } from "@/components/fields";
+import { Page } from "@/components/signed-in-page";
 import { requirePageAccount } from "@/http/current-actor";
 import { loadSpacesPage } from "@/http/page-data";
 

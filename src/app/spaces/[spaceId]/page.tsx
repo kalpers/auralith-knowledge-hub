@@ -1,15 +1,17 @@
 import Link from "next/link";
 
 import { createPageAction } from "@/app/spaces/[spaceId]/pages/actions";
+import { setSpaceWatchAction } from "@/app/notifications/actions";
 import { ActionForm } from "@/components/action-form";
-import { Field, Page, Section } from "@/components/fields";
+import { Field, Section } from "@/components/fields";
+import { Page } from "@/components/signed-in-page";
 import { PageTree } from "@/components/page-tree";
 import { requirePageAccount } from "@/http/current-actor";
 import { loadSpacePage, pageId } from "@/http/page-data";
 
 export default async function SpacePage({ params }: { params: Promise<{ spaceId: string }> }) {
   const { actor } = await requirePageAccount();
-  const { space, tree } = await loadSpacePage(actor, pageId((await params).spaceId));
+  const { space, tree, watch } = await loadSpacePage(actor, pageId((await params).spaceId));
   const may = new Set<string>(space.permissions);
 
   return (
@@ -18,6 +20,13 @@ export default async function SpacePage({ params }: { params: Promise<{ spaceId:
       {space.sbuName && <p>{space.sbuName}</p>}
       {space.status === "archived" && <p>Archived. This space is read only.</p>}
       <p className="my-4 whitespace-pre-wrap">{space.description}</p>
+      <ActionForm
+        action={setSpaceWatchAction}
+        submit={watch.watching ? "Stop watching this space" : "Watch this space"}
+      >
+        <input type="hidden" name="spaceId" value={space.id} />
+        <input type="hidden" name="watching" value={watch.watching ? "" : "on"} />
+      </ActionForm>
       <PageTree nodes={tree} spaceId={space.id} mayMove={may.has("space.edit")} />
       {may.has("space.edit") && (
         <Section title="New page">

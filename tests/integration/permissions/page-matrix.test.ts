@@ -176,16 +176,16 @@ const operations: Record<string, { run: (actor: Actor | null) => Promise<unknown
     run: async (a) => {
       const made = await restrict(draftOnly, "edit", []);
       try {
-        await restrictionModule.removeRestriction(db(), a, made.id);
+        await restrictionModule.removeRestriction(db(), a, { restrictionId: made.id, emailEnabled: false });
       } finally {
         // Restored by the admin when it was refused, so each person sees the same data.
-        await restrictionModule.removeRestriction(db(), actors["space admin"], made.id).catch(() => {});
+        await restrictionModule.removeRestriction(db(), actors["space admin"], { restrictionId: made.id, emailEnabled: false }).catch(() => {});
       }
     },
     result: (p) => (admins.includes(p) ? "allowed" : "not_found"),
   },
   "removeRestriction (hidden page)": {
-    run: (a) => restrictionModule.removeRestriction(db(), a, randomUUID()),
+    run: (a) => restrictionModule.removeRestriction(db(), a, { restrictionId: randomUUID(), emailEnabled: false }),
     result: () => "not_found",
   },
   listHiddenRestrictions: {
@@ -211,8 +211,17 @@ const operations: Record<string, { run: (actor: Actor | null) => Promise<unknown
   },
   // The same answer for everyone signed in (10.7).
   requestAccess: {
-    run: (a) => requestModule.requestAccess(db(), a, { spaceId, slug: page.slug, note: "" }),
+    run: (a) => requestModule.requestAccess(db(), a, { spaceId, slug: page.slug, note: "", emailEnabled: false }),
     result: () => "allowed",
+  },
+  // For someone who can view it already, so it changes nothing.
+  requestAccessFor: {
+    run: (a) => requestModule.requestAccessFor(db(), a, { pageId: page.id, userId: actors.reader!.userId, emailEnabled: false }),
+    result: viewers,
+  },
+  "requestAccessFor (missing page)": {
+    run: (a) => requestModule.requestAccessFor(db(), a, { pageId: randomUUID(), userId: actors.reader!.userId, emailEnabled: false }),
+    result: () => "not_found",
   },
   listAccessRequests: {
     run: (a) => requestModule.listAccessRequests(db(), a, spaceId),
@@ -234,7 +243,6 @@ const operations: Record<string, { run: (actor: Actor | null) => Promise<unknown
 
 // Helpers given an authorized transaction, and the hourly cleanup.
 const notProtected = [
-  "pagePath",
   "findPageId",
   "resolveReferences",
   "resolvePeople",

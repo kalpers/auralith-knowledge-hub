@@ -7,7 +7,8 @@ import {
   restorePageAction,
 } from "@/app/spaces/[spaceId]/pages/actions";
 import { ActionForm } from "@/components/action-form";
-import { Field, Page, Section } from "@/components/fields";
+import { Field, Section } from "@/components/fields";
+import { Page } from "@/components/signed-in-page";
 import { requirePageAccount } from "@/http/current-actor";
 import { loadTrashPage, pageId } from "@/http/page-data";
 

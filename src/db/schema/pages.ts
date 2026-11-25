@@ -300,6 +300,8 @@ export const accessRequests = pgTable(
     requesterUserId: uuid("requester_user_id")
       .notNull()
       .references(() => users.id),
+    // Someone who shared the page with them asked (9.1).
+    askedByUserId: uuid("asked_by_user_id").references(() => users.id),
     note: text("note").notNull(),
     status: text("status", { enum: ["open", "dismissed"] })
       .notNull()
@@ -316,6 +318,11 @@ export const accessRequests = pgTable(
       "access_requests_closed_check",
       sql`(${table.status} = 'dismissed') = (${table.closedByUserId} is not null)`,
     ),
+    check(
+      "access_requests_asked_check",
+      sql`${table.askedByUserId} <> ${table.requesterUserId}`,
+    ),
     index("access_requests_requester_index").on(table.requesterUserId),
+    index("access_requests_asked_index").on(table.askedByUserId),
   ],
 );

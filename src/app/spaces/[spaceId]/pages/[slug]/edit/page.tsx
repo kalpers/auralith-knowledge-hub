@@ -1,4 +1,4 @@
-import { Page } from "@/components/fields";
+import { Page } from "@/components/signed-in-page";
 import { PageEditor } from "@/components/page-editor";
 import { liveEditingUrl } from "@/config/runtime";
 import { requirePageAccount } from "@/http/current-actor";

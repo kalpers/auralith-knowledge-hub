@@ -16,7 +16,7 @@ import { filesInState } from "@/modules/collaboration/live-document";
 import { fileKey } from "@/modules/files/file-views";
 import { removeFileVersions } from "@/modules/files/page-files";
 import { auditPage } from "@/modules/pages/page-audit";
-import { pagePath } from "@/modules/pages/pages";
+import { pagePath } from "@/modules/pages/page-path";
 import type { Actor } from "@/modules/permissions/authorize";
 import { requirePagePermission, type AuthorizedPage } from "@/modules/permissions/page-access";
 import { getSpacePermissions } from "@/modules/permissions/space-access";

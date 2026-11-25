@@ -1,6 +1,6 @@
 # Phase 8 Completion Report
 
-**Status: awaiting owner review. Not committed.**
+**Status: accepted by the owner, 2026-11-25. Committed and pushed to GitHub (`a71f32f`).**
 
 ## Summary
 
@@ -46,7 +46,7 @@ Node 26.13.0, PostgreSQL 17 (`postgres:17-alpine`), Versity S3 Gateway 1.11.0 fo
 | No title, note or content in audit, outbox or idempotency rows | Pass, tested |
 | Removed text in no row of the page, including Yjs state | Pass, tested |
 | `POSTGRES_PASSWORD` and `APP_SECRET` in any file git would add | Not found |
-| CI | Not run, because nothing is pushed |
+| CI | Pass, as reported by the owner after pushing `a71f32f` |
 
 ## Tests executed
 
@@ -82,4 +82,4 @@ Tests ran in PowerShell. The first full integration run failed one test, which l
 
 ## Next-phase readiness
 
-Ready to plan Phase 9 after owner review.
+The owner accepted the phase. Ready to plan Phase 9.

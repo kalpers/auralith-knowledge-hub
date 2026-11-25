@@ -93,6 +93,7 @@ export const auditEventDefinitions = {
     byAdministrator: z.boolean(),
   }),
   "pages.access-requested": none,
+  "pages.access-requested-for": person,
   "pages.access-request-dismissed": z.strictObject({ userId: z.uuid() }),
   "files.added": z.strictObject({ pageId: z.uuid() }),
   "files.copied": z.strictObject({ pageId: z.uuid(), fromFileId: z.uuid() }),

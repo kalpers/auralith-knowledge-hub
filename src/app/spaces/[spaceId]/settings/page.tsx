@@ -3,7 +3,8 @@ import type { ReactNode } from "react";
 
 import { setSpaceAccessAction, updateSpaceAction } from "@/app/spaces/actions";
 import { ActionForm } from "@/components/action-form";
-import { Field, Page, Section } from "@/components/fields";
+import { Field, Section } from "@/components/fields";
+import { Page } from "@/components/signed-in-page";
 import { PeopleSearch } from "@/components/people-search";
 import { PermissionChoices, permissionLabel } from "@/components/permission-choices";
 import { requirePageAccount } from "@/http/current-actor";

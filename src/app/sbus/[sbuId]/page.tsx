@@ -11,7 +11,8 @@ import {
 import { createSpaceAction } from "@/app/spaces/actions";
 import { ActionForm } from "@/components/action-form";
 import { DeliveryChoice } from "@/components/delivery-choice";
-import { Field, Page, Section } from "@/components/fields";
+import { Field, Section } from "@/components/fields";
+import { Page } from "@/components/signed-in-page";
 import { isEmailEnabled } from "@/config/runtime";
 import { requirePageAccount } from "@/http/current-actor";
 import { loadSbuPage, pageId } from "@/http/page-data";

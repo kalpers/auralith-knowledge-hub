@@ -2,7 +2,8 @@ import Link from "next/link";
 
 import { removeSbuMemberAction } from "@/app/sbus/actions";
 import { ActionForm } from "@/components/action-form";
-import { Page, Section } from "@/components/fields";
+import { Section } from "@/components/fields";
+import { Page } from "@/components/signed-in-page";
 import { permissionLabel } from "@/components/permission-choices";
 import { requirePageAccount } from "@/http/current-actor";
 import { loadSbuPersonPage, pageId } from "@/http/page-data";

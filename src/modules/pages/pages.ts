@@ -9,6 +9,7 @@ import { liveDocumentName } from "@/modules/collaboration/live-protocol";
 import { fileKey } from "@/modules/files/file-views";
 import { copyFiles, maxFileMegabytes, publishFiles, resolveFiles } from "@/modules/files/page-files";
 import { embedSiteNames, resolveEmbeds } from "@/modules/organization/embed-sites";
+import { autoWatch } from "@/modules/notifications/auto-watch";
 import { requireUser, type Actor } from "@/modules/permissions/authorize";
 import {
   lockSpaceOfPage,
@@ -34,6 +35,7 @@ import {
 } from "./content";
 import { auditPage } from "./page-audit";
 import { resolvePeople } from "./page-people";
+import { pagePath } from "./page-path";
 import { keepViewSets, loadViewSets, type RestrictionSet } from "./restriction-sets";
 import { assertSlugFree, keepOldSlug, slugify, takeSlug, titleInput } from "./titles";
 import { ancestorIds, buildTree, nextPosition, placePage, type TreeNode } from "./tree";
@@ -86,6 +88,7 @@ export async function createPage(
       schemaVersion: SCHEMA_VERSION,
       editorUserIds: [user.id],
     });
+    await autoWatch(tx, page, [user.id]);
     await auditPage(tx, actor!, page, "pages.created", {});
     return { id: page.id, slug };
   });
@@ -150,10 +153,6 @@ export async function resolveReferences(
     people: await resolvePeople(tx, user.organizationId, namedUserIds(content)),
     embeds: await resolveEmbeds(tx, user.organizationId, embedUrls(content)),
   };
-}
-
-export function pagePath(page: { spaceId: string; slug: string }): string {
-  return `/spaces/${page.spaceId}/pages/${encodeURIComponent(page.slug)}`;
 }
 
 /** Finds a page by its slug or an old one, without saying whether the actor may view it. */
@@ -489,6 +488,9 @@ export async function copyPage(
             source.id === page.id ? input.parentId : copies.get(source.parentId!)!;
           const copy = await copyOne(tx, actor!, source, parentId);
           copies.set(source.id, copy);
+          if (source.id === page.id) {
+            await autoWatch(tx, { id: copy, organizationId: page.organizationId }, [user.id]);
+          }
           const own = await loadViewSets(tx, [source.id]);
           const sets: RestrictionSet[] = source.id === page.id ? [...inherited, ...own] : own;
           await keepViewSets(tx, copy, sets);

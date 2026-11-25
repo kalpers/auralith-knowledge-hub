@@ -1,12 +1,18 @@
 import { and, asc, count, eq, isNull, ne, or, sql } from "drizzle-orm";
+import { alias } from "drizzle-orm/pg-core";
 
 import type { Database } from "@/db";
 import { accessRequests, pages, users } from "@/db/schema";
 import { AppError } from "@/infrastructure/errors/app-error";
-import { withTransaction } from "@/infrastructure/transactions/with-transaction";
-import { createNotice } from "@/modules/auth/account-events";
+import { withTransaction, type Transaction } from "@/infrastructure/transactions/with-transaction";
+import { addNotification } from "@/modules/notifications/notification-events";
 import { requireUser, type Actor } from "@/modules/permissions/authorize";
-import { getPagePermissions, pageFilter, requirePagePermission } from "@/modules/permissions/page-access";
+import {
+  getPagePermissions,
+  pageFilter,
+  requirePagePermission,
+  type PageRow,
+} from "@/modules/permissions/page-access";
 import {
   getSpacePermissions,
   requireSpacePermission,
@@ -25,7 +31,7 @@ const MAX_OPEN_REQUESTS = 20;
 export async function requestAccess(
   database: Database,
   actor: Actor | null,
-  input: { spaceId: string; slug: string; note: string },
+  input: { spaceId: string; slug: string; note: string; emailEnabled: boolean },
 ): Promise<void> {
   await withTransaction(database, async (tx) => {
     const user = await requireUser(tx, actor);
@@ -43,52 +49,118 @@ export async function requestAccess(
           )
       : [];
     if (!page || (await getPagePermissions(tx, user.id, page.id)).has("page.view")) return;
+    if ((await openRequests(tx, user.id)) >= MAX_OPEN_REQUESTS) return;
+    const request = { requesterUserId: user.id, askedByUserId: null, note: input.note };
+    if (await addRequest(tx, page, request, input.emailEnabled)) {
+      await auditPage(tx, actor!, page, "pages.access-requested", {});
+    }
+  });
+}
 
-    const [open] = await tx
-      .select({ total: count() })
-      .from(accessRequests)
-      .where(
-        and(eq(accessRequests.requesterUserId, user.id), eq(accessRequests.status, "open")),
-      );
-    if (open.total >= MAX_OPEN_REQUESTS) return;
-    const [created] = await tx
-      .insert(accessRequests)
-      .values({
-        organizationId: user.organizationId,
+/** Those a person made, for themselves or someone else. */
+async function openRequests(tx: Transaction, userId: string): Promise<number> {
+  const [open] = await tx
+    .select({ total: count() })
+    .from(accessRequests)
+    .where(
+      and(
+        sql`coalesce(${accessRequests.askedByUserId}, ${accessRequests.requesterUserId}) = ${userId}`,
+        eq(accessRequests.status, "open"),
+      ),
+    );
+  return open.total;
+}
+
+/** Adds a request and tells those who can act on it. False when the person has one open. */
+async function addRequest(
+  tx: Transaction,
+  page: PageRow,
+  request: { requesterUserId: string; askedByUserId: string | null; note: string },
+  emailEnabled: boolean,
+): Promise<boolean> {
+  const { requesterUserId, askedByUserId } = request;
+  const [created] = await tx
+    .insert(accessRequests)
+    .values({ organizationId: page.organizationId, pageId: page.id, ...request })
+    .onConflictDoNothing()
+    .returning({ id: accessRequests.id });
+  if (!created) return false;
+
+  // The owner is asked only when the space allows it and a restriction is in the way (Phase 4, C5).
+  const restricted = (await getSpacePermissions(tx, requesterUserId, page.spaceId)).has(
+    "space.view",
+  );
+  const askable = await tx
+    .select({ id: users.id })
+    .from(users)
+    .where(
+      and(
+        eq(users.organizationId, page.organizationId),
+        eq(users.status, "active"),
+        ne(users.id, requesterUserId),
+        askedByUserId ? ne(users.id, askedByUserId) : undefined,
+        or(
+          restricted ? eq(users.id, page.ownerUserId) : undefined,
+          sql`exists (select 1 from ${spaceAccess(sql`users.id`)} a where a.space_id = ${page.spaceId} and a.permission = 'space.administer')`,
+        ),
+      ),
+    );
+  for (const person of askable) {
+    await addNotification(
+      tx,
+      {
+        organizationId: page.organizationId,
+        userId: person.id,
+        kind: "access_requested",
         pageId: page.id,
-        requesterUserId: user.id,
-        note: input.note,
-      })
-      .onConflictDoNothing()
-      .returning({ id: accessRequests.id });
-    if (!created) return;
-    await auditPage(tx, actor!, page, "pages.access-requested", {});
+        actorUserId: askedByUserId ?? requesterUserId,
+        accessRequestId: created.id,
+      },
+      emailEnabled,
+    );
+  }
+  return true;
+}
 
-    // The owner is asked only when the space allows it and a restriction is in the way (C5).
-    const restricted = (await getSpacePermissions(tx, user.id, page.spaceId)).has("space.view");
-    const askable = await tx
-      .select({ id: users.id, organizationId: users.organizationId })
+/**
+ * Asks for access for someone who was shared a page they can't view (9.1). Nothing changes when they
+ * have access or a request is open. A conflict when the actor has too many open.
+ */
+export async function requestAccessFor(
+  database: Database,
+  actor: Actor | null,
+  input: { pageId: string; userId: string; emailEnabled: boolean },
+): Promise<void> {
+  await withTransaction(database, async (tx) => {
+    const { user, page } = await requirePagePermission(tx, actor, input.pageId, "page.view");
+    const [person] = await tx
+      .select({ id: users.id })
       .from(users)
       .where(
         and(
+          eq(users.id, input.userId),
           eq(users.organizationId, user.organizationId),
           eq(users.status, "active"),
-          ne(users.id, user.id),
-          or(
-            restricted ? eq(users.id, page.ownerUserId) : undefined,
-            sql`exists (select 1 from ${spaceAccess(sql`users.id`)} a where a.space_id = ${page.spaceId} and a.permission = 'space.administer')`,
-          ),
         ),
       );
-    for (const person of askable) await createNotice(tx, person, "access_requested", false);
+    if (!person) throw new AppError("not_found");
+    if ((await getPagePermissions(tx, person.id, page.id)).has("page.view")) return;
+    if ((await openRequests(tx, user.id)) >= MAX_OPEN_REQUESTS) throw new AppError("conflict");
+    const request = { requesterUserId: person.id, askedByUserId: user.id, note: "" };
+    if (await addRequest(tx, page, request, input.emailEnabled)) {
+      await auditPage(tx, actor!, page, "pages.access-requested-for", { userId: person.id });
+    }
   });
 }
+
+const askedBy = alias(users, "asked_by");
 
 const summary = {
   id: accessRequests.id,
   pageId: accessRequests.pageId,
   requester: users.name,
   requesterEmail: users.email,
+  askedBy: askedBy.name,
   note: accessRequests.note,
   createdAt: accessRequests.createdAt,
 };
@@ -109,6 +181,7 @@ export async function listAccessRequests(
       .from(accessRequests)
       .innerJoin(pages, eq(pages.id, accessRequests.pageId))
       .innerJoin(users, eq(users.id, accessRequests.requesterUserId))
+      .leftJoin(askedBy, eq(askedBy.id, accessRequests.askedByUserId))
       .where(
         and(
           eq(pages.spaceId, spaceId),
@@ -134,6 +207,7 @@ export async function listMyPageRequests(
       .select(summary)
       .from(accessRequests)
       .innerJoin(users, eq(users.id, accessRequests.requesterUserId))
+      .leftJoin(askedBy, eq(askedBy.id, accessRequests.askedByUserId))
       .where(
         and(
           eq(accessRequests.pageId, page.id),

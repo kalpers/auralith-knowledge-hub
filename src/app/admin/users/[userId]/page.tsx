@@ -16,7 +16,8 @@ import {
 } from "@/app/admin/actions";
 import { ActionForm } from "@/components/action-form";
 import { DeliveryChoice } from "@/components/delivery-choice";
-import { Field, Page, Section } from "@/components/fields";
+import { Field, Section } from "@/components/fields";
+import { Page } from "@/components/signed-in-page";
 import { isEmailEnabled } from "@/config/runtime";
 import type { FormAction } from "@/http/action-state";
 import { requirePageAccount } from "@/http/current-actor";

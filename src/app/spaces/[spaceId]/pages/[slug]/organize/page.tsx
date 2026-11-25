@@ -6,7 +6,8 @@ import {
   trashPageAction,
 } from "@/app/spaces/[spaceId]/pages/actions";
 import { ActionForm } from "@/components/action-form";
-import { Page, Section } from "@/components/fields";
+import { Section } from "@/components/fields";
+import { Page } from "@/components/signed-in-page";
 import { flattenTree } from "@/components/tree-options";
 import { requirePageAccount } from "@/http/current-actor";
 import { loadOrganizePage, pageId, pageSlug } from "@/http/page-data";

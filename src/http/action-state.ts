@@ -10,6 +10,9 @@ export type ActionState =
       people?: { id: string; name: string }[];
       /** What restoring a version can't bring back as it was. */
       lost?: { embeds: number; files: number };
+      /** People and groups found, or who a share didn't reach. */
+      groups?: { id: string; name: string }[];
+      shared?: { withoutAccess: { id: string; name: string }[]; partlyWithoutAccess: string[] };
       /** What the editor shows of files. */
       files?: FileView[];
       /** Where to go next. */

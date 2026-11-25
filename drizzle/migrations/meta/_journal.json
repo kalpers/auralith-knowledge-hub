@@ -92,6 +92,20 @@
       "when": 1795636498774,
       "tag": "0012_version-removal",
       "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1795644550346,
+      "tag": "0013_notifications",
+      "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1795644552806,
+      "tag": "0014_watch-own-pages",
+      "breakpoints": true
     }
   ]
 }

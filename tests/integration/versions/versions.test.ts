@@ -543,7 +543,7 @@ describe("removing versions", () => {
     expect(await codeOf(remove([1]))).toBe("not_found");
     expect(await codeOf(preview([1]))).toBe("not_found");
     expect(await codeOf(remove([1], {}, editor))).toBe("forbidden");
-    await removeRestriction(db(), admin, restriction.id);
+    await removeRestriction(db(), admin, { restrictionId: restriction.id, emailEnabled: false });
     await remove([1]);
   });
 

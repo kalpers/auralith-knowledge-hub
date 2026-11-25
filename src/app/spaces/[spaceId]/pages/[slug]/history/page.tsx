@@ -1,6 +1,7 @@
 import Link from "next/link";
 
-import { Button, Page } from "@/components/fields";
+import { Button } from "@/components/fields";
+import { Page } from "@/components/signed-in-page";
 import { requirePageAccount } from "@/http/current-actor";
 import { loadHistoryPage, optionalNumber, pageId, pageSlug } from "@/http/page-data";
 import { REMOVAL_REASON_LABELS } from "@/modules/versions/removal-reasons";

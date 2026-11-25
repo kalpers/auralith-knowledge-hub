@@ -2,7 +2,8 @@ import Link from "next/link";
 
 import { recoverDraftAction } from "@/app/spaces/[spaceId]/pages/actions";
 import { ActionForm } from "@/components/action-form";
-import { Page, Section } from "@/components/fields";
+import { Section } from "@/components/fields";
+import { Page } from "@/components/signed-in-page";
 import { PageContent } from "@/components/page-content";
 import { requirePageAccount } from "@/http/current-actor";
 import { loadDraftsPage, pageId, pageSlug, pageText } from "@/http/page-data";

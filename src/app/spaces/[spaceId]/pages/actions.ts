@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 
+import { isEmailEnabled } from "@/config/runtime";
 import { getDatabase } from "@/db";
 import type { ActionState } from "@/http/action-state";
 import { runAction, text } from "@/http/run-action";
@@ -17,9 +18,9 @@ import {
   createPage,
   MoveNeedsConfirmationError,
   movePage,
-  pagePath,
   publishPage,
 } from "@/modules/pages/pages";
+import { pagePath } from "@/modules/pages/page-path";
 import { findPeopleForPage, getPeopleNames } from "@/modules/pages/page-people";
 import { removeRestriction, setRestriction } from "@/modules/pages/restrictions";
 import { titleInput } from "@/modules/pages/titles";
@@ -341,7 +342,10 @@ export async function setRestrictionAction(_previous: ActionState, form: FormDat
 
 export async function removeRestrictionAction(_previous: ActionState, form: FormData) {
   return runAction(async (actor) => {
-    await removeRestriction(getDatabase(), actor, id(form, "restrictionId"));
+    await removeRestriction(getDatabase(), actor, {
+      restrictionId: id(form, "restrictionId"),
+      emailEnabled: isEmailEnabled(),
+    });
     refresh();
     return { message: "Restriction removed." };
   });
@@ -357,6 +361,7 @@ export async function requestAccessAction(_previous: ActionState, form: FormData
         spaceId: spaceId.data,
         slug: z.string().max(500).parse(text(form, "slug")),
         note,
+        emailEnabled: isEmailEnabled(),
       });
     }
     return { message: "If there is a page here, your request was sent." };

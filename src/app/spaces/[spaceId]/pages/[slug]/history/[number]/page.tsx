@@ -1,6 +1,6 @@
 import Link from "next/link";
 
-import { Page } from "@/components/fields";
+import { Page } from "@/components/signed-in-page";
 import { PageContent } from "@/components/page-content";
 import { RestoreVersion } from "@/components/restore-version";
 import { requirePageAccount } from "@/http/current-actor";
