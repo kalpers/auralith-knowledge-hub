@@ -1,0 +1,53 @@
+import Link from "next/link";
+
+import { recoverDraftAction } from "@/app/spaces/[spaceId]/pages/actions";
+import { ActionForm } from "@/components/action-form";
+import { Page, Section } from "@/components/fields";
+import { PageContent } from "@/components/page-content";
+import { requirePageAccount } from "@/http/current-actor";
+import { loadDraftsPage, pageId, pageSlug, pageText } from "@/http/page-data";
+
+export default async function DraftsPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ spaceId: string; slug: string }>;
+  searchParams: Promise<{ show?: string | string[] }>;
+}) {
+  const { actor } = await requirePageAccount();
+  const { spaceId, slug } = await params;
+  const show = pageText((await searchParams).show);
+  const result = await loadDraftsPage(actor, pageId(spaceId), pageSlug(slug), show);
+  const { shown } = result;
+
+  return (
+    <Page title="Discarded drafts">
+      <Link href={result.path}>Page</Link>
+      <p>Discarded drafts are deleted for good after 30 days.</p>
+      <ul>
+        {result.drafts.map((draft) => (
+          <li key={draft.id} aria-label={draft.title} className="my-3 border p-2">
+            {draft.title}, discarded {draft.discardedAt.toISOString().slice(0, 10)} by{" "}
+            {draft.discardedBy}. Edited by {draft.editors.join(", ")}.{" "}
+            <Link href={`${result.path}/drafts?show=${draft.id}`} className="underline">
+              Preview
+            </Link>
+            <ActionForm action={recoverDraftAction} submit="Recover">
+              <input type="hidden" name="pageId" value={result.pageId} />
+              <input type="hidden" name="discardedId" value={draft.id} />
+            </ActionForm>
+          </li>
+        ))}
+      </ul>
+      {shown && (
+        <Section title={`Preview: ${shown.title}`}>
+          {shown.content ? (
+            <PageContent content={shown.content} links={shown.links} />
+          ) : (
+            <p>This draft can&apos;t be shown.</p>
+          )}
+        </Section>
+      )}
+    </Page>
+  );
+}

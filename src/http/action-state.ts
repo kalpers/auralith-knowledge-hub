@@ -4,8 +4,8 @@ export type ActionState =
   | {
       status: "done";
       message: string;
-      /** The draft's new version. */
-      version?: number;
+      /** People to name before confirming. */
+      people?: { id: string; name: string }[];
       /** Where to go next. */
       path?: string;
       /** The same request may be sent again, confirmed. */

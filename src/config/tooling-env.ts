@@ -35,7 +35,7 @@ export function switchToTestDatabase(): void {
   }
 }
 
-/** The environment for a child web process that uses the test database. */
+/** The environment for a child process that uses the test database. */
 export function testWebProcessEnv(mode: "dev" | "start"): NodeJS.ProcessEnv {
   return {
     ...process.env,

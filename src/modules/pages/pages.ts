@@ -4,8 +4,8 @@ import type { Database } from "@/db";
 import { pageDrafts, pages, pageSlugs, pageVersions, users } from "@/db/schema";
 import { AppError } from "@/infrastructure/errors/app-error";
 import { runIdempotent } from "@/infrastructure/idempotency/run-idempotent";
-import { updateVersioned } from "@/infrastructure/transactions/update-versioned";
 import { withTransaction, type Transaction } from "@/infrastructure/transactions/with-transaction";
+import { liveDocumentName } from "@/modules/collaboration/live-protocol";
 import { requireUser, type Actor } from "@/modules/permissions/authorize";
 import {
   lockSpaceOfPage,
@@ -15,7 +15,7 @@ import {
 } from "@/modules/permissions/page-access";
 import { requireSpacePermission } from "@/modules/permissions/space-access";
 
-import { EMPTY_CONTENT, linkedPageIds, readContent, SCHEMA_VERSION, type PageContent } from "./content";
+import { EMPTY_CONTENT, linkedPageIds, readContent, SCHEMA_VERSION } from "./content";
 import { auditPage } from "./page-audit";
 import { keepViewSets, loadViewSets, type RestrictionSet } from "./restriction-sets";
 import { assertSlugFree, keepOldSlug, slugify, takeSlug, titleInput } from "./titles";
@@ -106,7 +106,7 @@ async function loadTree(tx: Transaction, userId: string, spaceId: string): Promi
 }
 
 /** Where a link to each page leads, for pages the user can view. */
-async function resolveLinks(
+export async function resolveLinks(
   tx: Transaction,
   userId: string,
   pageIds: string[],
@@ -247,45 +247,19 @@ export async function getDraft(
       pageId: page.id,
       path: pagePath(page),
       title: draft.title,
-      content: readContent(draft.content, draft.schemaVersion),
-      version: draft.version,
+      documentName: liveDocumentName(page.id, draft.generation),
+      published: page.currentVersion !== null,
       // For choosing pages to link to.
       tree: await loadTree(tx, user.id, page.spaceId),
     };
   });
 }
 
-/** Saves the shared draft. A save based on an older draft is a conflict. */
-export async function saveDraft(
-  database: Database,
-  actor: Actor | null,
-  input: { pageId: string; title: string; content: PageContent; expectedVersion: number },
-): Promise<{ version: number }> {
-  return withTransaction(database, async (tx) => {
-    const { user, page } = await requirePagePermission(tx, actor, input.pageId, "page.edit", {
-      lock: "page",
-    });
-    const [draft] = await tx.select().from(pageDrafts).where(eq(pageDrafts.pageId, page.id));
-    await updateVersioned(
-      tx,
-      pageDrafts,
-      { id: draft.id, expectedVersion: input.expectedVersion },
-      {
-        title: input.title,
-        content: input.content,
-        schemaVersion: SCHEMA_VERSION,
-        editorUserIds: [...new Set([...draft.editorUserIds, user.id])],
-      },
-    );
-    return { version: input.expectedVersion + 1 };
-  });
-}
-
-/** Publishes the draft as a new version, with its title. */
+/** Publishes the stored draft as a new version, with its title. Later edits stay in the draft. */
 export async function publishPage(
   database: Database,
   actor: Actor | null,
-  input: { pageId: string; expectedVersion: number; note: string | null; key: string },
+  input: { pageId: string; note: string | null; key: string },
 ): Promise<{ slug: string }> {
   return withTransaction(database, async (tx) => {
     const { user } = await requirePagePermission(tx, actor, input.pageId, "page.edit", {
@@ -296,7 +270,7 @@ export async function publishPage(
       actorUserId: user.id,
       operation: "pages.publish",
       key: input.key,
-      input: { pageId: input.pageId, expectedVersion: input.expectedVersion, note: input.note },
+      input: { pageId: input.pageId, note: input.note },
       authorize: async () => {
         await requirePagePermission(tx, actor, input.pageId, "page.edit", { lock: "page" });
       },
@@ -313,13 +287,13 @@ export async function publishPage(
 async function publishDraft(
   tx: Transaction,
   actor: Actor,
-  input: { pageId: string; expectedVersion: number; note: string | null },
+  input: { pageId: string; note: string | null },
 ): Promise<string> {
   const [page] = await tx.select().from(pages).where(eq(pages.id, input.pageId));
   const [draft] = await tx.select().from(pageDrafts).where(eq(pageDrafts.pageId, page.id));
-  if (draft.version !== input.expectedVersion || draft.editorUserIds.length === 0) {
-    throw new AppError("conflict");
-  }
+  if (draft.editorUserIds.length === 0) throw new AppError("conflict");
+  // The live document isn't valid.
+  if (draft.content === null) throw new AppError("validation_failed");
   // Checked again, so nothing is published that the schema no longer allows.
   const content = readContent(draft.content, draft.schemaVersion);
   const title = titleInput.parse(draft.title);
@@ -352,7 +326,7 @@ async function publishDraft(
     .where(eq(pages.id, page.id));
   await tx
     .update(pageDrafts)
-    .set({ title, editorUserIds: [], version: sql`${pageDrafts.version} + 1` })
+    .set({ editorUserIds: [], version: sql`${pageDrafts.version} + 1` })
     .where(eq(pageDrafts.id, draft.id));
   await auditPage(tx, actor, page, "pages.published", { number });
   return version.id;
@@ -557,6 +531,8 @@ async function copyOne(
             ),
           )
           .orderBy(desc(pageVersions.number));
+  // The live document isn't valid.
+  if (from.content === null) throw new AppError("validation_failed");
   await tx.insert(pageDrafts).values({
     organizationId: source.organizationId,
     pageId: copy.id,

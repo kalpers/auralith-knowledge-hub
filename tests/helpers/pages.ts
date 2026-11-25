@@ -1,11 +1,15 @@
 import { randomUUID } from "node:crypto";
 
 import { eq } from "drizzle-orm";
+import * as Y from "yjs";
 
 import { getDatabase } from "../../src/db";
 import { pageDrafts, pageRestrictionMembers, pageRestrictions, pages } from "../../src/db/schema";
 import type { PageContent } from "../../src/modules/pages/content";
-import { createPage, publishPage, saveDraft } from "../../src/modules/pages/pages";
+import { fillDocument } from "../../src/modules/collaboration/live-document";
+import { loadLiveDraft, storeLiveDraft } from "../../src/modules/collaboration/live-drafts";
+import { CONTENT_FIELD, TITLE_FIELD } from "../../src/modules/collaboration/live-protocol";
+import { createPage, publishPage } from "../../src/modules/pages/pages";
 import type { Actor } from "../../src/modules/permissions/authorize";
 
 export const key = () => randomUUID();
@@ -28,20 +32,27 @@ export async function draftRow(pageId: string) {
 export async function publish(actor: Actor, pageId: string) {
   return publishPage(getDatabase(), actor, {
     pageId,
-    expectedVersion: (await draftRow(pageId)).version,
     note: null,
     key: key(),
   });
 }
 
+/** Edits the draft as the collaboration process would for a connected editor. */
+export async function write(actor: Actor, pageId: string, content: PageContent, title?: string) {
+  const { generation } = await draftRow(pageId);
+  const document = new Y.Doc();
+  const last = await loadLiveDraft(getDatabase(), { pageId, generation }, document);
+  if (!last) throw new Error("No draft");
+  const [body, heading] = [document.getXmlFragment(CONTENT_FIELD), document.getText(TITLE_FIELD)];
+  const before = heading.toString();
+  body.delete(0, body.length);
+  heading.delete(0, before.length);
+  fillDocument(document, title ?? before, content);
+  await storeLiveDraft(getDatabase(), { pageId, generation }, document, last, [actor.userId]);
+}
+
 export async function edit(actor: Actor, pageId: string, value: string, title?: string) {
-  const draft = await draftRow(pageId);
-  await saveDraft(getDatabase(), actor, {
-    pageId,
-    title: title ?? draft.title,
-    content: contentOf(value),
-    expectedVersion: draft.version,
-  });
+  await write(actor, pageId, contentOf(value), title);
 }
 
 /** Created through the commands, so it is complete. */

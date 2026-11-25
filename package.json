@@ -10,7 +10,7 @@
   "scripts": {
     "dev": "concurrently -k -n web,collab \"npm:dev:web\" \"npm:dev:collab\"",
     "dev:web": "next dev -H 127.0.0.1 -p 3100",
-    "dev:collab": "tsx watch src/collaboration-server/main.ts --development",
+    "dev:collab": "tsx watch src/collaboration-server/main.ts",
     "build": "next build",
     "start:web": "next start -H 127.0.0.1 -p 3100",
     "start:collab": "tsx src/collaboration-server/main.ts",
@@ -27,12 +27,16 @@
     "admin:recover": "tsx src/cli/recover-admin.ts"
   },
   "dependencies": {
+    "@hocuspocus/provider": "4.9.0",
     "@hocuspocus/server": "4.9.0",
     "@next/env": "16.4.6",
     "@tiptap/core": "3.35.0",
+    "@tiptap/extension-collaboration": "3.35.0",
+    "@tiptap/extension-collaboration-caret": "3.35.0",
     "@tiptap/pm": "3.35.0",
     "@tiptap/react": "3.35.0",
     "@tiptap/starter-kit": "3.35.0",
+    "@tiptap/y-tiptap": "3.3.1",
     "drizzle-orm": "0.45.4",
     "next": "16.4.6",
     "next-auth": "4.24.15",
@@ -48,7 +52,6 @@
     "zod": "4.6.7"
   },
   "devDependencies": {
-    "@hocuspocus/provider": "4.9.0",
     "@playwright/test": "1.65.1",
     "@tailwindcss/postcss": "4.3.5",
     "@types/node": "26.6.7",

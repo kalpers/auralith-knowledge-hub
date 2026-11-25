@@ -22,6 +22,7 @@ describe("parseEnv", () => {
     ["DATABASE_URL", "mysql://user@localhost/scribehall"],
     ["APP_BASE_URL", "not a url"],
     ["COLLAB_PORT", "70000"],
+    ["COLLAB_PUBLIC_URL", "http://127.0.0.1:3101"],
     ["NODE_ENV", "staging"],
     ["APP_SECRET", "change_me"],
     ["APP_SECRET", Buffer.alloc(31).toString("base64")],
@@ -40,6 +41,12 @@ describe("parseEnv", () => {
     [{ SMTP_USER: "user" }, "SMTP_PASSWORD"],
   ])("refuses incomplete SMTP settings %j", (values, name) => {
     expect(() => parseEnv({ ...valid, ...values })).toThrow(name);
+  });
+
+  it("needs secure live editing on a secure site", () => {
+    const site = { ...valid, APP_BASE_URL: "https://docs.example.com" };
+    expect(() => parseEnv(site)).toThrow("COLLAB_PUBLIC_URL");
+    expect(() => parseEnv({ ...site, COLLAB_PUBLIC_URL: "wss://docs.example.com" })).not.toThrow();
   });
 
   it("never puts values in the error", () => {

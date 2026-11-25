@@ -4,6 +4,7 @@ export const ERROR_CODES = {
   forbidden: { status: 403, message: "You can't do this." },
   not_found: { status: 404, message: "Not found or no access." },
   conflict: { status: 409, message: "This was changed elsewhere. Reload and try again." },
+  unavailable: { status: 503, message: "Live editing can't be reached. Try again soon." },
   internal_error: { status: 500, message: "Something went wrong." },
 } as const;
 

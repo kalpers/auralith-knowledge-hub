@@ -1,5 +1,6 @@
 import { Page } from "@/components/fields";
 import { PageEditor } from "@/components/page-editor";
+import { liveEditingUrl } from "@/config/runtime";
 import { requirePageAccount } from "@/http/current-actor";
 import { loadEditPage, pageId, pageSlug } from "@/http/page-data";
 
@@ -19,8 +20,9 @@ export default async function EditPage({
         spaceId={spaceId}
         path={draft.path}
         title={draft.title}
-        content={draft.content}
-        version={draft.version}
+        published={draft.published}
+        url={liveEditingUrl()}
+        documentName={draft.documentName}
         tree={draft.tree}
       />
     </Page>

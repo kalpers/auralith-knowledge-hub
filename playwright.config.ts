@@ -6,6 +6,7 @@ loadLocalEnv();
 // Fails before anything starts if the test database is missing or unsafe.
 requireTestDatabaseUrl();
 
+const mode = isCi() ? "start" : "dev";
 const baseURL = "http://127.0.0.1:3100";
 
 export default defineConfig({
@@ -19,18 +20,19 @@ export default defineConfig({
   reporter: "list",
   use: { baseURL, trace: "on-first-retry" },
   projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
+  // Started in order: the web server recreates the test database.
   webServer: [
     {
-      command: "npx tsx src/collaboration-server/main.ts --development",
-      url: "http://127.0.0.1:3101/health",
-      reuseExistingServer: false,
-    },
-    {
       // Locally `next dev`; CI tests the production build.
-      command: `npx tsx tests/helpers/e2e-web-server.ts ${isCi() ? "start" : "dev"}`,
+      command: `npx tsx tests/helpers/e2e-web-server.ts ${mode}`,
       url: `${baseURL}/api/health`,
       reuseExistingServer: false,
       timeout: 120_000,
+    },
+    {
+      command: `npx tsx tests/helpers/e2e-collaboration-server.ts ${mode}`,
+      url: "http://127.0.0.1:3101/health",
+      reuseExistingServer: false,
     },
   ],
 });

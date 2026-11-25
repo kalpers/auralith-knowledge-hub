@@ -38,6 +38,8 @@ export const editorExtensions = [
     codeBlock: false,
     link: false,
     trailingNode: false,
+    // Live editing has its own, which undoes only your changes.
+    undoRedo: false,
   }),
   Link,
   PageLink,

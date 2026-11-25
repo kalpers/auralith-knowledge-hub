@@ -64,6 +64,8 @@ export const auditEventDefinitions = {
   "spaces.reactivated": none,
   "pages.created": none,
   "pages.published": z.strictObject({ number: z.int() }),
+  "pages.draft-discarded": z.strictObject({ generation: z.int() }),
+  "pages.draft-recovered": z.strictObject({ generation: z.int() }),
   "pages.moved": z.strictObject({ fromParentId: z.uuid().nullable(), toParentId: z.uuid().nullable() }),
   "pages.copied": z.strictObject({ fromPageId: z.uuid() }),
   "pages.trashed": none,

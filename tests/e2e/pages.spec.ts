@@ -170,20 +170,154 @@ test("a title in use is refused", async () => {
   await expect(writer.getByText("This title can't be used.")).toBeVisible();
 });
 
-test("a conflicting save keeps the first and offers the text", async () => {
-  await lead.goto(`${pageUrl("start-here")}/edit`);
-  await writer.goto(`${pageUrl("start-here")}/edit`);
-  await writer.getByRole("textbox", { name: "Page text" }).click();
-  await writer.keyboard.type("Writer first. ");
-  await expect(writer.getByText("All changes saved.")).toBeVisible();
-  await lead.getByRole("textbox", { name: "Page text" }).click();
-  await lead.keyboard.type("Lead second. ");
-  await expect(lead.getByText("This page was changed elsewhere")).toBeVisible();
-  await expect(lead.getByRole("button", { name: "Publish" })).toBeDisabled();
+const textOf = (page: Page) => page.getByRole("textbox", { name: "Page text" });
+const editing = (page: Page, name: string) =>
+  page.getByRole("list", { name: "Editing now" }).getByRole("listitem", { name, exact: true });
+
+async function openEditor(page: Page, slug: string) {
+  await page.goto(`${pageUrl(slug)}/edit`);
+  await expect(textOf(page)).toBeVisible();
+}
+
+async function typeAtEnd(page: Page, value: string) {
+  await textOf(page).click();
+  await page.keyboard.press("Control+End");
+  await page.keyboard.type(value);
+}
+
+test("two people edit together and see each other", async () => {
+  await openEditor(lead, "start-here");
+  await openEditor(writer, "start-here");
+  for (const page of [lead, writer]) {
+    await expect(editing(page, "Lee Lead")).toContainText("LL");
+    await expect(editing(page, "Wren Writer")).toContainText("WW");
+  }
+  await typeAtEnd(writer, " Writer was here.");
+  await typeAtEnd(lead, " Lead was here.");
+  for (const page of [lead, writer]) {
+    await expect(textOf(page)).toContainText("Writer was here.");
+    await expect(textOf(page)).toContainText("Lead was here.");
+  }
+  const caret = writer.locator(".live-caret-label");
+  await expect(caret).toHaveText("LL");
+  await expect(caret).toHaveAttribute("data-name", "Lee Lead");
+  await editing(writer, "Lee Lead").focus();
+  await expect(writer.getByText("Lee Lead", { exact: true })).toBeVisible();
+
+  await writer.getByLabel("Title").fill("Start here now");
+  await expect(lead.getByLabel("Title")).toHaveValue("Start here now");
+  await lead.getByLabel("Title").fill("Start here");
+  await expect(writer.getByLabel("Title")).toHaveValue("Start here");
+  await reader.goto(pageUrl("start-here"));
+  await expect(reader.getByText("was here")).toHaveCount(0);
+  await expect(reader.getByText("LL", { exact: true })).toHaveCount(0);
+});
+
+test("undo takes back only your own changes", async () => {
+  await typeAtEnd(writer, " MINE");
+  await expect(textOf(lead)).toContainText("MINE");
+  await typeAtEnd(lead, " YOURS");
+  await expect(textOf(writer)).toContainText("YOURS");
+  await writer.getByRole("button", { name: "Undo" }).click();
+  await expect(textOf(writer)).not.toContainText("MINE");
+  await expect(textOf(lead)).not.toContainText("MINE");
+  await expect(textOf(writer)).toContainText("YOURS");
+});
+
+test("publishing while others edit warns first, and names them", async () => {
+  await writer.getByRole("button", { name: "Publish", exact: true }).click();
+  await expect(writer.getByText("Lee Lead is still editing.")).toBeVisible();
+  await writer.getByRole("button", { name: "Cancel" }).click();
+  await expect(writer.getByText("Lee Lead is still editing.")).toHaveCount(0);
+  await writer.getByRole("button", { name: "Publish", exact: true }).click();
+  await writer.getByRole("button", { name: "Publish anyway" }).click();
+  await expect(writer.getByRole("heading", { name: "Start here", level: 1 })).toBeVisible();
+  await reader.goto(pageUrl("start-here"));
+  await expect(reader.getByText("YOURS")).toBeVisible();
+  // The other editor carries on, and no longer sees the one who left.
+  await expect(editing(lead, "Wren Writer")).toHaveCount(0);
+  await typeAtEnd(lead, " Still going.");
+  await expect(lead.getByText("All changes saved.")).toBeVisible();
+  await lead.getByRole("button", { name: "Close" }).click();
+  await expect(lead.getByText("There are unpublished changes.")).toBeVisible();
+});
+
+test("typing continues while the connection is lost, and merges afterwards", async ({ browser }) => {
+  // Playwright can cut a WebSocket it routes.
+  const context = await browser.newContext({ storageState: await writer.context().storageState() });
+  const page = await context.newPage();
+  let cut = false;
+  const open: { close(): Promise<void> }[] = [];
+  await page.routeWebSocket(/:3101/, (socket) => {
+    if (cut) void socket.close();
+    else {
+      socket.connectToServer();
+      open.push(socket);
+    }
+  });
+  await openEditor(page, "start-here");
+  await openEditor(lead, "start-here");
+  cut = true;
+  for (const socket of open) await socket.close();
+  await expect(page.getByText("Reconnecting. Keep this tab open")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Publish", exact: true })).toBeDisabled();
+  await typeAtEnd(page, " Typed offline.");
+  await typeAtEnd(lead, " Typed online.");
+  cut = false;
+  for (const editor of [page, lead]) {
+    await expect(textOf(editor)).toContainText("Typed offline.", { timeout: 20_000 });
+    await expect(textOf(editor)).toContainText("Typed online.");
+  }
+  await expect(page.getByText("All changes saved.")).toBeVisible();
+  await context.close();
+});
+
+test("a draft is discarded by name, and recovered", async () => {
+  await openEditor(writer, "start-here");
+  await expect(editing(lead, "Wren Writer")).toBeVisible();
+  await writer.getByRole("button", { name: "Discard draft" }).click();
+  await expect(writer.getByText("This discards unpublished changes by Lee Lead, Wren Writer.")).toBeVisible();
+  await writer.getByRole("button", { name: "Discard changes" }).click();
+  await expect(writer.getByRole("heading", { name: "Start here", level: 1 })).toBeVisible();
+  await expect(writer.getByText("There are unpublished changes.")).toHaveCount(0);
+  // The other editor is stopped, and keeps their own words.
+  await expect(lead.getByText("This draft was replaced.")).toBeVisible();
   await expect(lead.getByRole("button", { name: "Copy my text" })).toBeVisible();
+  await expect(lead.getByRole("button", { name: "Publish", exact: true })).toBeDisabled();
   await lead.getByRole("button", { name: "Reload" }).click();
-  await expect(lead.getByRole("textbox", { name: "Page text" })).toContainText("Writer first.");
-  await expect(lead.getByRole("textbox", { name: "Page text" })).not.toContainText("Lead second.");
+  await expect(textOf(lead)).toBeVisible();
+  await expect(textOf(lead)).not.toContainText("Typed offline.");
+
+  await expectNotFound(reader, `${pageUrl("start-here")}/drafts`);
+  await writer.getByRole("link", { name: "Discarded drafts" }).click();
+  await writer.getByRole("link", { name: "Preview" }).click();
+  await expect(writer.getByLabel("Page content")).toContainText("Typed offline.");
+  await writer.getByRole("button", { name: "Recover" }).click();
+  await expect(writer.getByText("Recovered. It is the draft again.")).toBeVisible();
+  await openEditor(writer, "start-here");
+  await expect(textOf(writer)).toContainText("Typed offline.");
+  await writer.getByRole("button", { name: "Publish", exact: true }).click();
+  await expect(writer.getByRole("heading", { name: "Start here", level: 1 })).toBeVisible();
+});
+
+test("an editor whose access is removed is stopped at once", async () => {
+  await openEditor(writer, "start-here");
+  await typeAtEnd(writer, " Before.");
+  await expect(writer.getByText("All changes saved.")).toBeVisible();
+  await lead.goto(`${pageUrl("start-here")}/restrictions`);
+  await lead.getByRole("button", { name: "Restrict editing" }).click();
+  await expect(lead.getByText("Restriction saved.")).toBeVisible();
+  await expect(writer.getByText("You can't edit this page now.")).toBeVisible();
+  await expect(textOf(writer)).toHaveAttribute("contenteditable", "false");
+  await expect(writer.getByRole("list", { name: "Editing now" }).getByText("LL", { exact: true })).toHaveCount(0);
+  await openEditor(lead, "start-here");
+  await expect(textOf(lead)).toContainText("Before.");
+  await lead.goto(`${pageUrl("start-here")}/restrictions`);
+  await lead.getByRole("button", { name: /^Remove/ }).first().click();
+  await writer.getByRole("button", { name: "Reload" }).click();
+  await expect(textOf(writer)).toContainText("Before.");
+  await writer.getByRole("button", { name: "Publish", exact: true }).click();
+  await expect(writer.getByRole("heading", { name: "Start here", level: 1 })).toBeVisible();
 });
 
 test("pages move by keyboard and by drag", async () => {

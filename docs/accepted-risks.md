@@ -19,3 +19,21 @@ Each entry needs owner approval and records an ID, scope, decision, controls and
 | Decision | Accepted by the owner, 2026-11-24. |
 | Controls | Only people who can create or rename pages in the space can see a refusal, one guess at a time. The message says only that the title can't be used. |
 | Review triggers | A change to 2.6 or 2.12, or a need to keep page titles secret from other editors of a space. |
+
+## LIVE-001: A short gap before a disconnection
+
+| | |
+|---|---|
+| Scope | Phase 5, C3. Between an access change and the notice of it reaching the collaboration process, a few milliseconds, an edit by the person losing access can still be accepted. |
+| Decision | Accepted by the owner, 2026-11-25. |
+| Controls | From the moment the notice arrives, edits wait until their author is rechecked. Every connection is also rechecked every 15 seconds and whenever listening reconnects. A failed check closes the connection. |
+| Review triggers | A delay found to be longer than a second, more than one collaboration process, or a change to how notices are sent. |
+
+## DEV-001: esbuild advisory in development tools
+
+| | |
+|---|---|
+| Scope | Four moderate findings in development dependencies, from esbuild advisory GHSA-67mh-4wv8-2f99 through `drizzle-kit`. It concerns esbuild's development server, which this project doesn't run. |
+| Decision | Accepted by the owner, 2026-11-25. |
+| Controls | `npm audit --omit=dev` must stay clean. npm's only fix is a downgrade of `drizzle-kit`, which is refused. |
+| Review triggers | Any upgrade of `drizzle-kit`, or use of esbuild's development server. |

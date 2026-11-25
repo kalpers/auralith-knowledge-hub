@@ -6,8 +6,9 @@ import { z } from "zod";
 import { getDatabase } from "@/db";
 import type { ActionState } from "@/http/action-state";
 import { runAction, text } from "@/http/run-action";
+import { storeOpenDraft } from "@/modules/collaboration/store-open-draft";
 import { dismissAccessRequest, requestAccess } from "@/modules/pages/access-requests";
-import { parseContentText } from "@/modules/pages/content";
+import { discardDraft, previewDiscard, recoverDraft } from "@/modules/pages/discarded-drafts";
 import {
   copyPage,
   createPage,
@@ -15,7 +16,6 @@ import {
   movePage,
   pagePath,
   publishPage,
-  saveDraft,
 } from "@/modules/pages/pages";
 import { removeRestriction, setRestriction } from "@/modules/pages/restrictions";
 import { titleInput } from "@/modules/pages/titles";
@@ -55,29 +55,9 @@ export async function createPageAction(_previous: ActionState, form: FormData) {
   }, titleTaken);
 }
 
-const draftInput = z.object({
-  pageId: z.uuid(),
-  title: titleInput,
-  // Characters, so text too long to fit is refused before it is read.
-  content: z.string().max(1024 * 1024),
-  expectedVersion: z.number().int().positive(),
-});
-
-export async function saveDraftAction(input: unknown) {
-  return runAction(async (actor) => {
-    const { content, ...draft } = draftInput.parse(input);
-    const { version } = await saveDraft(getDatabase(), actor, {
-      ...draft,
-      content: parseContentText(content),
-    });
-    return { message: "Saved.", version };
-  }, { validation_failed: "Not saved. Check the title, and that the page isn't too long." });
-}
-
 const publishInput = z.object({
   pageId: z.uuid(),
   spaceId: z.uuid(),
-  expectedVersion: z.number().int().positive(),
   note: noteInput,
   key: keyInput,
 });
@@ -86,15 +66,53 @@ export async function publishPageAction(input: unknown) {
   return runAction(
     async (actor) => {
       const { spaceId, note, ...publish } = publishInput.parse(input);
+      await storeOpenDraft(getDatabase(), actor, publish.pageId);
       const { slug } = await publishPage(getDatabase(), actor, { ...publish, note: note || null });
       refresh();
       return { message: "Published.", path: pagePath({ spaceId, slug }) };
     },
     {
-      conflict:
-        "Not published. The title can't be used, there is nothing to publish, or the page was changed elsewhere.",
+      conflict: "Not published. The title can't be used, or there is nothing to publish.",
+      validation_failed: "Not published. Check the title, and that the page isn't too long.",
     },
   );
+}
+
+const changedByOthers = {
+  conflict: "Someone else changed this draft, or there is nothing to discard. Try again.",
+};
+
+export async function previewDiscardAction(pageId: unknown) {
+  return runAction(async (actor) => {
+    const id = z.uuid().parse(pageId);
+    await storeOpenDraft(getDatabase(), actor, id);
+    return { message: "", people: await previewDiscard(getDatabase(), actor, id) };
+  });
+}
+
+const discardInput = z.object({
+  pageId: z.uuid(),
+  confirmedUserIds: z.array(z.uuid()).max(1000),
+});
+
+export async function discardDraftAction(input: unknown) {
+  return runAction(async (actor) => {
+    const discard = discardInput.parse(input);
+    await storeOpenDraft(getDatabase(), actor, discard.pageId);
+    await discardDraft(getDatabase(), actor, discard);
+    refresh();
+    return { message: "Discarded." };
+  }, changedByOthers);
+}
+
+export async function recoverDraftAction(_previous: ActionState, form: FormData) {
+  return runAction(async (actor) => {
+    const pageId = id(form, "pageId");
+    await storeOpenDraft(getDatabase(), actor, pageId);
+    await recoverDraft(getDatabase(), actor, { pageId, discardedId: id(form, "discardedId") });
+    refresh();
+    return { message: "Recovered. It is the draft again." };
+  }, { validation_failed: "This draft can't be recovered." });
 }
 
 const moveInput = z.object({

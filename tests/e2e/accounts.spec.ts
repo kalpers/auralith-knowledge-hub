@@ -29,6 +29,7 @@ const PAGES: Record<string, "public" | "signed in" | "admin"> = {
   "/spaces": "signed in",
   "/spaces/[spaceId]": "signed in",
   "/spaces/[spaceId]/pages/[slug]": "signed in",
+  "/spaces/[spaceId]/pages/[slug]/drafts": "signed in",
   "/spaces/[spaceId]/pages/[slug]/edit": "signed in",
   "/spaces/[spaceId]/pages/[slug]/organize": "signed in",
   "/spaces/[spaceId]/pages/[slug]/restrictions": "signed in",

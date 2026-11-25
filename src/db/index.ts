@@ -21,6 +21,18 @@ export function getDatabase(): Database {
   return store.scribehallConnection.database;
 }
 
+/** One connection of its own that is never recycled, for listening and locks. */
+export function createDedicatedClient(onclose?: () => void): postgres.Sql {
+  return postgres(getEnv().DATABASE_URL, {
+    max: 1,
+    connect_timeout: 10,
+    idle_timeout: 0,
+    max_lifetime: null,
+    onclose,
+    onnotice: () => {},
+  });
+}
+
 /** Closes the pool so short-lived processes can exit. */
 export async function closeDatabase(): Promise<void> {
   const connection = store.scribehallConnection;

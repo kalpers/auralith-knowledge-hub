@@ -9,6 +9,16 @@ export function isSecureSite(): boolean {
   return new URL(getEnv().APP_BASE_URL).protocol === "https:";
 }
 
+/** Where browsers connect for live editing. */
+export function liveEditingUrl(): string {
+  return getEnv().COLLAB_PUBLIC_URL;
+}
+
+/** Where the web process reaches the collaboration process. */
+export function collaborationUrl(path: string): URL {
+  return new URL(path, getEnv().COLLAB_INTERNAL_URL);
+}
+
 /** An absolute address. Never built from a request's host header. */
 export function appUrl(path: string): string {
   return new URL(path, getEnv().APP_BASE_URL).toString();

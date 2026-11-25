@@ -6,6 +6,7 @@ import { logger } from "@/infrastructure/logging/logger";
 import { createAccountEmailHandlers } from "@/modules/auth/account-emails";
 import { accountEventDefinitions } from "@/modules/auth/account-events";
 import { deleteOldSessions } from "@/modules/auth/sessions";
+import { deleteOldDiscardedDrafts } from "@/modules/pages/discarded-drafts";
 import { purgeOldTrash } from "@/modules/pages/trash";
 
 import { deleteOldDeliveredEvents, dispatchOutbox } from "./dispatch-outbox";
@@ -34,6 +35,7 @@ async function cleanUp(): Promise<void> {
   await deleteExpiredIdempotencyKeys(database);
   await deleteOldSessions(database);
   await purgeOldTrash(database);
+  await deleteOldDiscardedDrafts(database);
 }
 
 /** Runs work repeatedly, never overlapping. A failure is logged and the next run goes ahead. */

@@ -1,6 +1,7 @@
 import { sql } from "drizzle-orm";
 import {
   check,
+  customType,
   foreignKey,
   index,
   integer,
@@ -25,6 +26,12 @@ const organizationId = () =>
     .notNull()
     .references(() => organizations.id);
 const createdAt = () => timestamp("created_at", { withTimezone: true }).notNull().defaultNow();
+
+const bytea = customType<{ data: Uint8Array; driverData: Uint8Array }>({
+  dataType: () => "bytea",
+  toDriver: (value) => Buffer.from(value),
+  fromDriver: (value) => new Uint8Array(value),
+});
 
 export const pages = pgTable(
   "pages",
@@ -85,8 +92,14 @@ export const pageDrafts = pgTable(
     pageId: uuid("page_id")
       .notNull()
       .references(() => pages.id),
+    // Discarding or recovering starts a new one, so old copies in browsers can't merge back in.
+    generation: integer("generation").notNull().default(1),
     title: text("title").notNull(),
-    content: jsonb("content").$type<unknown>().notNull(),
+    // Null when the live document isn't valid, so it can't be published.
+    content: jsonb("content").$type<unknown>(),
+    // The live document (Yjs), written only by the collaboration process. Null until first opened.
+    state: bytea("state"),
+    stateVersion: integer("state_version").notNull().default(0),
     schemaVersion: integer("schema_version").notNull(),
     // People who changed it since the last publish. Empty means nothing to publish.
     editorUserIds: uuid("editor_user_ids").array().notNull().default(sql`'{}'::uuid[]`),
@@ -96,7 +109,39 @@ export const pageDrafts = pgTable(
       .defaultNow()
       .$onUpdate(() => sql`now()`),
   },
-  (table) => [unique("page_drafts_page_unique").on(table.pageId)],
+  (table) => [
+    unique("page_drafts_page_unique").on(table.pageId),
+    check("page_drafts_content_check", sql`num_nonnulls(${table.content}, ${table.state}) > 0`),
+    check("page_drafts_generation_check", sql`${table.generation} > 0`),
+  ],
+);
+
+/** Replaced drafts, recoverable for 30 days. */
+export const discardedDrafts = pgTable(
+  "discarded_drafts",
+  {
+    id: id(),
+    organizationId: organizationId(),
+    pageId: uuid("page_id")
+      .notNull()
+      .references(() => pages.id),
+    generation: integer("generation").notNull(),
+    title: text("title").notNull(),
+    content: jsonb("content").$type<unknown>(),
+    state: bytea("state"),
+    stateVersion: integer("state_version").notNull(),
+    schemaVersion: integer("schema_version").notNull(),
+    // Empty when nothing would have been lost, so it isn't listed.
+    editorUserIds: uuid("editor_user_ids").array().notNull(),
+    discardedByUserId: uuid("discarded_by_user_id")
+      .notNull()
+      .references(() => users.id),
+    discardedAt: timestamp("discarded_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    unique("discarded_drafts_generation_unique").on(table.pageId, table.generation),
+    index("discarded_drafts_discarded_index").on(table.discardedAt),
+  ],
 );
 
 /** Append-only: triggers refuse changes, apart from deletion when a page is purged. */

@@ -34,6 +34,7 @@ export default async function PagePage({
       <p className="my-2 flex flex-wrap gap-3 underline">
         {mayEdit && <Link href={`${path}/edit`}>Edit</Link>}
         <Link href={`${path}/organize`}>Move, copy or delete</Link>
+        {mayEdit && <Link href={`${path}/drafts`}>Discarded drafts</Link>}
         {mayEdit && <Link href={`${path}/restrictions`}>Restrictions</Link>}
       </p>
       {page.published ? (

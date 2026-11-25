@@ -3,6 +3,7 @@ import { and, asc, desc, eq, isNotNull, isNull, sql } from "drizzle-orm";
 import type { Database } from "@/db";
 import {
   accessRequests,
+  discardedDrafts,
   pageDrafts,
   pageRestrictions,
   pages,
@@ -171,6 +172,7 @@ async function purge(tx: Transaction, actor: Actor | "system", page: PageRow): P
     tx,
     restrictions.map(({ id }) => id),
   );
+  await tx.delete(discardedDrafts).where(eq(discardedDrafts.pageId, page.id));
   await tx.delete(pageDrafts).where(eq(pageDrafts.pageId, page.id));
   await tx.delete(pageSlugs).where(eq(pageSlugs.pageId, page.id));
   await tx.delete(accessRequests).where(eq(accessRequests.pageId, page.id));

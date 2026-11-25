@@ -4,10 +4,12 @@ import { eq } from "drizzle-orm";
 import { beforeAll, describe, expect, it } from "vitest";
 
 import { getDatabase } from "@/db";
-import { accessRequests, users, userSessions } from "@/db/schema";
+import { accessRequests, discardedDrafts, users, userSessions } from "@/db/schema";
 import { AppError } from "@/infrastructure/errors/app-error";
+import * as accessModule from "@/modules/collaboration/live-access";
+import * as storeModule from "@/modules/collaboration/store-open-draft";
 import * as requestModule from "@/modules/pages/access-requests";
-import { EMPTY_CONTENT } from "@/modules/pages/content";
+import * as discardModule from "@/modules/pages/discarded-drafts";
 import * as pageModule from "@/modules/pages/pages";
 import * as restrictionModule from "@/modules/pages/restrictions";
 import * as trashModule from "@/modules/pages/trash";
@@ -50,6 +52,7 @@ let draftOnly: Page;
 let trashedId: string;
 let restrictionId: string;
 let requestId: string;
+let discardedId: string;
 const actors = {} as Record<Who, Actor | null>;
 
 // On the published page.
@@ -99,12 +102,48 @@ const operations: Record<string, { run: (actor: Actor | null) => Promise<unknown
     result: () => "not_found",
   },
   getDraft: { run: (a) => pageModule.getDraft(db(), a, { spaceId, slug: page.slug }), result: canEdit },
-  saveDraft: {
-    run: (a) => pageModule.saveDraft(db(), a, { pageId: page.id, title: "x", content: EMPTY_CONTENT, expectedVersion: 999 }),
+  getLiveToken: {
+    run: (a) => accessModule.getLiveToken(db(), a, { pageId: page.id, schemaVersion: 999 }),
+    result: canEdit,
+  },
+  "getLiveToken (missing)": {
+    run: (a) => accessModule.getLiveToken(db(), a, { pageId: randomUUID(), schemaVersion: 1 }),
+    result: () => "not_found",
+  },
+  requireLiveAccess: {
+    run: (a) => accessModule.requireLiveAccess(db(), a, { pageId: page.id, generation: 1 }),
+    result: canEdit,
+  },
+  "requireLiveAccess (trashed)": {
+    run: (a) => accessModule.requireLiveAccess(db(), a, { pageId: trashedId, generation: 1 }),
+    result: () => "not_found",
+  },
+  // Nothing listens at the address, so those allowed are told it can't be reached.
+  storeOpenDraft: { run: (a) => storeModule.storeOpenDraft(db(), a, page.id), result: canEdit },
+  previewDiscard: { run: (a) => discardModule.previewDiscard(db(), a, page.id), result: canEdit },
+  discardDraft: {
+    run: (a) => discardModule.discardDraft(db(), a, { pageId: page.id, confirmedUserIds: [] }),
+    result: canEdit,
+  },
+  listDiscardedDrafts: {
+    run: (a) => discardModule.listDiscardedDrafts(db(), a, { spaceId, slug: page.slug }),
+    result: canEdit,
+  },
+  "listDiscardedDrafts (preview)": {
+    run: (a) => discardModule.listDiscardedDrafts(db(), a, { spaceId, slug: page.slug, showId: discardedId }),
+    result: canEdit,
+  },
+  "listDiscardedDrafts (another page's)": {
+    run: (a) => discardModule.listDiscardedDrafts(db(), a, { spaceId, slug: draftOnly.slug, showId: discardedId }),
+    result: () => "not_found",
+  },
+  recoverDraft: {
+    // It isn't valid, so recovering stops after authorization.
+    run: (a) => discardModule.recoverDraft(db(), a, { pageId: page.id, discardedId }),
     result: canEdit,
   },
   publishPage: {
-    run: (a) => pageModule.publishPage(db(), a, { pageId: page.id, expectedVersion: 999, note: null, key: key() }),
+    run: (a) => pageModule.publishPage(db(), a, { pageId: page.id, note: null, key: key() }),
     result: canEdit,
   },
   movePage: {
@@ -181,7 +220,13 @@ const operations: Record<string, { run: (actor: Actor | null) => Promise<unknown
 };
 
 // Helpers given an authorized transaction, and the hourly cleanup.
-const notProtected = ["pagePath", "findPageId", "purgeOldTrash"];
+const notProtected = [
+  "pagePath",
+  "findPageId",
+  "resolveLinks",
+  "purgeOldTrash",
+  "deleteOldDiscardedDrafts",
+];
 
 beforeAll(async () => {
   const people = {} as Record<Who, Awaited<ReturnType<typeof createUser>>>;
@@ -200,6 +245,21 @@ beforeAll(async () => {
 
   const author = actors["editor who may delete"]!;
   page = await makePage(author, spaceId);
+  const [discarded] = await db()
+    .insert(discardedDrafts)
+    .values({
+      organizationId: page.organizationId,
+      pageId: page.id,
+      generation: 99,
+      title: "Old",
+      state: new Uint8Array([0, 0]),
+      stateVersion: 1,
+      schemaVersion: 1,
+      editorUserIds: [people.editor.id],
+      discardedByUserId: people.editor.id,
+    })
+    .returning();
+  discardedId = discarded.id;
   draftOnly = await makePage(author, spaceId, { published: false });
   // Its title is then used by another page, so restoring stops on a conflict.
   const trashed = await makePage(author, spaceId);
@@ -221,7 +281,7 @@ beforeAll(async () => {
 });
 
 it("covers every exported operation", () => {
-  const exported = [pageModule, restrictionModule, trashModule, requestModule].flatMap((module) =>
+  const exported = [pageModule, restrictionModule, trashModule, requestModule, accessModule, storeModule, discardModule].flatMap((module) =>
     Object.entries(module)
       .filter(([name, value]) => typeof value === "function" && !name.endsWith("Error"))
       .map(([name]) => name),
@@ -238,7 +298,7 @@ describe.each(who)("%s", (person) => {
       await run(actors[person]);
     } catch (error) {
       if (!(error instanceof AppError)) throw error;
-      if (error.code !== "conflict" && error.code !== "validation_failed") outcome = error.code as Result;
+      if (!["conflict", "validation_failed", "unavailable"].includes(error.code)) outcome = error.code as Result;
       // Someone who may restrict is told that a chosen person doesn't exist only after authorization,
       // and only once the form is current, so this can't hide a refusal.
     }

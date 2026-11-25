@@ -9,6 +9,11 @@ const httpUrl = z.url({
   error: "must be an http:// or https:// URL",
 });
 
+const wsUrl = z.url({
+  protocol: /^wss?$/,
+  error: "must be a ws:// or wss:// URL",
+});
+
 const optionalText = z.preprocess((value) => (value === "" ? undefined : value), z.string().optional());
 
 const envSchema = z.object({
@@ -29,7 +34,9 @@ const envSchema = z.object({
     .max(65535, { error: "must be a port number" })
     .default(3101),
   COLLAB_INTERNAL_URL: httpUrl.default("http://127.0.0.1:3101"),
-  // Session and two-step keys are derived from this.
+  // Where browsers reach the collaboration process.
+  COLLAB_PUBLIC_URL: wsUrl.default("ws://127.0.0.1:3101"),
+  // Session, two-step and live editing keys are derived from this.
   APP_SECRET: z
     .string({ error: "must be set" })
     .regex(/^[A-Za-z0-9+/_-]+={0,2}$/, { error: "must be base64" })
@@ -45,6 +52,13 @@ const envSchema = z.object({
   SMTP_PASSWORD: optionalText,
   SMTP_FROM: optionalText,
 }).superRefine((value, context) => {
+  if (value.APP_BASE_URL.startsWith("https:") && !value.COLLAB_PUBLIC_URL.startsWith("wss:")) {
+    context.addIssue({
+      code: "custom",
+      path: ["COLLAB_PUBLIC_URL"],
+      message: "must be wss:// when APP_BASE_URL is https://",
+    });
+  }
   if (value.SMTP_HOST && !value.SMTP_FROM) {
     context.addIssue({ code: "custom", path: ["SMTP_FROM"], message: "must be set with SMTP_HOST" });
   }

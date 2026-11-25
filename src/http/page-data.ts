@@ -4,6 +4,7 @@ import { z } from "zod";
 import { getDatabase } from "@/db";
 import { getGroup, listOrganizationGroups, listSbuGroups } from "@/modules/groups/groups";
 import { listAccessRequests, listMyPageRequests } from "@/modules/pages/access-requests";
+import { listDiscardedDrafts } from "@/modules/pages/discarded-drafts";
 import { getDraft, getPage, getTree, listPossibleParents } from "@/modules/pages/pages";
 import { getRestrictions, listHiddenRestrictions } from "@/modules/pages/restrictions";
 import { listTrash } from "@/modules/pages/trash";
@@ -104,6 +105,15 @@ export const loadPageRequests = (actor: Actor, pageId: string) =>
 
 export const loadEditPage = (actor: Actor, spaceId: string, slug: string) =>
   loadForPage(() => getDraft(getDatabase(), actor, { spaceId, slug }));
+
+export const loadDraftsPage = (actor: Actor, spaceId: string, slug: string, show: string) =>
+  loadForPage(() =>
+    listDiscardedDrafts(getDatabase(), actor, {
+      spaceId,
+      slug,
+      showId: show ? pageId(show) : undefined,
+    }),
+  );
 
 export async function loadOrganizePage(actor: Actor, spaceId: string, slug: string) {
   const result = await loadPage(actor, spaceId, slug);

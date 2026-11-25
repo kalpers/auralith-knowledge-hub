@@ -8,7 +8,9 @@ import {
   accessRequests,
   accountNotices,
   auditEvents,
+  discardedDrafts,
   outboxEvents,
+  pageDrafts,
   pageRestrictionMembers,
   pageRestrictions,
   pages,
@@ -16,6 +18,7 @@ import {
   pageVersions,
   spaces,
 } from "@/db/schema";
+import { requireLiveAccess } from "@/modules/collaboration/live-access";
 import { deleteGroup } from "@/modules/groups/groups";
 import { anonymizeUser, deactivateUser } from "@/modules/organization/users";
 import {
@@ -33,7 +36,6 @@ import {
   MoveNeedsConfirmationError,
   movePage,
   publishPage,
-  saveDraft,
 } from "@/modules/pages/pages";
 import {
   getRestrictions,
@@ -46,7 +48,7 @@ import type { TreeNode } from "@/modules/pages/tree";
 import type { Actor } from "@/modules/permissions/authorize";
 
 import { actorFor, auditOf, createUser } from "../../helpers/accounts";
-import { contentOf, draftRow, edit, key, makePage, pageRow, publish, restrict } from "../../helpers/pages";
+import { contentOf, draftRow, edit, key, makePage, pageRow, publish, restrict, write } from "../../helpers/pages";
 import { createGroupRow, createPersonalSpaceRow, createSbuRow, createSpaceRow, grant } from "../../helpers/spaces";
 
 const db = () => getDatabase();
@@ -142,7 +144,6 @@ describe("writing and publishing", () => {
     await edit(admin, id, "two");
     await publishPage(db(), admin, {
       pageId: id,
-      expectedVersion: (await draftRow(id)).version,
       note: "Why",
       key: key(),
     });
@@ -160,22 +161,28 @@ describe("writing and publishing", () => {
     expect(events.every(({ sbuId }) => sbuId !== null)).toBe(true);
   });
 
-  it("refuses a save or publish based on an older draft", async () => {
+  it("keeps both of two simultaneous edits", async () => {
     const { id } = await page("Plan");
-    const { version } = await draftRow(id);
-    const save = (value: string) =>
-      saveDraft(db(), editor, { pageId: id, title: "Plan", content: contentOf(value), expectedVersion: version });
-    const results = await Promise.allSettled([save("one"), save("two")]);
-    expect(results.filter(({ status }) => status === "fulfilled")).toHaveLength(1);
+    await Promise.all([edit(editor, id, "one"), edit(admin, id, "two")]);
+    const draft = await draftRow(id);
+    expect(JSON.stringify(draft.content)).toMatch(/one.*two|two.*one/);
+    expect([...draft.editorUserIds].sort()).toEqual([editorUser.id, adminUser.id].sort());
+  });
+
+  it("refuses to publish or copy a draft that isn't valid", async () => {
+    const { id } = await page("Plan", undefined, false);
+    await write(editor, id, contentOf("x"));
+    await db().update(pageDrafts).set({ content: null }).where(eq(pageDrafts.pageId, id));
+    await expect(publish(editor, id)).rejects.toMatchObject(invalid);
     await expect(
-      publishPage(db(), editor, { pageId: id, expectedVersion: version, note: null, key: key() }),
-    ).rejects.toMatchObject(conflict);
+      copyPage(db(), editor, { pageId: id, parentId: null, withChildren: false, key: key() }),
+    ).rejects.toMatchObject(invalid);
   });
 
   it("publishes once for a repeated or simultaneous request, and refuses when nothing changed", async () => {
     const { id } = await page("Plan");
     await edit(editor, id, "new");
-    const input = { pageId: id, expectedVersion: (await draftRow(id)).version, note: null, key: key() };
+    const input = { pageId: id, note: null, key: key() };
     await Promise.all([1, 2, 3].map(() => publishPage(db(), editor, input)));
     expect((await pageRow(id)).currentVersion).toBe(2);
     await expect(publish(editor, id)).rejects.toMatchObject(conflict);
@@ -265,24 +272,18 @@ describe("links between pages", () => {
   it("follow renames, and give nothing for hidden, trashed or missing pages", async () => {
     const [open, hidden, gone] = [await page("Open"), await page("Hidden"), await page("Gone")];
     const source = await page("Source");
-    const draft = await draftRow(source.id);
-    await saveDraft(db(), editor, {
-      pageId: source.id,
-      title: "Source",
-      content: {
-        type: "doc",
-        content: [
-          {
-            type: "paragraph",
-            content: [open.id, hidden.id, gone.id, randomUUID()].map((pageId) => ({
-              type: "text",
-              text: "link",
-              marks: [{ type: "pageLink", attrs: { pageId } }],
-            })),
-          },
-        ],
-      },
-      expectedVersion: draft.version,
+    await write(editor, source.id, {
+      type: "doc",
+      content: [
+        {
+          type: "paragraph",
+          content: [open.id, hidden.id, gone.id, randomUUID()].map((pageId) => ({
+            type: "text" as const,
+            text: "link",
+            marks: [{ type: "pageLink" as const, attrs: { pageId } }],
+          })),
+        },
+      ],
     });
     await publish(editor, source.id);
     await edit(editor, open.id, "x", "Opened");
@@ -492,7 +493,7 @@ describe("copying", () => {
     await copy(top.id, null);
     expect(await tree(reader)).toEqual([["Top", ["Child"]]]);
     expect(await tree(editor)).toEqual([["Top", ["Child"]], ["Copy of Top", ["Copy of Child"]]]);
-    const draft = await getDraft(db(), editor, { spaceId, slug: "copy-of-top" });
+    const draft = await draftRow((await get(editor, "copy-of-top")).page.id);
     expect(JSON.stringify(draft.content)).toContain("published text");
     expect((await get(editor, "copy-of-top")).copiedFrom?.title).toBe("Top");
   });
@@ -541,6 +542,7 @@ describe("trash", () => {
     expect((await pageRow(middle.id)).parentId).toBe(top.id);
     expect((await get(reader, "middle-again")).page.title).toBe("Middle again");
     expect((await get(reader, "middle")).page.id).toBe(replacement.id);
+    expect((await draftRow(middle.id)).title).toBe("Middle again");
   });
 
   it("needs delete permission, and a version check", async () => {
@@ -578,7 +580,7 @@ describe("trash", () => {
     await purgePage(db(), admin, { spaceId, pageId: id });
     expect(await pageRow(id)).toBeUndefined();
     expect((await pageRow(copied.id)).copiedFromPageId).toBeNull();
-    for (const table of [pageVersions, pageSlugs, pageRestrictions, accessRequests]) {
+    for (const table of [pageVersions, pageSlugs, pageRestrictions, accessRequests, discardedDrafts, pageDrafts]) {
       expect(await db().select().from(table).where(eq(table.pageId, id))).toHaveLength(0);
     }
     expect(await auditOf(id)).toContain("pages.purged");
@@ -747,7 +749,9 @@ it("archived spaces are read only", async () => {
   const { id } = await page("Page");
   await db().update(spaces).set({ status: "archived" }).where(eq(spaces.id, spaceId));
   expect((await get(reader, "page")).page.title).toBe("Page");
-  await expect(edit(editor, id, "x")).rejects.toMatchObject(forbidden);
+  await expect(
+    requireLiveAccess(db(), editor, { pageId: id, generation: 1 }),
+  ).rejects.toMatchObject(forbidden);
   await expect(move(id, null)).rejects.toMatchObject(forbidden);
   await expect(trash(id)).rejects.toMatchObject(forbidden);
   await expect(createPage(db(), admin, { spaceId, parentId: null, title: "New" })).rejects.toMatchObject(forbidden);
