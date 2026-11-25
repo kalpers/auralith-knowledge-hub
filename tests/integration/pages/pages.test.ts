@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 
 import { and, eq, sql } from "drizzle-orm";
 import { beforeEach, describe, expect, it } from "vitest";
+import * as Y from "yjs";
 
 import { getDatabase } from "@/db";
 import {
@@ -19,6 +20,8 @@ import {
   spaces,
 } from "@/db/schema";
 import { requireLiveAccess } from "@/modules/collaboration/live-access";
+import { fillDocument } from "@/modules/collaboration/live-document";
+import { loadLiveDraft, storeLiveDraft } from "@/modules/collaboration/live-drafts";
 import { deleteGroup } from "@/modules/groups/groups";
 import { anonymizeUser, deactivateUser } from "@/modules/organization/users";
 import {
@@ -163,7 +166,20 @@ describe("writing and publishing", () => {
 
   it("keeps both of two simultaneous edits", async () => {
     const { id } = await page("Plan");
-    await Promise.all([edit(editor, id, "one"), edit(admin, id, "two")]);
+    const draftKey = { pageId: id, generation: 1 };
+    // Both load before either stores, so neither has seen the other's text.
+    const copies = [];
+    for (const [actor, value] of [[editor, "one"], [admin, "two"]] as const) {
+      const document = new Y.Doc();
+      const last = (await loadLiveDraft(db(), draftKey, document))!;
+      fillDocument(document, "", contentOf(value));
+      copies.push({ actor, document, last });
+    }
+    await Promise.all(
+      copies.map(({ actor, document, last }) =>
+        storeLiveDraft(db(), draftKey, document, last, [actor.userId]),
+      ),
+    );
     const draft = await draftRow(id);
     expect(JSON.stringify(draft.content)).toMatch(/one.*two|two.*one/);
     expect([...draft.editorUserIds].sort()).toEqual([editorUser.id, adminUser.id].sort());
