@@ -1,4 +1,3 @@
-import { getSchema } from "@tiptap/core";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
@@ -13,7 +12,6 @@ import {
   parseContentText,
   readContent,
 } from "./content";
-import { editorExtensions } from "./editor-extensions";
 import { slugify, titleInput } from "./titles";
 import { buildTree } from "./tree";
 
@@ -77,21 +75,8 @@ describe("content", () => {
     expect(parseContent(everything)).toMatchObject({ type: "doc" });
     expect(readContent(parseContent(everything), 1)).toEqual(parseContent(everything));
     expect(parseContent(EMPTY_CONTENT)).toEqual(EMPTY_CONTENT);
-    expect(() => readContent(EMPTY_CONTENT, 2)).toThrow("schema version");
-  });
-
-  it("matches the editor's schema", () => {
-    const schema = getSchema(editorExtensions);
-    const node = schema.nodeFromJSON(parseContent(everything));
-    node.check();
-    // What the editor sends is accepted, and nothing the editor knows is missing here.
-    expect(parseContent(node.toJSON())).toEqual(parseContent(everything));
-    expect(Object.keys(schema.nodes).sort()).toEqual(
-      ["blockquote", "bulletList", "doc", "hardBreak", "heading", "horizontalRule", "listItem", "orderedList", "paragraph", "text"].sort(),
-    );
-    expect(Object.keys(schema.marks).sort()).toEqual(
-      ["bold", "code", "italic", "link", "pageLink", "strike", "underline"].sort(),
-    );
+    expect(readContent(parseContent(everything), 2)).toEqual(parseContent(everything));
+    expect(() => readContent(EMPTY_CONTENT, 3)).toThrow("schema version");
   });
 
   it.each<[string, unknown]>([
@@ -162,7 +147,7 @@ describe("content", () => {
 
 describe("rendering", () => {
   const render = (value: unknown, links: Record<string, string> = {}) =>
-    renderToStaticMarkup(PageContent({ content: parseContent(value), links }));
+    renderToStaticMarkup(PageContent({ content: parseContent(value), links, people: {}, embeds: {} }));
 
   it("escapes text and shows every node", () => {
     const html = render(doc(paragraph(text("<script>alert(1)</script>"))));

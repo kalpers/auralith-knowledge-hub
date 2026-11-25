@@ -17,6 +17,7 @@ import {
   pagePath,
   publishPage,
 } from "@/modules/pages/pages";
+import { findPeopleForPage, getPeopleNames } from "@/modules/pages/page-people";
 import { removeRestriction, setRestriction } from "@/modules/pages/restrictions";
 import { titleInput } from "@/modules/pages/titles";
 import { purgePage, restorePage, trashPage } from "@/modules/pages/trash";
@@ -73,9 +74,29 @@ export async function publishPageAction(input: unknown) {
     },
     {
       conflict: "Not published. The title can't be used, or there is nothing to publish.",
-      validation_failed: "Not published. Check the title, and that the page isn't too long.",
+      validation_failed: 
+        "Not published. Check the title, that the page isn't too long, and that embeds are from allowed sites.",
     },
   );
+}
+
+const peopleInput = z.object({ pageId: z.uuid(), query: z.string().max(100) });
+
+/** For mentions and tasks. */
+export async function findPeopleAction(input: unknown) {
+  return runAction(async (actor) => ({
+    message: "",
+    people: await findPeopleForPage(getDatabase(), actor, peopleInput.parse(input)),
+  }));
+}
+
+const namesInput = z.object({ pageId: z.uuid(), userIds: z.array(z.uuid()).max(500) });
+
+export async function peopleNamesAction(input: unknown) {
+  return runAction(async (actor) => {
+    const names = await getPeopleNames(getDatabase(), actor, namesInput.parse(input));
+    return { message: "", people: Object.entries(names).map(([id, name]) => ({ id, name })) };
+  });
 }
 
 const changedByOthers = {

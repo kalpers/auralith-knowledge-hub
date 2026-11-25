@@ -8,6 +8,7 @@ import { listDiscardedDrafts } from "@/modules/pages/discarded-drafts";
 import { getDraft, getPage, getTree, listPossibleParents } from "@/modules/pages/pages";
 import { getRestrictions, listHiddenRestrictions } from "@/modules/pages/restrictions";
 import { listTrash } from "@/modules/pages/trash";
+import { listEmbedSites } from "@/modules/organization/embed-sites";
 import { getSettings } from "@/modules/organization/settings";
 import { getUser, listUsers } from "@/modules/organization/users";
 import type { Actor } from "@/modules/permissions/authorize";
@@ -33,7 +34,10 @@ export const loadUserPage = (actor: Actor, userId: string) =>
   loadForPage(() => getUser(getDatabase(), actor, userId));
 
 export const loadSettingsPage = (actor: Actor) =>
-  loadForPage(() => getSettings(getDatabase(), actor));
+  loadForPage(async () => ({
+    ...(await getSettings(getDatabase(), actor)),
+    embedSites: await listEmbedSites(getDatabase(), actor),
+  }));
 
 export const loadSbusPage = (actor: Actor) => loadForPage(() => listSbus(getDatabase(), actor));
 

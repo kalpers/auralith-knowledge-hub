@@ -320,6 +320,407 @@ test("an editor whose access is removed is stopped at once", async () => {
   await expect(writer.getByRole("heading", { name: "Start here", level: 1 })).toBeVisible();
 });
 
+const save = async (page: Page) => {
+  await page.getByRole("button", { name: "Publish", exact: true }).click();
+  await expect(page.getByLabel("Page content")).toBeVisible();
+};
+const article = (page: Page) => page.getByLabel("Page content");
+const insert = (page: Page, label: string) =>
+  page.getByLabel("Insert", { exact: true }).and(page.locator("select")).selectOption(label);
+
+async function newEditorPage(title: string) {
+  await writer.goto(spaceUrl);
+  await writer.getByLabel("Page title").fill(title);
+  await writer.getByRole("button", { name: "Create page" }).click();
+  await expect(textOf(writer)).toBeVisible();
+  await textOf(writer).click();
+}
+
+const backspace = async (page: Page, count: number) => {
+  for (let done = 0; done < count; done += 1) await page.keyboard.press("Backspace");
+};
+
+/** As if copied from another program. */
+async function paste(page: Page, html: string) {
+  await textOf(page).evaluate((element, pasted) => {
+    const clipboardData = new DataTransfer();
+    clipboardData.setData("text/html", pasted);
+    clipboardData.setData("text/plain", "plain");
+    element.dispatchEvent(
+      new ClipboardEvent("paste", { clipboardData, bubbles: true, cancelable: true }),
+    );
+  }, html);
+}
+
+test("the slash menu and Markdown shortcuts work by keyboard alone", async () => {
+  await newEditorPage("Blocks");
+  await writer.keyboard.type("/warn");
+  await expect(writer.getByRole("listbox").getByRole("option", { name: "Warning panel" })).toHaveAttribute(
+    "aria-selected",
+    "true",
+  );
+  await expect(writer.getByText("Insert: Warning panel, 1 of 1")).toBeAttached();
+  await writer.keyboard.press("Enter");
+  await writer.keyboard.type("Take care");
+  await writer.keyboard.press("Control+End");
+  await writer.keyboard.type("/zzz");
+  await expect(writer.getByRole("listbox")).toHaveCount(0);
+  await backspace(writer, 4);
+  await writer.keyboard.type("/head");
+  await expect(writer.getByRole("listbox")).toBeVisible();
+  await writer.keyboard.press("Escape");
+  await expect(writer.getByRole("listbox")).toHaveCount(0);
+  await backspace(writer, 5);
+  await writer.keyboard.type("## Heading here");
+  await writer.keyboard.press("Enter");
+  await writer.keyboard.type("[ ] a task");
+  await writer.keyboard.press("Enter");
+  await writer.keyboard.press("Enter");
+  await writer.keyboard.type("``` ");
+  await writer.keyboard.type("let x = 1;");
+  await writer.getByLabel("Language").selectOption("javascript");
+  await textOf(writer).click();
+  await writer.keyboard.press("Control+/");
+  await expect(writer.getByRole("dialog", { name: "Keyboard shortcuts" })).toBeVisible();
+  await writer.keyboard.press("Escape");
+  await expect(writer.getByRole("dialog")).toHaveCount(0);
+  await save(writer);
+  await reader.goto(pageUrl("blocks"));
+  await expect(article(reader).getByRole("note", { name: "Warning" })).toContainText("Take care");
+  await expect(
+    article(reader).getByRole("heading", { name: "Heading here", level: 3 }),
+  ).toBeVisible();
+  await expect(article(reader).getByRole("checkbox", { name: "a task" })).not.toBeChecked();
+  await expect(article(reader).locator(".hljs-keyword")).toHaveText("let");
+});
+
+test("colors, alignment, status labels, expands and columns are kept", async () => {
+  await newEditorPage("Styles");
+  await writer.keyboard.type("bright");
+  await writer.keyboard.press("Shift+Home");
+  // The browser tells the editor about the selection a moment later.
+  await writer.waitForTimeout(300);
+  await writer.getByLabel("Text color").selectOption("red");
+  await writer.getByLabel("Highlight").selectOption("yellow");
+  await writer.getByLabel("Alignment", { exact: true }).selectOption("center");
+  await writer.keyboard.press("Control+End");
+  await writer.keyboard.press("Enter");
+  await insert(writer, "Status label");
+  await writer.getByLabel("Status text").fill("In progress");
+  await writer.getByLabel("Status color").selectOption("blue");
+  await textOf(writer).click();
+  await writer.keyboard.press("Control+End");
+  await writer.keyboard.press("Enter");
+  await insert(writer, "Expand");
+  await writer.keyboard.type("hidden words");
+  await writer.getByLabel("Expand title").fill("Details here");
+  await textOf(writer).locator(":scope > p").last().click();
+  await insert(writer, "Two columns");
+  await writer.keyboard.type("left words");
+  await writer.getByLabel("Column widths").selectOption("1-1-1");
+  await expect(textOf(writer).locator("[data-column]")).toHaveCount(3);
+  await writer.getByLabel("Column widths").selectOption("2-1");
+  await expect(textOf(writer).locator("[data-column]")).toHaveCount(2);
+  await save(writer);
+  await reader.goto(pageUrl("styles"));
+  await expect(article(reader).locator('[data-text-color="red"]')).toHaveText("bright");
+  await expect(article(reader).locator('[data-highlight="yellow"]')).toHaveText("bright");
+  await expect(article(reader).locator("p").first()).toHaveCSS("text-align", "center");
+  await expect(article(reader).locator('.status-label[data-color="blue"]')).toHaveText(
+    "In progress",
+  );
+  await expect(article(reader).getByText("hidden words")).toBeHidden();
+  await article(reader).getByText("Details here").click();
+  await expect(article(reader).getByText("hidden words")).toBeVisible();
+  await expect(article(reader).locator('[data-layout="2-1"] [data-column]').first()).toHaveText(
+    "left words",
+  );
+});
+
+test("two people change one table, and a reader sorts it", async () => {
+  await newEditorPage("Fruit");
+  await insert(writer, "Table");
+  for (const value of ["Name", "Count", "Note", "pear", "10", "", "apple", "9"]) {
+    if (value) await writer.keyboard.type(value);
+    await writer.keyboard.press("Tab");
+  }
+  await openEditor(lead, "fruit");
+  await textOf(lead).locator("td").nth(2).click();
+  await lead.keyboard.type("lead note");
+  await expect(textOf(writer)).toContainText("lead note");
+  await textOf(writer).locator("td").first().click();
+  await writer.getByRole("button", { name: "Add row" }).click();
+  await expect(textOf(lead).locator("tr")).toHaveCount(4);
+  await textOf(writer).locator("td").nth(3).click();
+  await writer.getByRole("button", { name: "Delete row" }).click();
+  await expect(textOf(lead).locator("tr")).toHaveCount(3);
+  await textOf(writer).locator("td").nth(1).click();
+  await writer.getByRole("button", { name: "Sort up" }).click();
+  await writer.getByLabel("Cell color").selectOption("green");
+  await expect(textOf(lead).locator("tr").nth(1)).toContainText("apple");
+  await lead.getByRole("button", { name: "Close" }).click();
+  await expect(lead.getByRole("heading", { name: "Fruit", level: 1 })).toBeVisible();
+  await expect(editing(writer, "Lee Lead")).toHaveCount(0);
+  await save(writer);
+  await reader.goto(pageUrl("fruit"));
+  const rows = article(reader).locator("tbody tr");
+  await expect(rows).toHaveCount(2);
+  await expect(rows.first()).toContainText("apple");
+  await article(reader).getByRole("button", { name: "Sort by Name" }).click();
+  await article(reader).getByRole("button", { name: "Sort by Name" }).click();
+  await expect(rows.first()).toContainText("pear");
+  await expect(article(reader).getByRole("columnheader", { name: /Name/ })).toHaveAttribute(
+    "aria-sort",
+    "descending",
+  );
+  await reader.reload();
+  await expect(rows.first()).toContainText("apple");
+});
+
+test("people who can view the page are mentioned and given tasks", async () => {
+  await newEditorPage("People");
+  await writer.keyboard.type("Ask @Rae");
+  // A reader can't view a page that was never published.
+  await writer.waitForTimeout(1500);
+  await expect(writer.getByRole("listbox").getByRole("option")).toHaveCount(0);
+  await backspace(writer, 4);
+  await save(writer);
+  await openEditor(writer, "people");
+  await typeAtEnd(writer, " @Rae");
+  await writer.getByRole("listbox").getByRole("option", { name: "Rae Reader" }).click();
+  await expect(textOf(writer).locator('.mention[data-name="Rae Reader"]')).toBeVisible();
+  await writer.keyboard.press("Enter");
+  await writer.keyboard.type("[ ] check it");
+  await writer.getByLabel("Assign to").fill("Lee");
+  await writer.getByRole("button", { name: "Find" }).click();
+  await writer.getByRole("button", { name: "Lee Lead", exact: true }).click();
+  await expect(writer.getByText("Assigned to Lee Lead")).toBeVisible();
+  await writer.getByLabel("Due date").fill("2027-03-04");
+  await textOf(writer).getByRole("checkbox").check();
+  await save(writer);
+  await reader.goto(pageUrl("people"));
+  await expect(article(reader)).toContainText("@Rae Reader");
+  await expect(article(reader)).toContainText("@Lee Lead");
+  await expect(article(reader)).toContainText("Due 2027-03-04");
+  await expect(article(reader).getByRole("checkbox")).toBeChecked();
+  await expect(article(reader).getByRole("checkbox")).toBeDisabled();
+});
+
+test("embeds load only from allowed sites, and only when asked", async () => {
+  const requests: string[] = [];
+  reader.on("request", (request) => requests.push(request.url()));
+  await reader.route("https://embed.example/**", (route) =>
+    route.fulfill({
+      contentType: "text/html",
+      body: "<p>embedded words</p><script>top.location = 'https://evil.example/'</script>",
+    }),
+  );
+  await newEditorPage("Embeds");
+  await insert(writer, "Embed");
+  await writer.getByLabel("Embed address").fill("https://embed.example/video");
+  await writer.getByRole("button", { name: "Publish", exact: true }).click();
+  await expect(writer.getByText("embeds are from allowed sites")).toBeVisible();
+  await admin.goto("/admin/settings");
+  await admin.getByLabel("Site name").fill("embed.example");
+  await admin.getByRole("button", { name: "Add site" }).click();
+  await expect(admin.getByRole("listitem", { name: "embed.example" })).toBeVisible();
+  await save(writer);
+  await reader.goto(pageUrl("embeds"));
+  const show = article(reader).getByRole("button", { name: "Show content from embed.example" });
+  await expect(show).toBeVisible();
+  expect(requests.some((url) => url.includes("embed.example"))).toBe(false);
+  await show.click();
+  await expect(reader.frameLocator("iframe").getByText("embedded words")).toBeVisible();
+  await reader.waitForTimeout(500);
+  await expect(reader).toHaveURL(pageUrl("embeds"));
+  await admin
+    .getByRole("listitem", { name: "embed.example" })
+    .getByRole("button", { name: "Remove site" })
+    .click();
+  await expect(admin.getByRole("listitem", { name: "embed.example" })).toHaveCount(0);
+  await reader.reload();
+  await expect(
+    article(reader).getByRole("link", { name: "https://embed.example/video" }),
+  ).toBeVisible();
+  await expect(show).toHaveCount(0);
+});
+
+test("diagrams are images, faulty ones show their text, and hostile ones run nothing", async () => {
+  const dialogs: string[] = [];
+  reader.on("dialog", (dialog) => {
+    dialogs.push(dialog.message());
+    void dialog.dismiss();
+  });
+  await newEditorPage("Diagrams");
+  await insert(writer, "Diagram");
+  await writer.getByRole("textbox", { name: "Diagram text" }).fill("flowchart LR\n  A[One] --> B[Two]");
+  await writer.getByLabel("Description for people").fill("One leads to two");
+  await expect(writer.getByRole("img", { name: "One leads to two" })).toBeVisible({
+    timeout: 30_000,
+  });
+  for (const code of [
+    "this is not a diagram",
+    "%%{init: {'securityLevel': 'loose', 'htmlLabels': true, 'flowchart': {'htmlLabels': true}}}%%\nflowchart LR\n  A[\"<img src=x onerror=alert(1)>\"] --> B\n  click B href \"javascript:alert(2)\"\n  click A call alert(3)",
+  ]) {
+    await textOf(writer).locator(":scope > p").last().click();
+    await insert(writer, "Diagram");
+    await writer.getByRole("textbox", { name: "Diagram text" }).fill(code);
+  }
+  await save(writer);
+  await reader.goto(pageUrl("diagrams"));
+  await expect(article(reader).getByRole("img", { name: "One leads to two" })).toBeVisible({
+    timeout: 30_000,
+  });
+  await expect(article(reader).getByText("This diagram can't be drawn.").first()).toBeVisible();
+  await expect(article(reader).getByText("this is not a diagram")).toBeVisible();
+  await reader.waitForTimeout(1500);
+  expect(dialogs).toEqual([]);
+  await expect(article(reader).locator("svg, script, a")).toHaveCount(0);
+  // Nothing used while drawing is left in the page.
+  await expect(reader.locator("[id^=ddiagram], [id^=diagram-]")).toHaveCount(0);
+});
+
+test("only pages with a diagram load the code that draws them", async () => {
+  const scriptBytes = async (slug: string) => {
+    const page = await reader.context().newPage();
+    let bytes = 0;
+    page.on("response", async (response) => {
+      if (response.request().resourceType() !== "script") return;
+      bytes += (await response.body().catch(() => Buffer.alloc(0))).length;
+    });
+    await page.goto(pageUrl(slug));
+    await page.waitForLoadState("networkidle");
+    await page.close();
+    return bytes;
+  };
+  const [without, withDiagram] = [await scriptBytes("blocks"), await scriptBytes("diagrams")];
+  console.log(`Scripts: ${without} bytes without a diagram, ${withDiagram} with`);
+  expect(withDiagram).toBeGreaterThan(without + 300_000);
+});
+
+test("pasting keeps what the editor knows from Word, Google Docs and Confluence", async () => {
+  await newEditorPage("Pasted");
+  await paste(
+    writer,
+    `<html xmlns:o="x"><body><h5>Word heading</h5>
+    <p class=MsoNormal><b>Bold</b> <span style="font-family:Comic Sans;color:red" onclick="alert(1)">styled</span></p>
+    <p class=MsoListParagraph style='mso-list:l0 level1 lfo1'><span style='mso-list:Ignore'>1.<span>&nbsp;</span></span>First</p>
+    <p class=MsoListParagraph style='mso-list:l0 level2 lfo1'><span style='mso-list:Ignore'>·</span>Inner</p>
+    <p class=MsoListParagraph style='mso-list:l0 level1 lfo1'><span style='mso-list:Ignore'>2.</span>Second</p>
+    <table><tr><td>cell <a href="https://example.com/x">link</a></td><td colspan=2>wide</td></tr></table>
+    <img src="https://tracker.example/p.gif"><img src="file:///c:/x.png"><script>alert(1)</script><p>end</p></body></html>`,
+  );
+  await expect(writer.getByText("2 images were left out.")).toBeVisible();
+  await paste(
+    writer,
+    `<b style="font-weight:normal;" id="docs-internal-guid-1"><p>x</p><p><span style="font-weight:400">plain words</span> <span style="font-weight:700">strong words</span></p><p><a href="javascript:alert(1)">bad link</a></p></b>`,
+  );
+  await paste(
+    writer,
+    `<p>y</p><div class="confluence-information-macro confluence-information-macro-warning"><span class="confluence-information-macro-icon">!</span><div class="confluence-information-macro-body"><p>macro words</p></div></div>
+    <ul class="inline-task-list"><li class="checked" data-inline-task-id="1">done thing</li><li data-inline-task-id="2">open thing</li></ul>
+    <div class="code panel"><div class="codeContent"><div class="line">line one</div><div class="line">line two</div></div></div><p><span class="status-macro aui-lozenge aui-lozenge-success">SHIPPED</span></p>`,
+  );
+  const text = textOf(writer);
+  await expect(text.locator("h4")).toHaveText("Word heading");
+  await expect(text.locator("ol > li").first()).toContainText("First");
+  await expect(text.locator("ol > li ul > li")).toHaveText("Inner");
+  await expect(text.locator('td[colspan="2"]')).toHaveText("wide");
+  await expect(text.locator("strong", { hasText: "strong words" })).toBeVisible();
+  await expect(text.locator("strong", { hasText: "plain words" })).toHaveCount(0);
+  await expect(text.locator('[data-panel="error"]')).toContainText("macro words");
+  await expect(text.locator('li[data-checked="true"]')).toContainText("done thing");
+  await expect(text.locator("pre")).toContainText("line one\nline two");
+  await expect(text.locator('[data-status="SHIPPED"]')).toBeVisible();
+  await expect(
+    text.locator("img:not(.ProseMirror-separator), script, [onclick], [style*=Comic]"),
+  ).toHaveCount(0);
+  await writer.getByRole("button", { name: "Markdown" }).click();
+  await writer
+    .getByRole("textbox", { name: "Markdown" })
+    .fill("# From Markdown\n\n| A | B |\n|---|---|\n| 1 | 2 |");
+  await writer.getByRole("button", { name: "Insert text" }).click();
+  await expect(text.locator("h1")).toHaveText("From Markdown");
+  await save(writer);
+  await reader.goto(pageUrl("pasted"));
+  await expect(article(reader).getByText("bad link")).toBeVisible();
+  await expect(article(reader).getByRole("link", { name: "bad link" })).toHaveCount(0);
+  await expect(article(reader).getByRole("heading", { name: "From Markdown" })).toBeVisible();
+});
+
+test("copying inside the editor keeps everything, and gives tasks new IDs", async () => {
+  await openEditor(writer, "styles");
+  const before = await textOf(writer).locator("[data-text-color], [data-status], [data-expand], [data-layout]").count();
+  await textOf(writer).click();
+  await writer.keyboard.press("Control+a");
+  await writer.keyboard.press("Control+c");
+  await writer.keyboard.press("ArrowRight");
+  await writer.keyboard.press("Control+v");
+  await expect(
+    textOf(writer).locator("[data-text-color], [data-status], [data-expand], [data-layout]"),
+  ).toHaveCount(before * 2);
+  await expect(textOf(writer).locator('[data-status="In progress"][data-color="blue"]')).toHaveCount(2);
+  await expect(textOf(writer).locator('[data-expand="Details here"]')).toHaveCount(2);
+  await openEditor(writer, "people");
+  const ids = () =>
+    textOf(writer)
+      .locator("li[data-id]")
+      .evaluateAll((items) => items.map((item) => item.getAttribute("data-id")));
+  expect(await ids()).toHaveLength(1);
+  await textOf(writer).click();
+  await writer.keyboard.press("Control+a");
+  await writer.keyboard.press("Control+c");
+  await writer.keyboard.press("ArrowRight");
+  await writer.keyboard.press("Control+v");
+  await expect(textOf(writer).locator("li[data-id]")).toHaveCount(2);
+  expect(new Set(await ids()).size).toBe(2);
+});
+
+test("emoji are inserted by name and from the picker", async () => {
+  await newEditorPage("Emoji");
+  await writer.keyboard.type("go :rocket");
+  await writer.getByRole("listbox").getByRole("option", { name: /🚀/ }).first().click();
+  await writer.getByRole("button", { name: "Emoji", exact: true }).click();
+  await writer.getByLabel("Search emoji").fill("tada");
+  await writer.getByRole("dialog").getByText("🎉").click();
+  await expect(textOf(writer)).toContainText("go 🚀🎉");
+  await save(writer);
+});
+
+test("phones have basic editing, and everything can be read", async ({ browser }) => {
+  const context = await browser.newContext({
+    storageState: await writer.context().storageState(),
+    viewport: { width: 390, height: 800 },
+  });
+  const page = await context.newPage();
+  await openEditor(page, "people");
+  await expect(page.getByRole("button", { name: "Bold" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Markdown" })).toBeHidden();
+  await typeAtEnd(page, " /");
+  await expect(page.getByRole("listbox").getByRole("option", { name: "Task list" })).toBeVisible();
+  await expect(page.getByRole("listbox").getByRole("option", { name: "Table" })).toHaveCount(0);
+  await page.goto(pageUrl("fruit"));
+  await expect(article(page).getByRole("table")).toBeVisible();
+  const overflow = await page.evaluate(
+    () => document.documentElement.scrollWidth - window.innerWidth,
+  );
+  expect(overflow).toBeLessThanOrEqual(0);
+  await context.close();
+});
+
+test("an old editor is asked to reload", async ({ browser }) => {
+  const context = await browser.newContext({ storageState: await writer.context().storageState() });
+  const page = await context.newPage();
+  await page.route("**/api/collaboration/token", async (route) => {
+    const body = route.request().postDataJSON() as Record<string, unknown>;
+    await route.continue({ postData: JSON.stringify({ ...body, schemaVersion: 1 }) });
+  });
+  await page.goto(`${pageUrl("blocks")}/edit`);
+  await expect(page.getByText("This page needs a newer editor.")).toBeVisible();
+  await expect(textOf(page)).toHaveCount(0);
+  await context.close();
+});
+
 test("pages move by keyboard and by drag", async () => {
   await writer.goto(pageUrl("start-here"));
   await createPage(writer, "Chapter", "chapter text");

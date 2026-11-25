@@ -1,6 +1,6 @@
 # Phase 6: Full Editor Implementation Plan
 
-**Status: draft, awaiting owner approval.**
+**Status: approved by the owner, 2026-11-25 (C1 to C5 and D1 to D23 as recommended).**
 
 ## Purpose
 
@@ -54,15 +54,15 @@ Writers get the full editor (3.1 to 3.4 and 3.6 to 3.11), working with several e
 
 ## License check, 2026-11-25
 
-All direct packages are MIT. Everything they bring in is MIT, ISC, BSD, Apache-2.0 or Unlicense, except:
+All direct packages are MIT. In the trees read, everything they bring in is MIT, ISC, BSD, Apache-2.0 or Unlicense, except:
 
 | Package | License | Use |
 |---|---|---|
 | `elkjs` (through `mermaid`) | EPL-2.0 or GPL-3.0-or-later | **Taken under GPL-3.0-or-later**, which AGPL-3.0 allows |
 | `dompurify` (through `mermaid`) | MPL-2.0 or Apache-2.0 | Taken under Apache-2.0 |
-| `khroma` (through `mermaid`) | Not stated in its package details | **Its license file must be confirmed before installing. If it isn't compatible, I stop and ask** |
+| `khroma` (through `mermaid`) | Not stated in its package details; its license file is MIT | Nothing more needed |
 
-`npm audit` of the new packages found nothing. They are checked again when installed.
+The dependency trees of `mermaid`, `lowlight`, `extension-table` and `suggestion` were read and audited, with 0 vulnerabilities. For the other packages only their own license was read. All are checked again when installed.
 
 ## Tables
 
@@ -99,7 +99,7 @@ Images, files and video (Phase 7), My tasks (13), notices for mentions and tasks
 ## Validation checklist
 
 - [ ] `npm ci`, lint, typecheck, build, `npm audit --omit=dev`
-- [ ] Licenses of everything installed, including `khroma`
+- [ ] Licenses of everything installed
 - [ ] Unit and integration tests, in PowerShell
 - [ ] Browser tests, with `next dev` and against the production build
 - [ ] `db:generate` reports no changes; migrations reviewed and applied over Phase 5 data

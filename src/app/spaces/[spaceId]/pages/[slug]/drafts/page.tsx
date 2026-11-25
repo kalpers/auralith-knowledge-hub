@@ -42,7 +42,12 @@ export default async function DraftsPage({
       {shown && (
         <Section title={`Preview: ${shown.title}`}>
           {shown.content ? (
-            <PageContent content={shown.content} links={shown.links} />
+            <PageContent
+              content={shown.content}
+              links={shown.links}
+              people={shown.people}
+              embeds={shown.embeds}
+            />
           ) : (
             <p>This draft can&apos;t be shown.</p>
           )}

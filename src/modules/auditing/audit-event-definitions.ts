@@ -20,6 +20,8 @@ export const auditEventDefinitions = {
   "organization.name-changed": none,
   "organization.two-step-required": none,
   "organization.two-step-optional": none,
+  "organization.embed-site-added": z.strictObject({ siteId: z.uuid() }),
+  "organization.embed-site-removed": z.strictObject({ siteId: z.uuid() }),
   "organization.admin-added": none,
   "organization.admin-removed": none,
   "auth.signed-in": z.strictObject({ twoStep: z.enum(["none", "code", "recovery-code"]) }),

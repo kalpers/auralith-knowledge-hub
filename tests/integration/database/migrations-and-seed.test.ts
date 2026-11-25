@@ -38,6 +38,7 @@ it("applies migrations to an empty database, and nothing the second time", async
     "account_notices",
     "audit_events",
     "discarded_drafts",
+    "embed_sites",
     "group_memberships",
     "groups",
     "idempotency_keys",

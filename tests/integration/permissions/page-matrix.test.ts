@@ -11,6 +11,7 @@ import * as storeModule from "@/modules/collaboration/store-open-draft";
 import * as requestModule from "@/modules/pages/access-requests";
 import * as discardModule from "@/modules/pages/discarded-drafts";
 import * as pageModule from "@/modules/pages/pages";
+import * as peopleModule from "@/modules/pages/page-people";
 import * as restrictionModule from "@/modules/pages/restrictions";
 import * as trashModule from "@/modules/pages/trash";
 import type { Actor } from "@/modules/permissions/authorize";
@@ -120,6 +121,18 @@ const operations: Record<string, { run: (actor: Actor | null) => Promise<unknown
   },
   // Nothing listens at the address, so those allowed are told it can't be reached.
   storeOpenDraft: { run: (a) => storeModule.storeOpenDraft(db(), a, page.id), result: canEdit },
+  findPeopleForPage: {
+    run: (a) => peopleModule.findPeopleForPage(db(), a, { pageId: page.id, query: "x" }),
+    result: canEdit,
+  },
+  "findPeopleForPage (missing)": {
+    run: (a) => peopleModule.findPeopleForPage(db(), a, { pageId: randomUUID(), query: "x" }),
+    result: () => "not_found",
+  },
+  getPeopleNames: {
+    run: (a) => peopleModule.getPeopleNames(db(), a, { pageId: page.id, userIds: [] }),
+    result: canEdit,
+  },
   previewDiscard: { run: (a) => discardModule.previewDiscard(db(), a, page.id), result: canEdit },
   discardDraft: {
     run: (a) => discardModule.discardDraft(db(), a, { pageId: page.id, confirmedUserIds: [] }),
@@ -223,7 +236,8 @@ const operations: Record<string, { run: (actor: Actor | null) => Promise<unknown
 const notProtected = [
   "pagePath",
   "findPageId",
-  "resolveLinks",
+  "resolveReferences",
+  "resolvePeople",
   "purgeOldTrash",
   "deleteOldDiscardedDrafts",
 ];
@@ -281,7 +295,7 @@ beforeAll(async () => {
 });
 
 it("covers every exported operation", () => {
-  const exported = [pageModule, restrictionModule, trashModule, requestModule, accessModule, storeModule, discardModule].flatMap((module) =>
+  const exported = [pageModule, restrictionModule, trashModule, requestModule, accessModule, storeModule, discardModule, peopleModule].flatMap((module) =>
     Object.entries(module)
       .filter(([name, value]) => typeof value === "function" && !name.endsWith("Error"))
       .map(([name]) => name),

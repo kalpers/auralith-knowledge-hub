@@ -23,7 +23,12 @@ import type { TreeNode } from "@/modules/pages/tree";
 
 import { useLiveDraft, type LiveState, type StopReason } from "./live-connection";
 import { newRequestKey } from "./request-key";
-import { flattenTree } from "./tree-options";
+import { PeopleLabels, TaskIds } from "./editor/behavior";
+import { ContextBar } from "./editor/context-bar";
+import { convertPastedHtml } from "./editor/paste";
+import { PeopleNames } from "./editor/people-names";
+import { Suggest, SuggestMenu, SuggestMenuState } from "./editor/suggest";
+import { Toolbar, ToolButton } from "./editor/toolbar";
 
 const STOPPED_TEXT: Record<StopReason, string> = {
   refused: "You can't edit this page now. Changes not yet received are only here.",
@@ -52,6 +57,7 @@ type Props = {
   url: string;
   documentName: string;
   tree: TreeNode[];
+  embedSites: string[];
 };
 
 export function PageEditor(props: Props) {
@@ -155,7 +161,13 @@ export function PageEditor(props: Props) {
             live={live}
             tree={props.tree}
             ownId={props.pageId}
+            embedSites={props.embedSites}
             editorRef={editorRef}
+            onImages={(count) =>
+              setMessage(
+                `${count === 1 ? "1 image was" : `${count} images were`} left out. Images can't be added yet.`,
+              )
+            }
           />
         </>
       ) : (
@@ -334,14 +346,27 @@ function TextEditor(props: {
   live: LiveState;
   tree: TreeNode[];
   ownId: string;
+  embedSites: string[];
   editorRef: React.RefObject<Editor | null>;
+  onImages: (count: number) => void;
 }) {
   const { provider, stopped } = props.live;
+  const [names] = useState(() => new PeopleNames(props.ownId));
+  const [menu] = useState(() => new SuggestMenuState());
+  const onImages = useRef(props.onImages);
+  useEffect(() => {
+    onImages.current = props.onImages;
+  }, [props.onImages]);
+  const imageFiles = (files: FileList | undefined) =>
+    [...(files ?? [])].filter(({ type }) => type.startsWith("image/")).length;
   const editor = useEditor({
     extensions: [
       ...editorExtensions,
       Collaboration.configure({ document: provider!.document, field: CONTENT_FIELD }),
       CollaborationCaret.configure({ provider, user: {}, render: renderCaret }),
+      PeopleLabels.configure({ names }),
+      TaskIds,
+      Suggest.configure({ menu, names, pageId: props.ownId }),
     ],
     immediatelyRender: false,
     shouldRerenderOnTransaction: true,
@@ -350,7 +375,23 @@ function TextEditor(props: {
         "aria-label": "Page text",
         role: "textbox",
         "aria-multiline": "true",
-        class: "min-h-60 border p-3",
+        class: "page-content min-h-60 border p-3",
+      },
+      transformPastedHTML: (html) => {
+        const converted = convertPastedHtml(html);
+        if (converted.images > 0) onImages.current(converted.images);
+        return converted.html;
+      },
+      handlePaste: (_, event) => {
+        const images = imageFiles(event.clipboardData?.files);
+        if (images === 0 || event.clipboardData?.getData("text/html")) return false;
+        onImages.current(images);
+        return !event.clipboardData?.getData("text/plain");
+      },
+      handleDrop: (_, event) => {
+        const images = imageFiles(event.dataTransfer?.files);
+        if (images > 0) onImages.current(images);
+        return images > 0;
       },
     },
   });
@@ -365,115 +406,16 @@ function TextEditor(props: {
   return (
     <>
       {editor && !stopped && <Toolbar editor={editor} tree={props.tree} ownId={props.ownId} />}
+      {editor && !stopped && (
+        <ContextBar
+          editor={editor}
+          pageId={props.ownId}
+          names={names}
+          embedSites={props.embedSites}
+        />
+      )}
       <EditorContent editor={editor} />
+      <SuggestMenu menu={menu} />
     </>
-  );
-}
-
-function ToolButton({
-  children,
-  onClick,
-  pressed,
-  disabled,
-}: {
-  children: string;
-  onClick: () => void;
-  pressed?: boolean;
-  disabled?: boolean;
-}) {
-  return (
-    <button
-      type="button"
-      aria-pressed={pressed}
-      disabled={disabled}
-      // Keeps the cursor in the text, so nothing typed straight after is lost.
-      onMouseDown={(event) => event.preventDefault()}
-      onClick={onClick}
-      className={`border px-2 py-1 disabled:opacity-50 ${pressed ? "bg-gray-200" : ""}`}
-    >
-      {children}
-    </button>
-  );
-}
-
-function Toolbar({ editor, tree, ownId }: { editor: Editor; tree: TreeNode[]; ownId: string }) {
-  const [address, setAddress] = useState("");
-  const run = () => editor.chain().focus();
-  const mark = (name: string, label: string, toggle: () => void) => (
-    <ToolButton pressed={editor.isActive(name)} onClick={toggle}>
-      {label}
-    </ToolButton>
-  );
-
-  return (
-    <div role="toolbar" aria-label="Formatting" className="my-2 flex flex-wrap gap-1">
-      {mark("bold", "Bold", () => run().toggleBold().run())}
-      {mark("italic", "Italic", () => run().toggleItalic().run())}
-      {mark("underline", "Underline", () => run().toggleUnderline().run())}
-      {mark("strike", "Strikethrough", () => run().toggleStrike().run())}
-      {mark("code", "Code", () => run().toggleCode().run())}
-      {([1, 2, 3, 4] as const).map((level) => (
-        <ToolButton
-          key={level}
-          pressed={editor.isActive("heading", { level })}
-          onClick={() => run().toggleHeading({ level }).run()}
-        >
-          {`Heading ${level}`}
-        </ToolButton>
-      ))}
-      {mark("bulletList", "Bullet list", () => run().toggleBulletList().run())}
-      {mark("orderedList", "Numbered list", () => run().toggleOrderedList().run())}
-      {mark("blockquote", "Quote", () => run().toggleBlockquote().run())}
-      <ToolButton onClick={() => run().setHorizontalRule().run()}>Divider</ToolButton>
-      <ToolButton onClick={() => run().undo().run()} disabled={!editor.can().undo()}>
-        Undo
-      </ToolButton>
-      <ToolButton onClick={() => run().redo().run()} disabled={!editor.can().redo()}>
-        Redo
-      </ToolButton>
-      <input
-        aria-label="Link address"
-        placeholder="https://"
-        value={address}
-        onChange={(event) => setAddress(event.target.value)}
-        className="border p-1"
-      />
-      <ToolButton
-        disabled={!/^(https?:\/\/|mailto:)\S+$/i.test(address.trim())}
-        onClick={() => {
-          run().setMark("link", { href: address.trim() }).run();
-          setAddress("");
-        }}
-      >
-        Link
-      </ToolButton>
-      <select
-        aria-label="Link to page"
-        value=""
-        onChange={(event) => run().setMark("pageLink", { pageId: event.target.value }).run()}
-        className="border p-1"
-      >
-        <option value="">Link to page...</option>
-        {flattenTree(tree)
-          .filter((page) => page.id !== ownId)
-          .map((page) => (
-            <option key={page.id} value={page.id}>
-              {page.label}
-            </option>
-          ))}
-      </select>
-      <ToolButton
-        disabled={!editor.isActive("link") && !editor.isActive("pageLink")}
-        onClick={() =>
-          run()
-            .extendMarkRange(editor.isActive("link") ? "link" : "pageLink")
-            .unsetMark("link")
-            .unsetMark("pageLink")
-            .run()
-        }
-      >
-        Remove link
-      </ToolButton>
-    </div>
   );
 }

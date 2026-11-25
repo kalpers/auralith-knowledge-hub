@@ -15,7 +15,7 @@ export default async function PagePage({
   const { actor } = await requirePageAccount();
   const { spaceId, slug } = await params;
   const result = await loadPage(actor, pageId(spaceId), pageSlug(slug));
-  const { page, content, links, breadcrumbs, children, copiedFrom } = result;
+  const { page, content, links, people, embeds, breadcrumbs, children, copiedFrom } = result;
   const mayEdit = result.permissions.includes("page.edit");
   const requests = page.isOwner ? await loadPageRequests(actor, page.id) : [];
   const path = `/spaces/${page.spaceId}/pages/${encodeURIComponent(page.slug)}`;
@@ -54,7 +54,7 @@ export default async function PagePage({
           .
         </p>
       )}
-      {content && <PageContent content={content} links={links} />}
+      {content && <PageContent content={content} links={links} people={people} embeds={embeds} />}
       {children.length > 0 && (
         <Section title="Pages below">
           <ul className="underline">

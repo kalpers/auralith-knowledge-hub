@@ -1,5 +1,49 @@
-import { Mark } from "@tiptap/core";
+import { Extension, Mark, mergeAttributes, Node, type Attribute } from "@tiptap/core";
+import { CodeBlock } from "@tiptap/extension-code-block";
+import { TaskItem, TaskList } from "@tiptap/extension-list";
+import { Table, TableCell, TableHeader, TableRow } from "@tiptap/extension-table";
 import StarterKit from "@tiptap/starter-kit";
+
+import {
+  isAlignment,
+  isCodeLanguage,
+  isColor,
+  isColumnLayout,
+  isDate,
+  isEmbedUrl,
+  isPanelKind,
+  isStatusColor,
+  MAX_DIAGRAM,
+  MAX_DIAGRAM_DESCRIPTION,
+  MAX_EXPAND_TITLE,
+  MAX_STATUS,
+} from "./content-options";
+
+/** Kept in HTML as data, so copying and pasting inside the editor keeps it. */
+function data<T>(
+  attribute: string,
+  name: string,
+  fallback: T,
+  read: (text: string) => T | undefined,
+  options: Partial<Attribute> = {},
+): Attribute {
+  return {
+    default: fallback,
+    parseHTML: (element) => read(element.getAttribute(`data-${name}`) ?? "") ?? fallback,
+    renderHTML: (attributes) => {
+      const value: unknown = attributes[attribute];
+      return value === null || value === undefined ? {} : { [`data-${name}`]: String(value) };
+    },
+    ...options,
+  };
+}
+
+const only =
+  <T extends string>(check: (value: unknown) => value is T) =>
+  (value: string): T | undefined =>
+    check(value) ? value : undefined;
+const upTo = (max: number) => (value: string) => value.slice(0, max);
+const uuid = (value: string) => (/^[0-9a-f-]{36}$/.test(value) ? value : undefined);
 
 /** Links hold an address only. The server allows http, https and mailto. */
 const Link = Mark.create({
@@ -31,9 +75,191 @@ const PageLink = Mark.create({
   renderHTML: ({ HTMLAttributes }) => ["span", { ...HTMLAttributes, class: "underline" }, 0],
 });
 
+/** Colors are names, so they can look right on any background. */
+const colorMark = (name: string, attribute: string) =>
+  Mark.create({
+    name,
+    excludes: `${name} code`,
+    addAttributes: () => ({
+      color: {
+        default: "gray",
+        parseHTML: (element: HTMLElement) =>
+          only(isColor)(element.getAttribute(`data-${attribute}`) ?? "") ?? "gray",
+        renderHTML: ({ color }: Record<string, unknown>) => ({
+          [`data-${attribute}`]: String(color),
+        }),
+      },
+    }),
+    parseHTML: () => [{ tag: `span[data-${attribute}]` }],
+    renderHTML: ({ HTMLAttributes }) => ["span", HTMLAttributes, 0],
+  });
+const TextColor = colorMark("textColor", "text-color");
+const Highlight = colorMark("highlight", "highlight");
+
+const Alignment = Extension.create({
+  name: "alignment",
+  addGlobalAttributes: () => [
+    {
+      types: ["paragraph", "heading"],
+      attributes: {
+        textAlign: {
+          default: null,
+          parseHTML: (element: HTMLElement) => {
+            const value = only(isAlignment)(element.style.textAlign);
+            return value === "left" ? null : (value ?? null);
+          },
+          renderHTML: ({ textAlign }: Record<string, unknown>) =>
+            isAlignment(textAlign) ? { style: `text-align: ${textAlign}` } : {},
+        },
+      },
+    },
+  ],
+});
+
+/** Wide blocks are those not allowed everywhere. See PLACES in content.ts. */
+const Document = Node.create({ name: "doc", topNode: true, content: "(block | wide)+" });
+
+export const Mention = Node.create({
+  name: "mention",
+  group: "inline",
+  inline: true,
+  atom: true,
+  selectable: true,
+  addAttributes: () => ({ userId: data("userId", "user-id", null as string | null, uuid) }),
+  parseHTML: () => [{ tag: "span[data-user-id]" }],
+  renderHTML: ({ HTMLAttributes }) => ["span", HTMLAttributes, "@"],
+});
+
+const Status = Node.create({
+  name: "status",
+  group: "inline",
+  inline: true,
+  atom: true,
+  selectable: true,
+  addAttributes: () => ({
+    label: data("label", "status", "Status", upTo(MAX_STATUS)),
+    color: data("color", "color", "gray", only(isStatusColor)),
+  }),
+  parseHTML: () => [{ tag: "span[data-status]" }],
+  renderHTML: ({ node, HTMLAttributes }) => [
+    "span",
+    { ...HTMLAttributes, class: "status-label" },
+    String(node.attrs.label),
+  ],
+});
+
+const Panel = Node.create({
+  name: "panel",
+  group: "wide",
+  content: "block+",
+  defining: true,
+  addAttributes: () => ({ kind: data("kind", "panel", "info", only(isPanelKind)) }),
+  parseHTML: () => [{ tag: "div[data-panel]" }],
+  renderHTML: ({ HTMLAttributes }) => ["div", HTMLAttributes, 0],
+});
+
+const Expand = Node.create({
+  name: "expand",
+  group: "wide",
+  content: "(block | panel | columns | table | embed | diagram)+",
+  defining: true,
+  isolating: true,
+  addAttributes: () => ({ title: data("title", "expand", "", upTo(MAX_EXPAND_TITLE)) }),
+  parseHTML: () => [{ tag: "div[data-expand]" }],
+  renderHTML: ({ HTMLAttributes }) => ["div", HTMLAttributes, 0],
+});
+
+const Columns = Node.create({
+  name: "columns",
+  group: "wide",
+  content: "column{1,3}",
+  isolating: true,
+  addAttributes: () => ({ layout: data("layout", "layout", "1-1", only(isColumnLayout)) }),
+  parseHTML: () => [{ tag: "div[data-layout]" }],
+  renderHTML: ({ HTMLAttributes }) => ["div", HTMLAttributes, 0],
+});
+
+const Column = Node.create({
+  name: "column",
+  content: "(block | panel | table | embed | diagram)+",
+  isolating: true,
+  parseHTML: () => [{ tag: "div[data-column]" }],
+  renderHTML: () => ["div", { "data-column": "" }, 0],
+});
+
+const Embed = Node.create({
+  name: "embed",
+  group: "wide",
+  atom: true,
+  addAttributes: () => ({ url: data("url", "embed", "", only(isEmbedUrl)) }),
+  parseHTML: () => [
+    {
+      tag: "div[data-embed]",
+      getAttrs: (element) => isEmbedUrl(element.getAttribute("data-embed")) && null,
+    },
+  ],
+  renderHTML: ({ node, HTMLAttributes }) => ["div", HTMLAttributes, `Embed: ${String(node.attrs.url)}`],
+});
+
+const Diagram = Node.create({
+  name: "diagram",
+  group: "wide",
+  atom: true,
+  addAttributes: () => ({
+    code: data("code", "diagram", "", upTo(MAX_DIAGRAM)),
+    description: data("description", "description", "", upTo(MAX_DIAGRAM_DESCRIPTION)),
+  }),
+  parseHTML: () => [{ tag: "div[data-diagram]" }],
+  renderHTML: ({ node, HTMLAttributes }) => [
+    "div",
+    HTMLAttributes,
+    ["pre", {}, `Diagram\n${String(node.attrs.code)}`],
+  ],
+});
+
+const PageTaskItem = TaskItem.extend({
+  content: "paragraph block*",
+  addAttributes() {
+    return {
+      ...this.parent?.(),
+      id: data("id", "id", null as string | null, uuid, { keepOnSplit: false }),
+      assigneeId: data("assigneeId", "assignee-id", null as string | null, uuid, { keepOnSplit: false }),
+      due: data("due", "due", null as string | null, only(isDate), { keepOnSplit: false }),
+    };
+  },
+}).configure({ nested: true });
+
+const span = (name: "colspan" | "rowspan"): Attribute => ({
+  default: 1,
+  parseHTML: (element) => Math.max(1, Number.parseInt(element.getAttribute(name) ?? "1", 10) || 1),
+  renderHTML: (attributes) => (attributes[name] === 1 ? {} : { [name]: attributes[name] as number }),
+});
+const cellAttributes = () => ({
+  colspan: span("colspan"),
+  rowspan: span("rowspan"),
+  colwidth: {
+    default: null,
+    parseHTML: (element: HTMLElement) => {
+      const widths = (element.getAttribute("data-colwidth") ?? "")
+        .split(",")
+        .map((width) => Number.parseInt(width, 10));
+      const spans = Number.parseInt(element.getAttribute("colspan") ?? "1", 10) || 1;
+      return widths.length === spans && widths.every((width) => width >= 0 && width <= 2000)
+        ? widths
+        : null;
+    },
+    renderHTML: ({ colwidth }: Record<string, unknown>) =>
+      Array.isArray(colwidth) ? { "data-colwidth": colwidth.join(",") } : {},
+  },
+  color: data("color", "cell-color", null as string | null, only(isColor)),
+});
+
+const cellContent = "(block | panel)+";
+
 /** Must match the schema in content.ts. A test compares them. */
 export const editorExtensions = [
   StarterKit.configure({
+    document: false,
     heading: { levels: [1, 2, 3, 4] },
     codeBlock: false,
     link: false,
@@ -41,6 +267,41 @@ export const editorExtensions = [
     // Live editing has its own, which undoes only your changes.
     undoRedo: false,
   }),
+  Document,
+  Alignment,
   Link,
   PageLink,
+  TextColor,
+  Highlight,
+  Mention,
+  Status,
+  CodeBlock.extend({
+    addAttributes: () => ({
+      language: {
+        default: null,
+        parseHTML: (element: HTMLElement) => {
+          const names = [element, element.firstElementChild].flatMap((item) => [
+            item?.getAttribute("data-language") ?? "",
+            ...(item?.className.match(/language-(\w+)/)?.slice(1) ?? []),
+          ]);
+          return names.find(isCodeLanguage) ?? null;
+        },
+        renderHTML: ({ language }: Record<string, unknown>) =>
+          isCodeLanguage(language) ? { "data-language": language } : {},
+      },
+    }),
+    renderHTML: ({ HTMLAttributes }) => ["pre", mergeAttributes(HTMLAttributes), ["code", {}, 0]],
+  }),
+  TaskList,
+  PageTaskItem,
+  Panel,
+  Expand,
+  Columns,
+  Column,
+  Embed,
+  Diagram,
+  Table.extend({ group: "wide" }).configure({ resizable: true, cellMinWidth: 40 }),
+  TableRow,
+  TableHeader.extend({ content: cellContent, addAttributes: cellAttributes }),
+  TableCell.extend({ content: cellContent, addAttributes: cellAttributes }),
 ];

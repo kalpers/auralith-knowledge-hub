@@ -15,6 +15,7 @@ export default defineConfig({
   workers: 1,
   // `next dev` compiles each page when it is first opened.
   timeout: isCi() ? 30_000 : 90_000,
+  expect: { timeout: isCi() ? 5_000 : 15_000 },
   forbidOnly: isCi(),
   retries: isCi() ? 2 : 0,
   reporter: "list",

@@ -7,6 +7,7 @@ import { getDatabase } from "@/db";
 import { users, userSessions } from "@/db/schema";
 import { AppError } from "@/infrastructure/errors/app-error";
 import * as account from "@/modules/auth/account";
+import * as embedSites from "@/modules/organization/embed-sites";
 import * as settings from "@/modules/organization/settings";
 import * as organizationUsers from "@/modules/organization/users";
 import type { Actor } from "@/modules/permissions/authorize";
@@ -151,6 +152,15 @@ const operations: Record<string, { level: Level; run: (actor: Actor | null) => P
         expectedVersion: 0,
       }),
   },
+  listEmbedSites: { level: "admin", run: (actor) => embedSites.listEmbedSites(db(), actor) },
+  addEmbedSite: {
+    level: "admin",
+    run: (actor) => embedSites.addEmbedSite(db(), actor, { host: "-", subdomains: false }),
+  },
+  removeEmbedSite: {
+    level: "admin",
+    run: (actor) => embedSites.removeEmbedSite(db(), actor, missing),
+  },
   sendTestEmail: { level: "admin", run: (actor) => settings.sendTestEmail(db(), actor, false) },
 };
 
@@ -160,6 +170,9 @@ const notProtected = [
   "createFirstAdmin",
   "recoverAdmin",
   "countPeopleWithoutTwoStep",
+  // Given an authorized transaction.
+  "resolveEmbeds",
+  "embedSiteNames",
 ];
 
 function expected(person: Who, level: Level): Result {
@@ -205,7 +218,7 @@ beforeAll(async () => {
 afterAll(() => setRequireTwoStep(false));
 
 it("covers every exported operation", () => {
-  const exported = [account, settings, organizationUsers].flatMap((module) =>
+  const exported = [account, settings, organizationUsers, embedSites].flatMap((module) =>
     Object.entries(module)
       .filter(([, value]) => typeof value === "function")
       .map(([name]) => name),

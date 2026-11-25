@@ -1,27 +1,83 @@
 import { AppError } from "@/infrastructure/errors/app-error";
 
-/** The editor schema. Every older version must stay readable. */
-export const SCHEMA_VERSION = 1;
+import {
+  isAlignment,
+  isCodeLanguage,
+  isColor,
+  isColumnLayout,
+  isDate,
+  isEmbedUrl,
+  isPanelKind,
+  isStatusColor,
+  MAX_DIAGRAM,
+  MAX_DIAGRAM_DESCRIPTION,
+  MAX_DIAGRAMS,
+  MAX_EMBEDS,
+  MAX_EXPAND_TITLE,
+  MAX_STATUS,
+  MAX_TABLE_COLUMNS,
+  MAX_TABLE_ROWS,
+  type Alignment,
+  type CodeLanguage,
+  type Color,
+  type ColumnLayout,
+  type PanelKind,
+  type StatusColor,
+} from "./content-options";
+import { parseContentV1 } from "./content-v1";
+import { SCHEMA_VERSION } from "./schema-version";
+
+export { SCHEMA_VERSION };
 export const MAX_CONTENT_BYTES = 1024 * 1024;
 const MAX_DEPTH = 100;
 
 export type Mark =
   | { type: "bold" | "italic" | "underline" | "strike" | "code" }
+  | { type: "textColor" | "highlight"; attrs: { color: Color } }
   | { type: "link"; attrs: { href: string } }
   | { type: "pageLink"; attrs: { pageId: string } };
 
-export type Inline = { type: "text"; text: string; marks?: Mark[] } | { type: "hardBreak" };
+export type Inline =
+  | { type: "text"; text: string; marks?: Mark[] }
+  | { type: "hardBreak" }
+  | { type: "mention"; attrs: { userId: string } }
+  | { type: "status"; attrs: { label: string; color: StatusColor } };
+
+type Aligned = { textAlign?: Alignment };
+export type Task = {
+  type: "taskItem";
+  attrs: { id?: string; checked: boolean; assigneeId?: string; due?: string };
+  content: Block[];
+};
+export type CellAttrs = {
+  colspan?: number;
+  rowspan?: number;
+  colwidth?: number[];
+  color?: Color;
+};
+export type Cell = { type: "tableCell" | "tableHeader"; attrs?: CellAttrs; content: Block[] };
+export type Row = { type: "tableRow"; content?: Cell[] };
+export type Column = { type: "column"; content: Block[] };
 
 export type Block =
-  | { type: "paragraph"; content?: Inline[] }
-  | { type: "heading"; attrs: { level: 1 | 2 | 3 | 4 }; content?: Inline[] }
+  | { type: "paragraph"; attrs?: Aligned; content?: Inline[] }
+  | { type: "heading"; attrs: { level: 1 | 2 | 3 | 4 } & Aligned; content?: Inline[] }
   | { type: "bulletList"; content: ListItem[] }
   | { type: "orderedList"; attrs?: { start: number }; content: ListItem[] }
+  | { type: "taskList"; content: Task[] }
   | { type: "blockquote"; content: Block[] }
-  | { type: "horizontalRule" };
+  | { type: "codeBlock"; attrs?: { language: CodeLanguage }; content?: { type: "text"; text: string }[] }
+  | { type: "horizontalRule" }
+  | { type: "panel"; attrs: { kind: PanelKind }; content: Block[] }
+  | { type: "expand"; attrs: { title: string }; content: Block[] }
+  | { type: "columns"; attrs: { layout: ColumnLayout }; content: Column[] }
+  | { type: "table"; content: Row[] }
+  | { type: "embed"; attrs: { url: string } }
+  | { type: "diagram"; attrs: { code: string; description: string } };
 
 export type ListItem = { type: "listItem"; content: Block[] };
 export type PageContent = { type: "doc"; content: Block[] };
+export type ContentNode = Block | ListItem | Task | Inline | Row | Cell | Column;
 
 export const EMPTY_CONTENT: PageContent = { type: "doc", content: [{ type: "paragraph" }] };
 
@@ -49,8 +105,40 @@ function object(value: unknown, keys: readonly string[]): Raw {
   return raw;
 }
 
+/** Attributes holding only these keys. Null is the same as not being there. */
+function attributes(value: unknown, keys: readonly string[]): Raw {
+  const raw = object(value ?? {}, keys);
+  return Object.fromEntries(Object.entries(raw).filter(([, item]) => item !== null));
+}
+
 function list(value: unknown): unknown[] {
   return Array.isArray(value) ? value : refuse();
+}
+
+/** Text PostgreSQL can store in JSON. */
+function plainText(value: unknown, max: number): string {
+  if (typeof value !== "string" || value.length > max) refuse();
+  if (value.includes("\u0000") || !value.isWellFormed()) refuse();
+  return value;
+}
+
+function uuid(value: unknown): string {
+  return typeof value === "string" && UUID.test(value) ? value : refuse();
+}
+
+function whole(value: unknown, min: number, max: number): number {
+  if (typeof value !== "number" || !Number.isInteger(value) || value < min || value > max) refuse();
+  return value;
+}
+
+/** Without the keys that have no value. */
+function present<T extends object>(value: T): T {
+  return Object.fromEntries(Object.entries(value).filter(([, item]) => item !== undefined)) as T;
+}
+
+function optionalAttrs<T extends object>(attrs: T): { attrs?: T } {
+  const kept = present(attrs);
+  return Object.keys(kept).length > 0 ? { attrs: kept } : {};
 }
 
 function parseMark(value: unknown): Mark {
@@ -63,6 +151,12 @@ function parseMark(value: unknown): Mark {
     case "code":
       if (raw.attrs !== undefined) refuse();
       return { type: raw.type };
+    case "textColor":
+    case "highlight": {
+      const { color } = object(raw.attrs, ["color"]);
+      if (!isColor(color)) refuse();
+      return { type: raw.type, attrs: { color } };
+    }
     case "link": {
       const { href } = object(raw.attrs, ["href"]);
       if (typeof href !== "string" || !isSafeHref(href)) refuse();
@@ -70,85 +164,289 @@ function parseMark(value: unknown): Mark {
     }
     case "pageLink": {
       const { pageId } = object(raw.attrs, ["pageId"]);
-      if (typeof pageId !== "string" || !UUID.test(pageId)) refuse();
-      return { type: "pageLink", attrs: { pageId } };
+      return { type: "pageLink", attrs: { pageId: uuid(pageId) } };
     }
     default:
       return refuse();
   }
 }
 
+function parseText(raw: Raw): string {
+  const text = plainText(raw.text, MAX_CONTENT_BYTES);
+  return text === "" ? refuse() : text;
+}
+
 function parseInline(value: unknown): Inline {
-  const raw = object(value, ["type", "text", "marks"]);
-  if (raw.type === "hardBreak") {
-    // Marks on a line break have no effect.
+  const raw = object(value, ["type", "text", "marks", "attrs"]);
+  if (raw.type !== "text") {
+    // Marks on these have no effect.
     if (raw.text !== undefined) refuse();
-    return { type: "hardBreak" };
+    switch (raw.type) {
+      case "hardBreak":
+        if (raw.attrs !== undefined) refuse();
+        return { type: "hardBreak" };
+      case "mention":
+        return {
+          type: "mention",
+          attrs: { userId: uuid(object(raw.attrs, ["userId"]).userId) },
+        };
+      case "status": {
+        const attrs = object(raw.attrs, ["label", "color"]);
+        const label = plainText(attrs.label, MAX_STATUS).trim();
+        if (label === "" || !isStatusColor(attrs.color)) refuse();
+        return { type: "status", attrs: { label, color: attrs.color } };
+      }
+      default:
+        return refuse();
+    }
   }
-  if (raw.type !== "text" || typeof raw.text !== "string" || raw.text === "") refuse();
-  // PostgreSQL can't store this character in JSON.
-  if (raw.text.includes("\u0000") || !raw.text.isWellFormed()) refuse();
-  if (raw.marks === undefined) return { type: "text", text: raw.text };
+  if (raw.attrs !== undefined) refuse();
+  const text = parseText(raw);
+  if (raw.marks === undefined) return { type: "text", text };
 
   const marks = list(raw.marks).map(parseMark);
   if (new Set(marks.map((mark) => mark.type)).size !== marks.length) refuse();
-  return { type: "text", text: raw.text, marks };
+  return { type: "text", text, marks };
 }
 
 function parseInlines(value: unknown): { content?: Inline[] } {
   return value === undefined ? {} : { content: list(value).map(parseInline) };
 }
 
-function parseBlocks(value: unknown, depth: number): Block[] {
+/** What may be where. Tables, columns and expands never hold themselves, even indirectly. */
+const SIMPLE = [
+  "paragraph",
+  "heading",
+  "bulletList",
+  "orderedList",
+  "taskList",
+  "blockquote",
+  "codeBlock",
+  "horizontalRule",
+] as const;
+const PLACES = {
+  top: new Set<unknown>([...SIMPLE, "panel", "expand", "columns", "table", "embed", "diagram"]),
+  simple: new Set<unknown>(SIMPLE),
+  cell: new Set<unknown>([...SIMPLE, "panel"]),
+  column: new Set<unknown>([...SIMPLE, "panel", "table", "embed", "diagram"]),
+  expand: new Set<unknown>([...SIMPLE, "panel", "columns", "table", "embed", "diagram"]),
+};
+type Place = keyof typeof PLACES;
+
+type Counts = { embeds: number; diagrams: number };
+
+function parseBlocks(value: unknown, place: Place, depth: number, counts: Counts): Block[] {
   const items = list(value);
   if (items.length === 0 || depth > MAX_DEPTH) refuse();
-  return items.map((item) => parseBlock(item, depth));
+  return items.map((item) => parseBlock(item, place, depth, counts));
 }
 
-function parseListItems(value: unknown, depth: number): ListItem[] {
+function parseItems<T>(
+  value: unknown,
+  type: string,
+  keys: readonly string[],
+  parse: (raw: Raw) => T,
+): T[] {
   const items = list(value);
   if (items.length === 0) refuse();
   return items.map((item) => {
-    const raw = object(item, ["type", "content"]);
-    if (raw.type !== "listItem") refuse();
-    const content = parseBlocks(raw.content, depth + 1);
-    if (content[0].type !== "paragraph") refuse();
-    return { type: "listItem", content };
+    const raw = object(item, ["type", ...keys]);
+    if (raw.type !== type) refuse();
+    return parse(raw);
   });
 }
 
-function parseBlock(value: unknown, depth: number): Block {
+/** List items begin with a paragraph. */
+function itemBlocks(value: unknown, depth: number, counts: Counts): Block[] {
+  const content = parseBlocks(value, "simple", depth, counts);
+  return content[0].type === "paragraph" ? content : refuse();
+}
+
+function parseListItems(value: unknown, depth: number, counts: Counts): ListItem[] {
+  return parseItems(value, "listItem", ["content"], (raw) => ({
+    type: "listItem",
+    content: itemBlocks(raw.content, depth + 1, counts),
+  }));
+}
+
+function parseTask(raw: Raw, depth: number, counts: Counts): Task {
+  const attrs = attributes(raw.attrs, ["id", "checked", "assigneeId", "due"]);
+  const checked = attrs.checked ?? false;
+  if (typeof checked !== "boolean") refuse();
+  if (attrs.due !== undefined && !isDate(attrs.due)) refuse();
+  return {
+    type: "taskItem",
+    attrs: present({
+      id: attrs.id === undefined ? undefined : uuid(attrs.id),
+      checked,
+      assigneeId: attrs.assigneeId === undefined ? undefined : uuid(attrs.assigneeId),
+      due: attrs.due as string | undefined,
+    }),
+    content: itemBlocks(raw.content, depth + 1, counts),
+  };
+}
+
+function parseCell(value: unknown, depth: number, counts: Counts): Cell {
   const raw = object(value, ["type", "attrs", "content"]);
+  if (raw.type !== "tableCell" && raw.type !== "tableHeader") refuse();
+  const attrs = attributes(raw.attrs, ["colspan", "rowspan", "colwidth", "color"]);
+  const colspan = whole(attrs.colspan ?? 1, 1, MAX_TABLE_COLUMNS);
+  const rowspan = whole(attrs.rowspan ?? 1, 1, MAX_TABLE_ROWS);
+  if (attrs.color !== undefined && !isColor(attrs.color)) refuse();
+  let colwidth: number[] | undefined;
+  if (attrs.colwidth !== undefined) {
+    // Zero means no set width.
+    colwidth = list(attrs.colwidth).map((width) => Math.round(whole(width, 0, 2000)));
+    if (colwidth.length !== colspan) refuse();
+  }
+  return {
+    type: raw.type,
+    ...optionalAttrs<CellAttrs>({
+      colspan: colspan === 1 ? undefined : colspan,
+      rowspan: rowspan === 1 ? undefined : rowspan,
+      colwidth,
+      color: attrs.color as Color | undefined,
+    }),
+    content: parseBlocks(raw.content, "cell", depth + 1, counts),
+  };
+}
+
+/** Rows may be uneven, because merging two people's changes can leave them so. */
+function parseTable(value: unknown, depth: number, counts: Counts): Row[] {
+  const rows = parseItems<Row>(value, "tableRow", ["content"], (raw) => {
+    if (raw.content === undefined) return { type: "tableRow" };
+    const cells = list(raw.content).map((cell) => parseCell(cell, depth + 1, counts));
+    const width = cells.reduce((sum, cell) => sum + (cell.attrs?.colspan ?? 1), 0);
+    if (width > MAX_TABLE_COLUMNS) refuse();
+    return { type: "tableRow", content: cells };
+  });
+  return rows.length > MAX_TABLE_ROWS ? refuse() : rows;
+}
+
+function parseBlock(value: unknown, place: Place, depth: number, counts: Counts): Block {
+  const raw = object(value, ["type", "attrs", "content"]);
+  if (!PLACES[place].has(raw.type)) refuse();
+  const noAttrs = () => {
+    if (raw.attrs !== undefined) refuse();
+  };
+  const noContent = () => {
+    if (raw.content !== undefined) refuse();
+  };
   switch (raw.type) {
-    case "paragraph":
-      if (raw.attrs !== undefined) refuse();
-      return { type: "paragraph", ...parseInlines(raw.content) };
-    case "heading": {
-      const { level } = object(raw.attrs, ["level"]);
-      if (level !== 1 && level !== 2 && level !== 3 && level !== 4) refuse();
-      return { type: "heading", attrs: { level }, ...parseInlines(raw.content) };
-    }
-    case "bulletList":
-      if (raw.attrs !== undefined) refuse();
-      return { type: "bulletList", content: parseListItems(raw.content, depth + 1) };
-    case "orderedList": {
-      // The editor also sends the list's style, which is always the default here.
-      const attrs = object(raw.attrs ?? {}, ["start", "type"]);
-      const start = attrs.start ?? 1;
-      if (typeof start !== "number" || !Number.isInteger(start)) refuse();
-      if (start < 0 || start > 1_000_000 || (attrs.type ?? null) !== null) refuse();
+    case "paragraph": {
+      const { textAlign } = attributes(raw.attrs, ["textAlign"]);
+      if (textAlign !== undefined && !isAlignment(textAlign)) refuse();
       return {
-        type: "orderedList",
-        attrs: { start },
-        content: parseListItems(raw.content, depth + 1),
+        type: "paragraph",
+        ...optionalAttrs({ textAlign: textAlign === "left" ? undefined : textAlign }),
+        ...parseInlines(raw.content),
       };
     }
+    case "heading": {
+      const { level, textAlign } = attributes(raw.attrs, ["level", "textAlign"]);
+      if (level !== 1 && level !== 2 && level !== 3 && level !== 4) refuse();
+      if (textAlign !== undefined && !isAlignment(textAlign)) refuse();
+      return {
+        type: "heading",
+        attrs: present({ level, textAlign: textAlign === "left" ? undefined : textAlign }),
+        ...parseInlines(raw.content),
+      };
+    }
+    case "bulletList":
+      noAttrs();
+      return { type: "bulletList", content: parseListItems(raw.content, depth + 1, counts) };
+    case "orderedList": {
+      // The editor also sends the list's style, which is always the default here.
+      const attrs = attributes(raw.attrs, ["start", "type"]);
+      if (attrs.type !== undefined) refuse();
+      return {
+        type: "orderedList",
+        attrs: { start: whole(attrs.start ?? 1, 0, 1_000_000) },
+        content: parseListItems(raw.content, depth + 1, counts),
+      };
+    }
+    case "taskList":
+      noAttrs();
+      return {
+        type: "taskList",
+        content: parseItems(raw.content, "taskItem", ["attrs", "content"], (item) =>
+          parseTask(item, depth + 1, counts),
+        ),
+      };
     case "blockquote":
-      if (raw.attrs !== undefined) refuse();
-      return { type: "blockquote", content: parseBlocks(raw.content, depth + 1) };
+      noAttrs();
+      return { type: "blockquote", content: parseBlocks(raw.content, "simple", depth + 1, counts) };
+    case "codeBlock": {
+      const { language } = attributes(raw.attrs, ["language"]);
+      if (language !== undefined && !isCodeLanguage(language)) refuse();
+      const content =
+        raw.content === undefined
+          ? undefined
+          : list(raw.content).map((item) => {
+              const part = object(item, ["type", "text"]);
+              if (part.type !== "text") refuse();
+              return { type: "text" as const, text: parseText(part) };
+            });
+      return {
+        type: "codeBlock",
+        ...(language !== undefined && { attrs: { language } }),
+        ...(content && { content }),
+      };
+    }
     case "horizontalRule":
-      if (raw.attrs !== undefined || raw.content !== undefined) refuse();
+      noAttrs();
+      noContent();
       return { type: "horizontalRule" };
+    case "panel": {
+      const { kind } = object(raw.attrs, ["kind"]);
+      if (!isPanelKind(kind)) refuse();
+      return {
+        type: "panel",
+        attrs: { kind },
+        content: parseBlocks(raw.content, "simple", depth + 1, counts),
+      };
+    }
+    case "expand": {
+      const { title } = attributes(raw.attrs, ["title"]);
+      return {
+        type: "expand",
+        attrs: { title: plainText(title ?? "", MAX_EXPAND_TITLE) },
+        content: parseBlocks(raw.content, "expand", depth + 1, counts),
+      };
+    }
+    case "columns": {
+      const { layout } = object(raw.attrs, ["layout"]);
+      if (!isColumnLayout(layout)) refuse();
+      const content = parseItems<Column>(raw.content, "column", ["content"], (column) => ({
+        type: "column",
+        content: parseBlocks(column.content, "column", depth + 1, counts),
+      }));
+      // Two people's changes can leave a number that doesn't match the layout.
+      return content.length > 3 ? refuse() : { type: "columns", attrs: { layout }, content };
+    }
+    case "table":
+      noAttrs();
+      return { type: "table", content: parseTable(raw.content, depth, counts) };
+    case "embed": {
+      noContent();
+      const { url } = object(raw.attrs, ["url"]);
+      counts.embeds += 1;
+      if (counts.embeds > MAX_EMBEDS || !isEmbedUrl(url)) refuse();
+      return { type: "embed", attrs: { url } };
+    }
+    case "diagram": {
+      noContent();
+      const attrs = attributes(raw.attrs, ["code", "description"]);
+      counts.diagrams += 1;
+      if (counts.diagrams > MAX_DIAGRAMS) refuse();
+      return {
+        type: "diagram",
+        attrs: {
+          code: plainText(attrs.code ?? "", MAX_DIAGRAM),
+          description: plainText(attrs.description ?? "", MAX_DIAGRAM_DESCRIPTION),
+        },
+      };
+    }
     default:
       return refuse();
   }
@@ -158,7 +456,8 @@ function parseBlock(value: unknown, depth: number): Block {
 export function parseContent(value: unknown): PageContent {
   const raw = object(value, ["type", "content"]);
   if (raw.type !== "doc") refuse();
-  return { type: "doc", content: parseBlocks(raw.content, 1) };
+  const counts = { embeds: 0, diagrams: 0 };
+  return { type: "doc", content: parseBlocks(raw.content, "top", 1, counts) };
 }
 
 /** For content sent as text. The size is checked before it is read. */
@@ -173,24 +472,61 @@ export function parseContentText(text: string): PageContent {
   return parseContent(value);
 }
 
-/** Reads stored content of any schema version. */
+/** Reads stored content of any schema version. Version 2 allows everything version 1 did. */
 export function readContent(value: unknown, schemaVersion: number): PageContent {
-  if (schemaVersion !== 1) throw new Error("Unknown content schema version");
+  if (schemaVersion === 1) return parseContentV1(value);
+  if (schemaVersion !== SCHEMA_VERSION) throw new Error("Unknown content schema version");
   return parseContent(value);
+}
+
+/** Visits every node inside the document. */
+export function visitContent(content: PageContent, visit: (node: ContentNode) => void): void {
+  const step = (node: ContentNode) => {
+    visit(node);
+    if ("content" in node) (node.content as ContentNode[] | undefined)?.forEach(step);
+  };
+  content.content.forEach(step);
 }
 
 /** The pages that content links to. */
 export function linkedPageIds(content: PageContent): string[] {
   const found = new Set<string>();
-  const visit = (node: Block | ListItem | Inline) => {
-    if (node.type === "text") {
-      for (const mark of node.marks ?? []) {
-        if (mark.type === "pageLink") found.add(mark.attrs.pageId);
-      }
-    } else if ("content" in node) {
-      node.content?.forEach(visit);
+  visitContent(content, (node) => {
+    if (node.type !== "text") return;
+    for (const mark of node.marks ?? []) {
+      if (mark.type === "pageLink") found.add(mark.attrs.pageId);
     }
-  };
-  content.content.forEach(visit);
+  });
   return [...found];
+}
+
+/** The people that content mentions or gives tasks to. */
+export function namedUserIds(content: PageContent): string[] {
+  const found = new Set<string>();
+  visitContent(content, (node) => {
+    if (node.type === "mention") found.add(node.attrs.userId);
+    if (node.type === "taskItem" && node.attrs.assigneeId) found.add(node.attrs.assigneeId);
+  });
+  return [...found];
+}
+
+export function embedUrls(content: PageContent): string[] {
+  const found = new Set<string>();
+  visitContent(content, (node) => {
+    if (node.type === "embed") found.add(node.attrs.url);
+  });
+  return [...found];
+}
+
+/** Gives an ID to each task that has none or repeats one, or to every task, as for a copy. */
+export function withTaskIds(content: PageContent, options: { all?: boolean } = {}): PageContent {
+  const copy = structuredClone(content);
+  const seen = new Set<string>();
+  visitContent(copy, (node) => {
+    if (node.type !== "taskItem") return;
+    const { id } = node.attrs;
+    if (options.all || id === undefined || seen.has(id)) node.attrs.id = crypto.randomUUID();
+    seen.add(node.attrs.id!);
+  });
+  return copy;
 }

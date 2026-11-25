@@ -231,7 +231,7 @@ test("required two-step sends people to set it up", async ({ browser }) => {
 
   // Refused until the admin has it.
   await admin.goto("/admin/settings");
-  await admin.getByRole("checkbox").check();
+  await admin.getByRole("checkbox", { name: "Require two-step sign-in" }).check();
   await admin.getByRole("button", { name: "Save" }).click();
   await expect(admin.getByText("Set up two-step sign-in for yourself")).toBeVisible();
 
@@ -244,7 +244,7 @@ test("required two-step sends people to set it up", async ({ browser }) => {
   await admin.getByRole("button", { name: "Turn on two-step sign-in" }).click();
   await expect(admin.getByLabel("Recovery codes")).toBeVisible();
   await admin.goto("/admin/settings");
-  await admin.getByRole("checkbox").check();
+  await admin.getByRole("checkbox", { name: "Require two-step sign-in" }).check();
   await admin.getByRole("button", { name: "Save" }).click();
   await expect(admin.getByText("Saved.")).toBeVisible();
 

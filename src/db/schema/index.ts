@@ -1,6 +1,7 @@
 export * from "./account-links";
 export * from "./account-notices";
 export * from "./audit-events";
+export * from "./embed-sites";
 export * from "./groups";
 export * from "./idempotency-keys";
 export * from "./organization-role-assignments";

@@ -8,7 +8,7 @@ import {
   type LiveEditor,
   type LiveMessage,
 } from "@/modules/collaboration/live-protocol";
-import { SCHEMA_VERSION } from "@/modules/pages/content";
+import { SCHEMA_VERSION } from "@/modules/pages/schema-version";
 
 /** Why editing stopped for good. The words never say more than a missing page would. */
 export type StopReason = "refused" | "replaced" | "outdated" | "full" | "signed-out";

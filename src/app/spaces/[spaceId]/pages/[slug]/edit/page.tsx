@@ -24,6 +24,7 @@ export default async function EditPage({
         url={liveEditingUrl()}
         documentName={draft.documentName}
         tree={draft.tree}
+        embedSites={draft.embedSites}
       />
     </Page>
   );

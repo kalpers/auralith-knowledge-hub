@@ -1,6 +1,11 @@
 import Link from "next/link";
 
-import { sendTestEmailAction, updateSettingsAction } from "@/app/admin/actions";
+import {
+  addEmbedSiteAction,
+  removeEmbedSiteAction,
+  sendTestEmailAction,
+  updateSettingsAction,
+} from "@/app/admin/actions";
 import { ActionForm } from "@/components/action-form";
 import { Field, Page, Section } from "@/components/fields";
 import { isEmailEnabled } from "@/config/runtime";
@@ -28,6 +33,26 @@ export default async function SettingsPage() {
         </label>
         <p>{settings.peopleWithoutTwoStep} active users don&apos;t have it set up.</p>
       </ActionForm>
+      <Section title="Sites that pages may embed">
+        <p>Removing a site turns its embeds into links on every page at once.</p>
+        <ul>
+          {settings.embedSites.map((site) => (
+            <li key={site.id} aria-label={site.host}>
+              {site.host}
+              {site.subdomains && " and its subdomains"}
+              <ActionForm action={removeEmbedSiteAction} submit="Remove site">
+                <input type="hidden" name="siteId" value={site.id} />
+              </ActionForm>
+            </li>
+          ))}
+        </ul>
+        <ActionForm action={addEmbedSiteAction} submit="Add site">
+          <Field label="Site name" name="host" placeholder="example.com" maxLength={253} />
+          <label>
+            <input type="checkbox" name="subdomains" /> Also its subdomains
+          </label>
+        </ActionForm>
+      </Section>
       <Section title="Email">
         {isEmailEnabled() ? (
           <ActionForm action={sendTestEmailAction} submit="Send me a test email" />

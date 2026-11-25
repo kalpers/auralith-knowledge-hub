@@ -7,9 +7,9 @@ import { withTransaction, type Transaction } from "@/infrastructure/transactions
 import { requireUser, type Actor } from "@/modules/permissions/authorize";
 import { requirePagePermission } from "@/modules/permissions/page-access";
 
-import { linkedPageIds, readContent, type PageContent } from "./content";
+import { readContent, type PageContent } from "./content";
 import { auditPage } from "./page-audit";
-import { findPageId, pagePath, resolveLinks } from "./pages";
+import { findPageId, pagePath, resolveReferences } from "./pages";
 
 export const KEEP_DISCARDED_DAYS = 30;
 
@@ -155,7 +155,7 @@ export async function listDiscardedDrafts(
         id: row.id,
         title: row.title,
         content,
-        links: content ? await resolveLinks(tx, user.id, linkedPageIds(content)) : {},
+        ...(await resolveReferences(tx, user, content)),
       };
     }
     return {

@@ -21,6 +21,7 @@ import {
   previewDiscard,
   recoverDraft,
 } from "@/modules/pages/discarded-drafts";
+import { SCHEMA_VERSION } from "@/modules/pages/schema-version";
 import { createPage, publishPage } from "@/modules/pages/pages";
 import { purgePage, restorePage, trashPage } from "@/modules/pages/trash";
 import type { Actor } from "@/modules/permissions/authorize";
@@ -92,7 +93,7 @@ describe("connecting", () => {
   });
 
   it("refuses internal calls without the right token", async () => {
-    const { token } = await getLiveToken(db(), editor, { pageId, schemaVersion: 1 });
+    const { token } = await getLiveToken(db(), editor, { pageId, schemaVersion: SCHEMA_VERSION });
     for (const authorization of ["", "Bearer x", `Bearer ${token}`]) {
       const response = await fetch(`http://127.0.0.1:${server.port}/internal/store`, {
         method: "POST",
@@ -103,13 +104,13 @@ describe("connecting", () => {
   });
 
   it("refuses wrong tokens, names and schema versions, all the same way", async () => {
-    const { token, documentName } = await getLiveToken(db(), editor, { pageId, schemaVersion: 1 });
+    const { token, documentName } = await getLiveToken(db(), editor, { pageId, schemaVersion: SCHEMA_VERSION });
     const second = await makePage(editor, spaceId);
     const claims = {
       use: "connect" as const,
       pageId,
       generation: 1,
-      schemaVersion: 1,
+      schemaVersion: SCHEMA_VERSION,
       userId: editor.userId,
       sessionId: editor.sessionId,
     };
@@ -121,7 +122,7 @@ describe("connecting", () => {
       [token, `${second.id}.1`],
       [token, "phase-0-test"],
       [createLiveToken({ ...claims, generation: 2 }), `${pageId}.2`],
-      [createLiveToken({ ...claims, schemaVersion: 2 }), documentName],
+      [createLiveToken({ ...claims, schemaVersion: 1 }), documentName],
       [createLiveToken({ ...claims, sessionId: randomUUID() }), documentName],
       [createLiveToken({ ...claims, userId: other.userId }), documentName],
       [createLiveToken(readers), documentName],
@@ -138,7 +139,7 @@ describe("connecting", () => {
   });
 
   it.each(["http://evil.example", "null", ""])("refuses the origin %j", async (origin) => {
-    const { token, documentName } = await getLiveToken(db(), editor, { pageId, schemaVersion: 1 });
+    const { token, documentName } = await getLiveToken(db(), editor, { pageId, schemaVersion: SCHEMA_VERSION });
     const client = new LiveClient(server.port, documentName, async () => token, { origin });
     expect(await client.outcome()).toBe("closed");
   });

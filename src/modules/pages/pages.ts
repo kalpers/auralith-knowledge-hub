@@ -6,6 +6,7 @@ import { AppError } from "@/infrastructure/errors/app-error";
 import { runIdempotent } from "@/infrastructure/idempotency/run-idempotent";
 import { withTransaction, type Transaction } from "@/infrastructure/transactions/with-transaction";
 import { liveDocumentName } from "@/modules/collaboration/live-protocol";
+import { embedSiteNames, resolveEmbeds } from "@/modules/organization/embed-sites";
 import { requireUser, type Actor } from "@/modules/permissions/authorize";
 import {
   lockSpaceOfPage,
@@ -15,8 +16,18 @@ import {
 } from "@/modules/permissions/page-access";
 import { requireSpacePermission } from "@/modules/permissions/space-access";
 
-import { EMPTY_CONTENT, linkedPageIds, readContent, SCHEMA_VERSION } from "./content";
+import {
+  embedUrls,
+  EMPTY_CONTENT,
+  linkedPageIds,
+  namedUserIds,
+  readContent,
+  SCHEMA_VERSION,
+  withTaskIds,
+  type PageContent,
+} from "./content";
 import { auditPage } from "./page-audit";
+import { resolvePeople } from "./page-people";
 import { keepViewSets, loadViewSets, type RestrictionSet } from "./restriction-sets";
 import { assertSlugFree, keepOldSlug, slugify, takeSlug, titleInput } from "./titles";
 import { ancestorIds, buildTree, nextPosition, placePage, type TreeNode } from "./tree";
@@ -106,7 +117,7 @@ async function loadTree(tx: Transaction, userId: string, spaceId: string): Promi
 }
 
 /** Where a link to each page leads, for pages the user can view. */
-export async function resolveLinks(
+async function resolveLinks(
   tx: Transaction,
   userId: string,
   pageIds: string[],
@@ -117,6 +128,20 @@ export async function resolveLinks(
     .from(pages)
     .where(and(inArray(pages.id, pageIds), pageFilter(userId, "page.view")));
   return Object.fromEntries(rows.map((row) => [row.id, pagePath(row)]));
+}
+
+/** What content refers to, as far as the user may see it. */
+export async function resolveReferences(
+  tx: Transaction,
+  user: { id: string; organizationId: string },
+  content: PageContent | undefined,
+) {
+  if (!content) return { links: {}, people: {}, embeds: {} };
+  return {
+    links: await resolveLinks(tx, user.id, linkedPageIds(content)),
+    people: await resolvePeople(tx, user.organizationId, namedUserIds(content)),
+    embeds: await resolveEmbeds(tx, user.organizationId, embedUrls(content)),
+  };
 }
 
 export function pagePath(page: { spaceId: string; slug: string }): string {
@@ -220,7 +245,7 @@ export async function getPage(
       },
       permissions: [...permissions],
       content,
-      links: content ? await resolveLinks(tx, user.id, linkedPageIds(content)) : {},
+      ...(await resolveReferences(tx, user, content)),
       breadcrumbs: [...ancestors]
         .reverse()
         .map((id) => byId.get(id))
@@ -249,6 +274,7 @@ export async function getDraft(
       title: draft.title,
       documentName: liveDocumentName(page.id, draft.generation),
       published: page.currentVersion !== null,
+      embedSites: await embedSiteNames(tx, user.organizationId),
       // For choosing pages to link to.
       tree: await loadTree(tx, user.id, page.spaceId),
     };
@@ -295,7 +321,10 @@ async function publishDraft(
   // The live document isn't valid.
   if (draft.content === null) throw new AppError("validation_failed");
   // Checked again, so nothing is published that the schema no longer allows.
-  const content = readContent(draft.content, draft.schemaVersion);
+  const content = withTaskIds(readContent(draft.content, draft.schemaVersion));
+  const urls = embedUrls(content);
+  const allowed = await resolveEmbeds(tx, page.organizationId, urls);
+  if (urls.some((url) => !allowed[url])) throw new AppError("validation_failed");
   const title = titleInput.parse(draft.title);
   const slug = slugify(title);
   if (slug !== page.slug) {
@@ -537,7 +566,8 @@ async function copyOne(
     organizationId: source.organizationId,
     pageId: copy.id,
     title,
-    content: readContent(from.content, from.schemaVersion),
+    // Its tasks are new ones.
+    content: withTaskIds(readContent(from.content, from.schemaVersion), { all: true }),
     schemaVersion: from.schemaVersion,
     editorUserIds: [actor.userId],
   });

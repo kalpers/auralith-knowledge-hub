@@ -7,6 +7,7 @@ import { isEmailEnabled } from "@/config/runtime";
 import { getDatabase, type Database } from "@/db";
 import type { ActionState } from "@/http/action-state";
 import { runAction, text } from "@/http/run-action";
+import { addEmbedSite, removeEmbedSite } from "@/modules/organization/embed-sites";
 import { sendTestEmail, updateSettings } from "@/modules/organization/settings";
 import { emailInput, nameInput } from "@/modules/organization/user-input";
 import {
@@ -132,6 +133,31 @@ export async function addAdminAction(_previous: ActionState, form: FormData) {
 
 export async function removeAdminAction(_previous: ActionState, form: FormData) {
   return userAction(form, "No longer an administrator.", removeAdmin);
+}
+
+export async function addEmbedSiteAction(_previous: ActionState, form: FormData) {
+  return runAction(
+    async (actor) => {
+      await addEmbedSite(getDatabase(), actor, {
+        host: text(form, "host").slice(0, 300),
+        subdomains: text(form, "subdomains") === "on",
+      });
+      refresh();
+      return { message: "Site added." };
+    },
+    {
+      conflict: "This site is already on the list.",
+      validation_failed: "Enter a site name such as example.com. This site itself can't be used.",
+    },
+  );
+}
+
+export async function removeEmbedSiteAction(_previous: ActionState, form: FormData) {
+  return runAction(async (actor) => {
+    await removeEmbedSite(getDatabase(), actor, z.uuid().parse(text(form, "siteId")));
+    refresh();
+    return { message: "Site removed." };
+  });
 }
 
 export async function updateSettingsAction(_previous: ActionState, form: FormData) {

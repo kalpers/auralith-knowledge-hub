@@ -57,6 +57,13 @@
       "when": 1795612354164,
       "tag": "0007_live-access-notices",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1795618187367,
+      "tag": "0008_embed-sites",
+      "breakpoints": true
     }
   ]
 }
