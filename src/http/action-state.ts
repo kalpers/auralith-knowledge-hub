@@ -1,9 +1,15 @@
 export type ActionState =
   | { status: "idle" }
-  | { status: "failed"; message: string }
+  | { status: "failed"; message: string; code?: string }
   | {
       status: "done";
       message: string;
+      /** The draft's new version. */
+      version?: number;
+      /** Where to go next. */
+      path?: string;
+      /** The same request may be sent again, confirmed. */
+      needsConfirmation?: boolean;
       /** Shown once. */
       link?: string;
       /** Shown once. */

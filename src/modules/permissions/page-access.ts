@@ -1,0 +1,138 @@
+import { eq, sql, type SQL } from "drizzle-orm";
+
+import { pages, spaces } from "@/db/schema";
+import { AppError } from "@/infrastructure/errors/app-error";
+import type { Transaction } from "@/infrastructure/transactions/with-transaction";
+
+import { requireUser, type Actor, type AuthorizedUser } from "./authorize";
+import { inGroup, spaceAccess } from "./space-access";
+
+export type PagePermission =
+  | "page.view"
+  | "page.comment"
+  | "page.edit"
+  | "page.delete"
+  | "page.export";
+
+/** The restrictions that exclude a user, as (page_id, kind). */
+export function blockedPages(userId: string, spaceId?: string | SQL): SQL {
+  return sql`(
+    select r.page_id, r.kind
+    from page_restrictions r
+    join pages p on p.id = r.page_id
+    where ${spaceId ? sql`p.space_id = ${spaceId}` : sql`true`} and not exists (
+      select 1 from page_restriction_members m
+      where m.restriction_id = r.id and (
+        m.user_id = ${userId}
+        or (m.group_id is not null and ${inGroup(sql`m.group_id`, sql`${userId}::uuid`)})
+      )
+    )
+  )`;
+}
+
+/**
+ * Every (page_id, permission) a user has on pages that aren't in the trash. The only definition of
+ * page access, built on space access: single checks, trees and lists all use it.
+ *
+ * - A view restriction that excludes the user hides the page and everything below it.
+ * - An edit restriction applies to its own page only. Deleting needs edit.
+ * - A page that was never published is visible only to people who can edit it.
+ *
+ * Giving a space limits the work to it. The result for its pages is the same.
+ */
+export function pageAccess(userId: string, spaceId?: string | SQL): SQL {
+  const inSpace = spaceId ? sql`p.space_id = ${spaceId}` : sql`true`;
+  return sql`(
+    with recursive
+      blocked as materialized ${blockedPages(userId, spaceId)},
+      hidden as (
+        select b.page_id from blocked b where b.kind = 'view'
+        union
+        select p.id from pages p join hidden h on p.parent_id = h.page_id
+      ),
+      space_rights as materialized (select a.space_id, a.permission from ${spaceAccess(userId)} a),
+      visible as (
+        select
+          p.id as page_id,
+          p.space_id,
+          p.current_version is not null as published,
+          exists (
+            select 1 from space_rights e
+            where e.space_id = p.space_id and e.permission = 'space.edit'
+          ) and not exists (
+            select 1 from blocked b where b.page_id = p.id and b.kind = 'edit'
+          ) as can_edit
+        from pages p
+        where p.trashed_at is null and ${inSpace} and not exists (
+          select 1 from hidden h where h.page_id = p.id
+        )
+      )
+    select v.page_id, replace(s.permission, 'space.', 'page.') as permission
+    from visible v
+    join space_rights s on s.space_id = v.space_id
+    where case
+      when s.permission in ('space.view', 'space.comment', 'space.export') then v.published or v.can_edit
+      when s.permission in ('space.edit', 'space.delete') then v.can_edit
+      else false
+    end
+  )`;
+}
+
+/** A filter for queries on pages. */
+export function pageFilter(userId: string, permission: PagePermission, spaceId?: string): SQL {
+  return sql`${pages.id} in (select a.page_id from ${pageAccess(userId, spaceId)} a where a.permission = ${permission})`;
+}
+
+export async function getPagePermissions(
+  tx: Transaction,
+  userId: string,
+  pageId: string,
+): Promise<Set<PagePermission>> {
+  const rows = await tx.execute<{ permission: PagePermission }>(
+    sql`select a.permission from ${pageAccess(userId, sql`(select space_id from pages where id = ${pageId})`)} a where a.page_id = ${pageId}`,
+  );
+  return new Set(rows.map((row) => row.permission));
+}
+
+export type PageRow = typeof pages.$inferSelect;
+export type AuthorizedPage = {
+  user: AuthorizedUser;
+  page: PageRow;
+  permissions: Set<PagePermission>;
+};
+
+/**
+ * Missing, hidden and trashed pages are all not found. Changes to the tree lock the space, and other
+ * changes the page, so they take turns. A space is always locked before its pages.
+ */
+export async function requirePagePermission(
+  tx: Transaction,
+  actor: Actor | null,
+  pageId: string,
+  permission: PagePermission,
+  options: { lock?: "space" | "page" } = {},
+): Promise<AuthorizedPage> {
+  if (options.lock === "space") await lockSpaceOfPage(tx, pageId);
+  const query = tx.select().from(pages).where(eq(pages.id, pageId)).$dynamic();
+  const [page] = options.lock ? await query.for("no key update") : await query;
+  const user = await requireUser(tx, actor);
+  if (!page || page.organizationId !== user.organizationId) throw new AppError("not_found");
+
+  const permissions = await getPagePermissions(tx, user.id, page.id);
+  if (!permissions.has("page.view")) throw new AppError("not_found");
+  if (!permissions.has(permission)) throw new AppError("forbidden");
+  return { user, page, permissions };
+}
+
+export async function lockSpaceOfPage(tx: Transaction, pageId: string): Promise<void> {
+  const [page] = await tx
+    .select({ spaceId: pages.spaceId })
+    .from(pages)
+    .where(eq(pages.id, pageId));
+  if (!page) return;
+  await tx
+    .select({ id: spaces.id })
+    .from(spaces)
+    .where(eq(spaces.id, page.spaceId))
+    .for("no key update");
+}

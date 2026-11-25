@@ -22,6 +22,8 @@ export const accountNotices = pgTable(
         "email_changed",
         "password_reset",
         "admin_self_access",
+        "restriction_removed",
+        "access_requested",
       ],
     }).notNull(),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
@@ -30,7 +32,7 @@ export const accountNotices = pgTable(
   (table) => [
     check(
       "account_notices_kind_check",
-      sql`${table.kind} in ('reset_link_created', 'two_step_removed', 'email_changed', 'password_reset', 'admin_self_access')`,
+      sql`${table.kind} in ('reset_link_created', 'two_step_removed', 'email_changed', 'password_reset', 'admin_self_access', 'restriction_removed', 'access_requested')`,
     ),
     index("account_notices_user_index").on(table.userId),
   ],

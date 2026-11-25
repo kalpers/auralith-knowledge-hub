@@ -35,6 +35,7 @@ export async function runAction(
     const known = error instanceof AppError || code === "validation_failed";
     return {
       status: "failed",
+      code,
       message: (known && messages[code]) || (known ? message : `${message} (${requestId})`),
     };
   }

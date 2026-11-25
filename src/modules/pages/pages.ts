@@ -1,0 +1,602 @@
+import { and, asc, desc, eq, inArray, isNull, sql } from "drizzle-orm";
+
+import type { Database } from "@/db";
+import { pageDrafts, pages, pageSlugs, pageVersions, users } from "@/db/schema";
+import { AppError } from "@/infrastructure/errors/app-error";
+import { runIdempotent } from "@/infrastructure/idempotency/run-idempotent";
+import { updateVersioned } from "@/infrastructure/transactions/update-versioned";
+import { withTransaction, type Transaction } from "@/infrastructure/transactions/with-transaction";
+import { requireUser, type Actor } from "@/modules/permissions/authorize";
+import {
+  lockSpaceOfPage,
+  pageFilter,
+  requirePagePermission,
+  type PageRow,
+} from "@/modules/permissions/page-access";
+import { requireSpacePermission } from "@/modules/permissions/space-access";
+
+import { EMPTY_CONTENT, linkedPageIds, readContent, SCHEMA_VERSION, type PageContent } from "./content";
+import { auditPage } from "./page-audit";
+import { keepViewSets, loadViewSets, type RestrictionSet } from "./restriction-sets";
+import { assertSlugFree, keepOldSlug, slugify, takeSlug, titleInput } from "./titles";
+import { ancestorIds, buildTree, nextPosition, placePage, type TreeNode } from "./tree";
+
+const MAX_COPIED_PAGES = 500;
+
+/** A page's place under a parent needs edit there, or in the space at the top level. */
+async function requireParent(
+  tx: Transaction,
+  actor: Actor | null,
+  spaceId: string,
+  parentId: string | null,
+) {
+  if (!parentId) {
+    return (await requireSpacePermission(tx, actor, spaceId, "space.edit", { lock: true })).user;
+  }
+  await requireSpacePermission(tx, actor, spaceId, "space.view", { lock: true });
+  const { user, page } = await requirePagePermission(tx, actor, parentId, "page.edit");
+  if (page.spaceId !== spaceId) throw new AppError("not_found");
+  return user;
+}
+
+export async function createPage(
+  database: Database,
+  actor: Actor | null,
+  input: { spaceId: string; parentId: string | null; title: string },
+): Promise<{ id: string; slug: string }> {
+  return withTransaction(database, async (tx) => {
+    const user = await requireParent(tx, actor, input.spaceId, input.parentId);
+    const slug = slugify(input.title);
+    await assertSlugFree(tx, input.spaceId, slug);
+    await takeSlug(tx, input.spaceId, slug);
+    const [page] = await tx
+      .insert(pages)
+      .values({
+        organizationId: user.organizationId,
+        spaceId: input.spaceId,
+        parentId: input.parentId,
+        position: await nextPosition(tx, input.spaceId, input.parentId),
+        title: input.title,
+        slug,
+        ownerUserId: user.id,
+      })
+      .returning();
+    await tx.insert(pageDrafts).values({
+      organizationId: user.organizationId,
+      pageId: page.id,
+      title: input.title,
+      content: EMPTY_CONTENT,
+      schemaVersion: SCHEMA_VERSION,
+      editorUserIds: [user.id],
+    });
+    await auditPage(tx, actor!, page, "pages.created", {});
+    return { id: page.id, slug };
+  });
+}
+
+/** Every page in a space that the actor can view. */
+export async function getTree(
+  database: Database,
+  actor: Actor | null,
+  spaceId: string,
+): Promise<TreeNode[]> {
+  return withTransaction(database, async (tx) => {
+    const { user } = await requireSpacePermission(tx, actor, spaceId, "space.view");
+    return loadTree(tx, user.id, spaceId);
+  });
+}
+
+async function loadTree(tx: Transaction, userId: string, spaceId: string): Promise<TreeNode[]> {
+  const inSpace = and(eq(pages.spaceId, spaceId), isNull(pages.trashedAt));
+  const all = await tx
+    .select({ id: pages.id, parentId: pages.parentId })
+    .from(pages)
+    .where(inSpace);
+  const visible = await tx
+    .select({
+      id: pages.id,
+      title: pages.title,
+      slug: pages.slug,
+      published: sql<boolean>`${pages.currentVersion} is not null`,
+    })
+    .from(pages)
+    .where(and(inSpace, pageFilter(userId, "page.view", spaceId)))
+    .orderBy(asc(pages.position), asc(pages.id));
+  return buildTree(all, visible);
+}
+
+/** Where a link to each page leads, for pages the user can view. */
+async function resolveLinks(
+  tx: Transaction,
+  userId: string,
+  pageIds: string[],
+): Promise<Record<string, string>> {
+  if (pageIds.length === 0) return {};
+  const rows = await tx
+    .select({ id: pages.id, spaceId: pages.spaceId, slug: pages.slug })
+    .from(pages)
+    .where(and(inArray(pages.id, pageIds), pageFilter(userId, "page.view")));
+  return Object.fromEntries(rows.map((row) => [row.id, pagePath(row)]));
+}
+
+export function pagePath(page: { spaceId: string; slug: string }): string {
+  return `/spaces/${page.spaceId}/pages/${encodeURIComponent(page.slug)}`;
+}
+
+/** Finds a page by its slug or an old one, without saying whether the actor may view it. */
+async function findBySlug(
+  tx: Transaction,
+  spaceId: string,
+  slug: string,
+): Promise<{ id: string; current: boolean } | undefined> {
+  const normal = slug.normalize("NFC");
+  const [page] = await tx
+    .select({ id: pages.id })
+    .from(pages)
+    .where(and(eq(pages.spaceId, spaceId), eq(pages.slug, normal), isNull(pages.trashedAt)));
+  if (page) return { id: page.id, current: true };
+  const [old] = await tx
+    .select({ id: pageSlugs.pageId })
+    .from(pageSlugs)
+    .where(and(eq(pageSlugs.spaceId, spaceId), eq(pageSlugs.slug, normal)));
+  return old && { id: old.id, current: false };
+}
+
+export async function findPageId(
+  tx: Transaction,
+  spaceId: string,
+  slug: string,
+): Promise<string | undefined> {
+  return (await findBySlug(tx, spaceId, slug))?.id;
+}
+
+/** The published page, or a redirect when the slug is an old one. */
+export async function getPage(
+  database: Database,
+  actor: Actor | null,
+  input: { spaceId: string; slug: string },
+) {
+  return withTransaction(database, async (tx) => {
+    const user = await requireUser(tx, actor);
+    const found = await findBySlug(tx, input.spaceId, input.slug);
+    if (!found) throw new AppError("not_found");
+    const { page, permissions } = await requirePagePermission(tx, actor, found.id, "page.view");
+    if (!found.current) return { redirectTo: pagePath(page) };
+
+    const mayEdit = permissions.has("page.edit");
+    const [version] = await tx
+      .select({ version: pageVersions, publishedBy: users.name })
+      .from(pageVersions)
+      .innerJoin(users, eq(users.id, pageVersions.publishedByUserId))
+      .where(
+        and(eq(pageVersions.pageId, page.id), eq(pageVersions.number, page.currentVersion ?? 0)),
+      );
+    const content = version
+      ? readContent(version.version.content, version.version.schemaVersion)
+      : undefined;
+    const [draft] = mayEdit
+      ? await tx
+          .select({ editorUserIds: pageDrafts.editorUserIds })
+          .from(pageDrafts)
+          .where(eq(pageDrafts.pageId, page.id))
+      : [];
+
+    const ancestors = await ancestorIds(tx, page.id);
+    const related = [...ancestors, ...(page.copiedFromPageId ? [page.copiedFromPageId] : [])];
+    const visible =
+      related.length === 0
+        ? []
+        : await tx
+            .select({
+              id: pages.id,
+              title: pages.title,
+              slug: pages.slug,
+              spaceId: pages.spaceId,
+            })
+            .from(pages)
+            .where(and(inArray(pages.id, related), pageFilter(user.id, "page.view")));
+    const byId = new Map(visible.map((row) => [row.id, { title: row.title, path: pagePath(row) }]));
+    const tree = await loadTree(tx, user.id, page.spaceId);
+    const find = (nodes: TreeNode[]): TreeNode | undefined => {
+      for (const node of nodes) {
+        const match = node.id === page.id ? node : find(node.children);
+        if (match) return match;
+      }
+      return undefined;
+    };
+
+    return {
+      page: {
+        id: page.id,
+        spaceId: page.spaceId,
+        title: page.title,
+        slug: page.slug,
+        version: page.version,
+        published: Boolean(version),
+        publishedAt: version?.version.createdAt,
+        publishedBy: version?.publishedBy,
+        isOwner: page.ownerUserId === user.id,
+        hasUnpublishedChanges: (draft?.editorUserIds.length ?? 0) > 0,
+      },
+      permissions: [...permissions],
+      content,
+      links: content ? await resolveLinks(tx, user.id, linkedPageIds(content)) : {},
+      breadcrumbs: [...ancestors]
+        .reverse()
+        .map((id) => byId.get(id))
+        .filter((item) => item !== undefined),
+      children: find(tree)?.children ?? [],
+      tree,
+      copiedFrom: page.copiedFromPageId ? byId.get(page.copiedFromPageId) : undefined,
+    };
+  });
+}
+
+export async function getDraft(
+  database: Database,
+  actor: Actor | null,
+  input: { spaceId: string; slug: string },
+) {
+  return withTransaction(database, async (tx) => {
+    await requireUser(tx, actor);
+    const found = await findBySlug(tx, input.spaceId, input.slug);
+    if (!found) throw new AppError("not_found");
+    const { user, page } = await requirePagePermission(tx, actor, found.id, "page.edit");
+    const [draft] = await tx.select().from(pageDrafts).where(eq(pageDrafts.pageId, page.id));
+    return {
+      pageId: page.id,
+      path: pagePath(page),
+      title: draft.title,
+      content: readContent(draft.content, draft.schemaVersion),
+      version: draft.version,
+      // For choosing pages to link to.
+      tree: await loadTree(tx, user.id, page.spaceId),
+    };
+  });
+}
+
+/** Saves the shared draft. A save based on an older draft is a conflict. */
+export async function saveDraft(
+  database: Database,
+  actor: Actor | null,
+  input: { pageId: string; title: string; content: PageContent; expectedVersion: number },
+): Promise<{ version: number }> {
+  return withTransaction(database, async (tx) => {
+    const { user, page } = await requirePagePermission(tx, actor, input.pageId, "page.edit", {
+      lock: "page",
+    });
+    const [draft] = await tx.select().from(pageDrafts).where(eq(pageDrafts.pageId, page.id));
+    await updateVersioned(
+      tx,
+      pageDrafts,
+      { id: draft.id, expectedVersion: input.expectedVersion },
+      {
+        title: input.title,
+        content: input.content,
+        schemaVersion: SCHEMA_VERSION,
+        editorUserIds: [...new Set([...draft.editorUserIds, user.id])],
+      },
+    );
+    return { version: input.expectedVersion + 1 };
+  });
+}
+
+/** Publishes the draft as a new version, with its title. */
+export async function publishPage(
+  database: Database,
+  actor: Actor | null,
+  input: { pageId: string; expectedVersion: number; note: string | null; key: string },
+): Promise<{ slug: string }> {
+  return withTransaction(database, async (tx) => {
+    const { user } = await requirePagePermission(tx, actor, input.pageId, "page.edit", {
+      lock: "space",
+    });
+    await runIdempotent(tx, {
+      organizationId: user.organizationId,
+      actorUserId: user.id,
+      operation: "pages.publish",
+      key: input.key,
+      input: { pageId: input.pageId, expectedVersion: input.expectedVersion, note: input.note },
+      authorize: async () => {
+        await requirePagePermission(tx, actor, input.pageId, "page.edit", { lock: "page" });
+      },
+      execute: async () => ({ versionId: await publishDraft(tx, actor!, input) }),
+    });
+    const [page] = await tx
+      .select({ slug: pages.slug })
+      .from(pages)
+      .where(eq(pages.id, input.pageId));
+    return page;
+  });
+}
+
+async function publishDraft(
+  tx: Transaction,
+  actor: Actor,
+  input: { pageId: string; expectedVersion: number; note: string | null },
+): Promise<string> {
+  const [page] = await tx.select().from(pages).where(eq(pages.id, input.pageId));
+  const [draft] = await tx.select().from(pageDrafts).where(eq(pageDrafts.pageId, page.id));
+  if (draft.version !== input.expectedVersion || draft.editorUserIds.length === 0) {
+    throw new AppError("conflict");
+  }
+  // Checked again, so nothing is published that the schema no longer allows.
+  const content = readContent(draft.content, draft.schemaVersion);
+  const title = titleInput.parse(draft.title);
+  const slug = slugify(title);
+  if (slug !== page.slug) {
+    await assertSlugFree(tx, page.spaceId, slug, page.id);
+    // An address no reader ever saw needs no redirect.
+    if (page.currentVersion !== null) await keepOldSlug(tx, page);
+    await takeSlug(tx, page.spaceId, slug);
+  }
+
+  const number = (page.currentVersion ?? 0) + 1;
+  const [version] = await tx
+    .insert(pageVersions)
+    .values({
+      organizationId: page.organizationId,
+      pageId: page.id,
+      number,
+      title,
+      content,
+      schemaVersion: draft.schemaVersion,
+      publishedByUserId: actor.userId,
+      contributorUserIds: draft.editorUserIds,
+      note: input.note,
+    })
+    .returning({ id: pageVersions.id });
+  await tx
+    .update(pages)
+    .set({ title, slug, currentVersion: number, version: sql`${pages.version} + 1` })
+    .where(eq(pages.id, page.id));
+  await tx
+    .update(pageDrafts)
+    .set({ title, editorUserIds: [], version: sql`${pageDrafts.version} + 1` })
+    .where(eq(pageDrafts.id, draft.id));
+  await auditPage(tx, actor, page, "pages.published", { number });
+  return version.id;
+}
+
+/** The move would let more people view the page, so the mover must confirm it. */
+export class MoveNeedsConfirmationError extends AppError {
+  constructor() {
+    super("conflict");
+  }
+}
+
+/**
+ * Moves a page and everything below it within its space. Leaving a restricted parent can widen
+ * access, so that needs edit on the old parent and a confirmation.
+ */
+export async function movePage(
+  database: Database,
+  actor: Actor | null,
+  input: {
+    pageId: string;
+    parentId: string | null;
+    beforePageId: string | null;
+    confirmed: boolean;
+    key: string;
+  },
+): Promise<void> {
+  await withTransaction(database, async (tx) => {
+    await lockSpaceOfPage(tx, input.pageId);
+    const authorize = async () => {
+      const { user, page } = await requirePagePermission(tx, actor, input.pageId, "page.edit", {
+        lock: "page",
+      });
+      await requireParent(tx, actor, page.spaceId, input.parentId);
+      if (input.beforePageId) {
+        await requirePagePermission(tx, actor, input.beforePageId, "page.view");
+      }
+      return { user, page };
+    };
+    const { user } = await authorize();
+    await runIdempotent(tx, {
+      organizationId: user.organizationId,
+      actorUserId: user.id,
+      operation: "pages.move",
+      key: input.key,
+      input: {
+        pageId: input.pageId,
+        parentId: input.parentId,
+        beforePageId: input.beforePageId,
+        confirmed: input.confirmed,
+      },
+      authorize: async () => void (await authorize()),
+      execute: async () => {
+        const { page } = await authorize();
+        const newAncestors = input.parentId
+          ? [input.parentId, ...(await ancestorIds(tx, input.parentId))]
+          : [];
+        if (newAncestors.includes(page.id)) throw new AppError("validation_failed");
+
+        const left = (await ancestorIds(tx, page.id)).filter((id) => !newAncestors.includes(id));
+        if ((await loadViewSets(tx, left)).length > 0) {
+          if (page.parentId) await requirePagePermission(tx, actor, page.parentId, "page.edit");
+          if (!input.confirmed) throw new MoveNeedsConfirmationError();
+        }
+        await placePage(tx, page, input.parentId, input.beforePageId);
+        await auditPage(tx, actor!, page, "pages.moved", {
+          fromParentId: page.parentId,
+          toParentId: input.parentId,
+        });
+        return { pageId: page.id };
+      },
+    });
+  });
+}
+
+/** "Copy of" with a number when needed, short enough to be a title. */
+async function copyTitle(tx: Transaction, spaceId: string, title: string): Promise<string> {
+  const base = title.normalize("NFKC");
+  for (let number = 1; number <= 1000; number += 1) {
+    const suffix = number === 1 ? "" : ` ${number}`;
+    const prefix = "Copy of ";
+    // Short enough that a slug never loses the number.
+    const room = 60 - prefix.length - suffix.length;
+    const candidate = `${prefix}${[...base].slice(0, room).join("").trim()}${suffix}`;
+    const [taken] = await tx
+      .select({ id: pages.id })
+      .from(pages)
+      .where(
+        and(
+          eq(pages.spaceId, spaceId),
+          eq(pages.slug, slugify(candidate)),
+          isNull(pages.trashedAt),
+        ),
+      );
+    if (!taken) return candidate;
+  }
+  throw new AppError("conflict");
+}
+
+/**
+ * Copies a page, and optionally the pages below it that the copier can view. Copies are unpublished
+ * and keep the original's view restrictions.
+ */
+export async function copyPage(
+  database: Database,
+  actor: Actor | null,
+  input: { pageId: string; parentId: string | null; withChildren: boolean; key: string },
+): Promise<{ id: string; path: string }> {
+  return withTransaction(database, async (tx) => {
+    await lockSpaceOfPage(tx, input.pageId);
+    const authorize = async () => {
+      const { page } = await requirePagePermission(tx, actor, input.pageId, "page.view");
+      const user = await requireParent(tx, actor, page.spaceId, input.parentId);
+      return { user, page };
+    };
+    const { user, page } = await authorize();
+    const { id } = await runIdempotent(tx, {
+      organizationId: user.organizationId,
+      actorUserId: user.id,
+      operation: "pages.copy",
+      key: input.key,
+      input: { pageId: input.pageId, parentId: input.parentId, withChildren: input.withChildren },
+      authorize: async () => void (await authorize()),
+      execute: async () => {
+        // Chosen first, so a copy placed below the original isn't copied again.
+        const plan = await planCopy(tx, user.id, page, input.withChildren);
+        const inherited = await loadViewSets(tx, await ancestorIds(tx, page.id));
+        const copies = new Map<string, string>();
+        for (const source of plan) {
+          const parentId =
+            source.id === page.id ? input.parentId : copies.get(source.parentId!)!;
+          const copy = await copyOne(tx, actor!, source, parentId);
+          copies.set(source.id, copy);
+          const own = await loadViewSets(tx, [source.id]);
+          const sets: RestrictionSet[] = source.id === page.id ? [...inherited, ...own] : own;
+          await keepViewSets(tx, copy, sets);
+        }
+        return { id: copies.get(page.id)! };
+      },
+    });
+    const [copy] = await tx.select().from(pages).where(eq(pages.id, id));
+    return { id, path: copy ? pagePath(copy) : pagePath(page) };
+  });
+}
+
+/** Parents before their children. A page the copier can't view is skipped with all below it. */
+async function planCopy(
+  tx: Transaction,
+  userId: string,
+  root: PageRow,
+  withChildren: boolean,
+): Promise<PageRow[]> {
+  if (!withChildren) return [root];
+  const visible = await tx
+    .select()
+    .from(pages)
+    .where(and(eq(pages.spaceId, root.spaceId), pageFilter(userId, "page.view", root.spaceId)))
+    .orderBy(asc(pages.position), asc(pages.id));
+  const plan = [root];
+  for (let index = 0; index < plan.length; index += 1) {
+    plan.push(...visible.filter((page) => page.parentId === plan[index].id));
+    if (plan.length > MAX_COPIED_PAGES) throw new AppError("validation_failed");
+  }
+  return plan;
+}
+
+async function copyOne(
+  tx: Transaction,
+  actor: Actor,
+  source: PageRow,
+  parentId: string | null,
+): Promise<string> {
+  const title = await copyTitle(tx, source.spaceId, source.title);
+  const slug = slugify(title);
+  await takeSlug(tx, source.spaceId, slug);
+  const [copy] = await tx
+    .insert(pages)
+    .values({
+      organizationId: source.organizationId,
+      spaceId: source.spaceId,
+      parentId,
+      position: await nextPosition(tx, source.spaceId, parentId),
+      title,
+      slug,
+      ownerUserId: actor.userId,
+      copiedFromPageId: source.id,
+    })
+    .returning();
+
+  // A page that was never published is visible only to people who can edit it, so its draft may
+  // be copied.
+  const [from] =
+    source.currentVersion === null
+      ? await tx.select().from(pageDrafts).where(eq(pageDrafts.pageId, source.id))
+      : await tx
+          .select()
+          .from(pageVersions)
+          .where(
+            and(
+              eq(pageVersions.pageId, source.id),
+              eq(pageVersions.number, source.currentVersion),
+            ),
+          )
+          .orderBy(desc(pageVersions.number));
+  await tx.insert(pageDrafts).values({
+    organizationId: source.organizationId,
+    pageId: copy.id,
+    title,
+    content: readContent(from.content, from.schemaVersion),
+    schemaVersion: from.schemaVersion,
+    editorUserIds: [actor.userId],
+  });
+  await auditPage(tx, actor, copy, "pages.copied", { fromPageId: source.id });
+  return copy.id;
+}
+
+/** Pages the actor may put another page under, for move and copy dialogs. */
+export async function listPossibleParents(
+  database: Database,
+  actor: Actor | null,
+  spaceId: string,
+): Promise<{ tree: TreeNode[]; mayUseTopLevel: boolean }> {
+  return withTransaction(database, async (tx) => {
+    const { user, permissions } = await requireSpacePermission(tx, actor, spaceId, "space.view");
+    const all = await tx
+      .select({ id: pages.id, parentId: pages.parentId })
+      .from(pages)
+      .where(and(eq(pages.spaceId, spaceId), isNull(pages.trashedAt)));
+    const editable = await tx
+      .select({
+        id: pages.id,
+        title: pages.title,
+        slug: pages.slug,
+        published: sql<boolean>`${pages.currentVersion} is not null`,
+      })
+      .from(pages)
+      .where(
+        and(
+          eq(pages.spaceId, spaceId),
+          isNull(pages.trashedAt),
+          pageFilter(user.id, "page.edit", spaceId),
+        ),
+      )
+      .orderBy(asc(pages.position), asc(pages.id));
+    return { tree: buildTree(all, editable), mayUseTopLevel: permissions.has("space.edit") };
+  });
+}

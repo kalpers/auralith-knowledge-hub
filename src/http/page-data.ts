@@ -1,8 +1,12 @@
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { z } from "zod";
 
 import { getDatabase } from "@/db";
 import { getGroup, listOrganizationGroups, listSbuGroups } from "@/modules/groups/groups";
+import { listAccessRequests, listMyPageRequests } from "@/modules/pages/access-requests";
+import { getDraft, getPage, getTree, listPossibleParents } from "@/modules/pages/pages";
+import { getRestrictions, listHiddenRestrictions } from "@/modules/pages/restrictions";
+import { listTrash } from "@/modules/pages/trash";
 import { getSettings } from "@/modules/organization/settings";
 import { getUser, listUsers } from "@/modules/organization/users";
 import type { Actor } from "@/modules/permissions/authorize";
@@ -74,7 +78,61 @@ export const loadGroupPage = (actor: Actor, groupId: string, find: string) =>
 export const loadSpacesPage = (actor: Actor) => loadForPage(() => listSpaces(getDatabase(), actor));
 
 export const loadSpacePage = (actor: Actor, spaceId: string) =>
-  loadForPage(() => getSpace(getDatabase(), actor, spaceId));
+  loadForPage(async () => ({
+    space: await getSpace(getDatabase(), actor, spaceId),
+    tree: await getTree(getDatabase(), actor, spaceId),
+  }));
+
+/** A slug from an address, which arrives encoded. */
+export function pageSlug(value: string): string {
+  try {
+    return decodeURIComponent(value);
+  } catch {
+    notFound();
+  }
+}
+
+/** Follows old addresses. */
+export async function loadPage(actor: Actor, spaceId: string, slug: string) {
+  const result = await loadForPage(() => getPage(getDatabase(), actor, { spaceId, slug }));
+  if (result.redirectTo !== undefined) redirect(result.redirectTo);
+  return result;
+}
+
+export const loadPageRequests = (actor: Actor, pageId: string) =>
+  loadForPage(() => listMyPageRequests(getDatabase(), actor, pageId));
+
+export const loadEditPage = (actor: Actor, spaceId: string, slug: string) =>
+  loadForPage(() => getDraft(getDatabase(), actor, { spaceId, slug }));
+
+export async function loadOrganizePage(actor: Actor, spaceId: string, slug: string) {
+  const result = await loadPage(actor, spaceId, slug);
+  const parents = await loadForPage(() => listPossibleParents(getDatabase(), actor, spaceId));
+  return { ...result, parents };
+}
+
+export async function loadRestrictionsPage(
+  actor: Actor,
+  spaceId: string,
+  slug: string,
+  find: string,
+) {
+  const { page } = await loadPage(actor, spaceId, slug);
+  return loadForPage(async () => ({
+    page,
+    ...(await getRestrictions(getDatabase(), actor, page.id)),
+    people: find ? await searchPeople(getDatabase(), actor, find) : [],
+  }));
+}
+
+export const loadTrashPage = (actor: Actor, spaceId: string) =>
+  loadForPage(() => listTrash(getDatabase(), actor, spaceId));
+
+export const loadRequestsPage = (actor: Actor, spaceId: string) =>
+  loadForPage(async () => ({
+    requests: await listAccessRequests(getDatabase(), actor, spaceId),
+    restrictions: await listHiddenRestrictions(getDatabase(), actor, spaceId),
+  }));
 
 export const loadSpaceSettingsPage = (actor: Actor, spaceId: string, find: string) =>
   loadForPage(async () => ({

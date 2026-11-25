@@ -1,9 +1,11 @@
 "use client";
 
-import { useActionState, type ReactNode } from "react";
+import { useRouter } from "next/navigation";
+import { useActionState, useEffect, useRef, type ReactNode } from "react";
 
 import type { FormAction } from "@/http/action-state";
 
+import { newRequestKey } from "./request-key";
 import { SubmitButton } from "./submit-button";
 
 /** A form that runs a server action and shows its result. */
@@ -18,7 +20,23 @@ export function ActionForm({
   children?: ReactNode;
   hideWhenDone?: boolean;
 }) {
-  const [state, run, pending] = useActionState(action, { status: "idle" });
+  const router = useRouter();
+  // Kept until the server answers, so sending again after a lost answer doesn't repeat the change.
+  const key = useRef("");
+  const [state, run, pending] = useActionState<Awaited<ReturnType<FormAction>>, FormData>(
+    async (previous, form) => {
+      key.current ||= newRequestKey();
+      form.set("key", key.current);
+      const next = await action(previous, form);
+      key.current = "";
+      return next;
+    },
+    { status: "idle" },
+  );
+  const path = state.status === "done" ? state.path : undefined;
+  useEffect(() => {
+    if (path) router.push(path);
+  }, [path, router]);
   const done = state.status === "done";
 
   return (

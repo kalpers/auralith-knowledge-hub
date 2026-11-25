@@ -1,12 +1,16 @@
 import Link from "next/link";
 
-import { Page } from "@/components/fields";
+import { createPageAction } from "@/app/spaces/[spaceId]/pages/actions";
+import { ActionForm } from "@/components/action-form";
+import { Field, Page, Section } from "@/components/fields";
+import { PageTree } from "@/components/page-tree";
 import { requirePageAccount } from "@/http/current-actor";
 import { loadSpacePage, pageId } from "@/http/page-data";
 
 export default async function SpacePage({ params }: { params: Promise<{ spaceId: string }> }) {
   const { actor } = await requirePageAccount();
-  const space = await loadSpacePage(actor, pageId((await params).spaceId));
+  const { space, tree } = await loadSpacePage(actor, pageId((await params).spaceId));
+  const may = new Set<string>(space.permissions);
 
   return (
     <Page title={space.name}>
@@ -14,11 +18,26 @@ export default async function SpacePage({ params }: { params: Promise<{ spaceId:
       {space.sbuName && <p>{space.sbuName}</p>}
       {space.status === "archived" && <p>Archived. This space is read only.</p>}
       <p className="my-4 whitespace-pre-wrap">{space.description}</p>
-      {space.permissions.includes("space.remove-access") && (
-        <Link href={`/spaces/${space.id}/settings`} className="underline">
-          Settings and access
-        </Link>
+      <PageTree nodes={tree} spaceId={space.id} mayMove={may.has("space.edit")} />
+      {may.has("space.edit") && (
+        <Section title="New page">
+          <ActionForm action={createPageAction} submit="Create page">
+            <input type="hidden" name="spaceId" value={space.id} />
+            <Field label="Page title" name="title" maxLength={200} />
+          </ActionForm>
+        </Section>
       )}
+      <p className="mt-4 flex gap-3 underline">
+        {may.has("space.remove-access") && (
+          <Link href={`/spaces/${space.id}/settings`}>Settings and access</Link>
+        )}
+        {may.has("space.administer") && (
+          <>
+            <Link href={`/spaces/${space.id}/requests`}>Access requests and restricted pages</Link>
+            <Link href={`/spaces/${space.id}/trash`}>Trash</Link>
+          </>
+        )}
+      </p>
     </Page>
   );
 }

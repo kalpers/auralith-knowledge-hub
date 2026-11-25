@@ -2,10 +2,12 @@ import { and, asc, count, countDistinct, eq, isNotNull, isNull, ne, sql } from "
 
 import type { Database } from "@/db";
 import {
+  accessRequests,
   accountNotices,
   groupMemberships,
   organizationRoleAssignments,
   organizations,
+  pageRestrictionMembers,
   sbuMemberships,
   sbus,
   spaceGrants,
@@ -406,6 +408,8 @@ export async function anonymizeUser(
     await tx.delete(sbuMemberships).where(eq(sbuMemberships.userId, user.id));
     await tx.delete(groupMemberships).where(eq(groupMemberships.userId, user.id));
     await tx.delete(spaceGrants).where(eq(spaceGrants.userId, user.id));
+    await tx.delete(pageRestrictionMembers).where(eq(pageRestrictionMembers.userId, user.id));
+    await tx.delete(accessRequests).where(eq(accessRequests.requesterUserId, user.id));
     await tx.delete(accountNotices).where(eq(accountNotices.userId, user.id));
     await audit(tx, actor!, user, "users.anonymized");
   });

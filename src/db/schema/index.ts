@@ -6,6 +6,7 @@ export * from "./idempotency-keys";
 export * from "./organization-role-assignments";
 export * from "./organizations";
 export * from "./outbox-events";
+export * from "./pages";
 export * from "./sbus";
 export * from "./spaces";
 export * from "./two-step";

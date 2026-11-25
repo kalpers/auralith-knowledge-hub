@@ -4,6 +4,7 @@ import type { Database } from "@/db";
 import {
   groupMemberships,
   groups,
+  pageRestrictionMembers,
   sbuMemberships,
   spaceGrants,
   spaces,
@@ -154,6 +155,8 @@ export async function deleteGroup(
     const { group } = await requireManagedGroup(tx, actor, groupId, { lock: true });
     await tx.delete(spaceGrants).where(eq(spaceGrants.groupId, group.id));
     await tx.delete(groupMemberships).where(eq(groupMemberships.groupId, group.id));
+    // A restriction left with no one excludes everyone, so this never widens access.
+    await tx.delete(pageRestrictionMembers).where(eq(pageRestrictionMembers.groupId, group.id));
     await tx.delete(groups).where(eq(groups.id, group.id));
     await audit(tx, actor!, group, "groups.deleted", {});
   });

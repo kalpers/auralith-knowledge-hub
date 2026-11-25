@@ -22,11 +22,26 @@ const whenArchived = sql.join(
   sql`, `,
 );
 
+/** Whether a user is in a group. An SBU's group counts only while they belong to the SBU. */
+export function inGroup(groupId: SQL, userId: SQL): SQL {
+  return sql`exists (
+    select 1
+    from group_memberships gm
+    join groups gr on gr.id = gm.group_id
+    where gm.group_id = ${groupId} and gm.user_id = ${userId} and (
+      gr.sbu_id is null
+      or exists (
+        select 1 from sbu_memberships m where m.sbu_id = gr.sbu_id and m.user_id = ${userId}
+      )
+    )
+  )`;
+}
+
 /**
  * Every (space_id, permission) a user has. The only definition of space access: single checks and
  * list filters both use it.
  */
-export function spaceAccess(userId: string): SQL {
+export function spaceAccess(userId: string | SQL): SQL {
   return sql`(
     select distinct s.id as space_id, i.gives as permission
     from spaces s
@@ -40,17 +55,7 @@ export function spaceAccess(userId: string): SQL {
         or exists (
           select 1 from sbu_memberships m where m.sbu_id = g.sbu_id and m.user_id = u.id
         )
-        or exists (
-          select 1
-          from group_memberships gm
-          join groups gr on gr.id = gm.group_id
-          where gm.group_id = g.group_id and gm.user_id = u.id and (
-            gr.sbu_id is null
-            or exists (
-              select 1 from sbu_memberships m where m.sbu_id = gr.sbu_id and m.user_id = u.id
-            )
-          )
-        )
+        or ${inGroup(sql`g.group_id`, sql`u.id`)}
       )
       union all
       select 'space.administer'

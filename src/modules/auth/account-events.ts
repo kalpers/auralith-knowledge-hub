@@ -10,6 +10,8 @@ export const NOTICE_KINDS = [
   "email_changed",
   "password_reset",
   "admin_self_access",
+  "restriction_removed",
+  "access_requested",
 ] as const;
 export type NoticeKind = (typeof NOTICE_KINDS)[number];
 

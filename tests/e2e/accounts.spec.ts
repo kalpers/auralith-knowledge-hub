@@ -28,7 +28,13 @@ const PAGES: Record<string, "public" | "signed in" | "admin"> = {
   "/sign-in": "public",
   "/spaces": "signed in",
   "/spaces/[spaceId]": "signed in",
+  "/spaces/[spaceId]/pages/[slug]": "signed in",
+  "/spaces/[spaceId]/pages/[slug]/edit": "signed in",
+  "/spaces/[spaceId]/pages/[slug]/organize": "signed in",
+  "/spaces/[spaceId]/pages/[slug]/restrictions": "signed in",
+  "/spaces/[spaceId]/requests": "signed in",
   "/spaces/[spaceId]/settings": "signed in",
+  "/spaces/[spaceId]/trash": "signed in",
   "/two-step-setup": "signed in",
 };
 const address = (page: string) => page.replace(/\[\w+\]/g, () => crypto.randomUUID());

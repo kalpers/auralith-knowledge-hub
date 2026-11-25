@@ -22,6 +22,10 @@ const NOTICE_TEXT: Record<NoticeKind, string> = {
     "Your password was reset with a link, and you were signed out everywhere. If this wasn't you, speak to your administrators.",
   admin_self_access:
     "An organization administrator gave themselves access to an SBU or group that can open spaces you administer. The audit log shows who.",
+  restriction_removed:
+    "A space administrator removed a restriction from a page you own. More people may now be able to view or edit it.",
+  access_requested:
+    "Someone asked for access to a page you own or a space you administer. See the space's settings, or the page.",
 };
 
 export function noticeText(kind: NoticeKind): string {

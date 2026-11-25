@@ -1,0 +1,28 @@
+import { Page } from "@/components/fields";
+import { PageEditor } from "@/components/page-editor";
+import { requirePageAccount } from "@/http/current-actor";
+import { loadEditPage, pageId, pageSlug } from "@/http/page-data";
+
+export default async function EditPage({
+  params,
+}: {
+  params: Promise<{ spaceId: string; slug: string }>;
+}) {
+  const { actor } = await requirePageAccount();
+  const { spaceId, slug } = await params;
+  const draft = await loadEditPage(actor, pageId(spaceId), pageSlug(slug));
+
+  return (
+    <Page title="Edit page">
+      <PageEditor
+        pageId={draft.pageId}
+        spaceId={spaceId}
+        path={draft.path}
+        title={draft.title}
+        content={draft.content}
+        version={draft.version}
+        tree={draft.tree}
+      />
+    </Page>
+  );
+}

@@ -33,6 +33,7 @@ it("applies migrations to an empty database, and nothing the second time", async
 
   const before = await state();
   expect(before.tables).toEqual([
+    "access_requests",
     "account_links",
     "account_notices",
     "audit_events",
@@ -42,6 +43,12 @@ it("applies migrations to an empty database, and nothing the second time", async
     "organization_role_assignments",
     "organizations",
     "outbox_events",
+    "page_drafts",
+    "page_restriction_members",
+    "page_restrictions",
+    "page_slugs",
+    "page_versions",
+    "pages",
     "sbu_memberships",
     "sbus",
     "space_grants",

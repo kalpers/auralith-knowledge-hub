@@ -29,6 +29,10 @@
   "dependencies": {
     "@hocuspocus/server": "4.9.0",
     "@next/env": "16.4.6",
+    "@tiptap/core": "3.35.0",
+    "@tiptap/pm": "3.35.0",
+    "@tiptap/react": "3.35.0",
+    "@tiptap/starter-kit": "3.35.0",
     "drizzle-orm": "0.45.4",
     "next": "16.4.6",
     "next-auth": "4.24.15",

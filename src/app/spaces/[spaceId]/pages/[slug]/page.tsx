@@ -1,0 +1,95 @@
+import Link from "next/link";
+
+import { createPageAction, dismissRequestAction } from "@/app/spaces/[spaceId]/pages/actions";
+import { ActionForm } from "@/components/action-form";
+import { Field, Page, Section } from "@/components/fields";
+import { PageContent } from "@/components/page-content";
+import { requirePageAccount } from "@/http/current-actor";
+import { loadPage, loadPageRequests, pageId, pageSlug } from "@/http/page-data";
+
+export default async function PagePage({
+  params,
+}: {
+  params: Promise<{ spaceId: string; slug: string }>;
+}) {
+  const { actor } = await requirePageAccount();
+  const { spaceId, slug } = await params;
+  const result = await loadPage(actor, pageId(spaceId), pageSlug(slug));
+  const { page, content, links, breadcrumbs, children, copiedFrom } = result;
+  const mayEdit = result.permissions.includes("page.edit");
+  const requests = page.isOwner ? await loadPageRequests(actor, page.id) : [];
+  const path = `/spaces/${page.spaceId}/pages/${encodeURIComponent(page.slug)}`;
+
+  return (
+    <Page title={page.title}>
+      <nav aria-label="Breadcrumbs">
+        <Link href={`/spaces/${page.spaceId}`}>Space</Link>
+        {breadcrumbs.map((item) => (
+          <span key={item.path}>
+            {" / "}
+            <Link href={item.path}>{item.title}</Link>
+          </span>
+        ))}
+      </nav>
+      <p className="my-2 flex flex-wrap gap-3 underline">
+        {mayEdit && <Link href={`${path}/edit`}>Edit</Link>}
+        <Link href={`${path}/organize`}>Move, copy or delete</Link>
+        {mayEdit && <Link href={`${path}/restrictions`}>Restrictions</Link>}
+      </p>
+      {page.published ? (
+        <p>
+          Published {page.publishedAt?.toISOString().slice(0, 10)} by {page.publishedBy}.
+          {page.hasUnpublishedChanges && " There are unpublished changes."}
+        </p>
+      ) : (
+        <p>Not published. Only people who can edit it see this page.</p>
+      )}
+      {copiedFrom && (
+        <p>
+          Copied from{" "}
+          <Link href={copiedFrom.path} className="underline">
+            {copiedFrom.title}
+          </Link>
+          .
+        </p>
+      )}
+      {content && <PageContent content={content} links={links} />}
+      {children.length > 0 && (
+        <Section title="Pages below">
+          <ul className="underline">
+            {children.map((child) => (
+              <li key={child.id}>
+                <Link href={`/spaces/${page.spaceId}/pages/${encodeURIComponent(child.slug)}`}>
+                  {child.title}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </Section>
+      )}
+      {mayEdit && (
+        <Section title="New page below this one">
+          <ActionForm action={createPageAction} submit="Create page">
+            <input type="hidden" name="spaceId" value={page.spaceId} />
+            <input type="hidden" name="parentId" value={page.id} />
+            <Field label="Page title" name="title" maxLength={200} />
+          </ActionForm>
+        </Section>
+      )}
+      {requests.length > 0 && (
+        <Section title="Access requests">
+          <ul>
+            {requests.map((request) => (
+              <li key={request.id}>
+                {request.requester} ({request.requesterEmail}){request.note && `: ${request.note}`}
+                <ActionForm action={dismissRequestAction} submit="Dismiss">
+                  <input type="hidden" name="requestId" value={request.id} />
+                </ActionForm>
+              </li>
+            ))}
+          </ul>
+        </Section>
+      )}
+    </Page>
+  );
+}
