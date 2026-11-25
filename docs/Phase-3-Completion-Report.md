@@ -1,6 +1,6 @@
 # Phase 3 Completion Report
 
-**Status: built 2026-11-24, awaiting owner review. Not committed.**
+**Status: accepted by the owner. Committed and pushed to GitHub (`dc7c045`).**
 
 ## Summary
 
@@ -51,7 +51,7 @@ Node 26.13.0, PostgreSQL 17 (`postgres:17-alpine`), Windows 11. No new packages.
 | Tests catch broken rules | Three rules were broken on purpose (archived spaces, cancelling handed-over links, hidden spaces). Each caused failures |
 | No name in audit | Tested for access changes and anonymizing. Outbox payloads and audit details accept IDs and codes only, by schema |
 | `POSTGRES_PASSWORD` and `APP_SECRET` in any file git would add | Not found |
-| CI | Not run. Nothing has been pushed |
+| CI | Pass, as reported by the owner |
 
 ## Tests executed
 
