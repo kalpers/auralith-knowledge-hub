@@ -1,20 +1,25 @@
 import Link from "next/link";
 
-import { purgePageAction, restorePageAction } from "@/app/spaces/[spaceId]/pages/actions";
+import {
+  purgeFileAction,
+  purgePageAction,
+  restoreFileAction,
+  restorePageAction,
+} from "@/app/spaces/[spaceId]/pages/actions";
 import { ActionForm } from "@/components/action-form";
-import { Field, Page } from "@/components/fields";
+import { Field, Page, Section } from "@/components/fields";
 import { requirePageAccount } from "@/http/current-actor";
 import { loadTrashPage, pageId } from "@/http/page-data";
 
 export default async function TrashPage({ params }: { params: Promise<{ spaceId: string }> }) {
   const { actor } = await requirePageAccount();
   const { spaceId } = await params;
-  const trashed = await loadTrashPage(actor, pageId(spaceId));
+  const { pages: trashed, files } = await loadTrashPage(actor, pageId(spaceId));
 
   return (
     <Page title="Trash">
       <Link href={`/spaces/${spaceId}`}>Space</Link>
-      <p>Pages are deleted for good after 90 days.</p>
+      <p>Pages and files are deleted for good after 90 days. A page takes its files with it.</p>
       <ul>
         {trashed.map((page) => {
           const name = page.title ?? "Restricted page";
@@ -38,6 +43,35 @@ export default async function TrashPage({ params }: { params: Promise<{ spaceId:
           );
         })}
       </ul>
+      {files.length > 0 && (
+        <Section title="Files">
+          <ul>
+            {files.map((file) => {
+              const name = file.name ?? "Restricted file";
+              const ids = (
+                <>
+                  <input type="hidden" name="spaceId" value={spaceId} />
+                  <input type="hidden" name="fileId" value={file.id} />
+                </>
+              );
+              return (
+                <li key={file.id} aria-label={name} className="my-3 border p-2">
+                  {name}
+                  {file.pageTitle && ` on ${file.pageTitle}`}, trashed{" "}
+                  {file.trashedAt?.toISOString().slice(0, 10)} by {file.trashedBy}
+                  <ActionForm action={restoreFileAction} submit="Restore file">
+                    {ids}
+                    <Field label="New name, if needed" name="name" required={false} maxLength={200} />
+                  </ActionForm>
+                  <ActionForm action={purgeFileAction} submit="Delete file for good">
+                    {ids}
+                  </ActionForm>
+                </li>
+              );
+            })}
+          </ul>
+        </Section>
+      )}
     </Page>
   );
 }

@@ -14,6 +14,27 @@ const CONFLUENCE_PANELS: Record<string, PanelKind> = {
 
 const HEX = /^#[0-9a-f]{6}$/i;
 
+const MAX_EMBEDDED = 50;
+
+/** An image written into the text itself. */
+function embeddedImage(address: string): File | undefined {
+  const match = /^data:(image\/(?:png|jpeg|gif|webp|avif));base64,([A-Za-z0-9+/=\s]+)$/i.exec(address);
+  if (!match) return undefined;
+  try {
+    const text = atob(match[2].replace(/\s/g, ""));
+    const bytes = Uint8Array.from(text, (character) => character.charCodeAt(0));
+    return new File([bytes], "image.png", { type: match[1].toLowerCase() });
+  } catch {
+    return undefined;
+  }
+}
+
+/** Whether HTML holds images and no text, as when one image is copied from a site. */
+export function isOnlyImages(html: string): boolean {
+  const { body } = new DOMParser().parseFromString(html, "text/html");
+  return body.textContent?.trim() === "" && body.querySelector("img") !== null;
+}
+
 /** Any way of writing a color as #rrggbb. Undefined if it isn't one, or is see-through. */
 function readColors(): (value: string) => string | undefined {
   const context = window.document.createElement("canvas").getContext("2d");
@@ -188,14 +209,21 @@ function convertStatuses(body: HTMLElement): void {
  * Makes pasted HTML from Word, Google Docs and Confluence into what the editor knows. The browser
  * reads it without running it or loading anything, and the editor drops whatever is left over.
  */
-export function convertPastedHtml(html: string): { html: string; images: number } {
+export function convertPastedHtml(html: string): { html: string; images: number; files: File[] } {
   const { body } = new DOMParser().parseFromString(html, "text/html");
   // Copied inside an editor of ours, so it is already right.
-  if (body.querySelector("[data-pm-slice]")) return { html, images: 0 };
+  if (body.querySelector("[data-pm-slice]")) return { html, images: 0, files: [] };
 
   body.querySelectorAll("script, style, meta, link, title, template, object, iframe, svg").forEach((item) => item.remove());
-  const images = body.querySelectorAll("img").length;
-  body.querySelectorAll("img").forEach((image) => image.remove());
+  // Only images inside the text itself. Nothing is fetched from anywhere.
+  const files: File[] = [];
+  let images = 0;
+  for (const image of body.querySelectorAll("img")) {
+    const file = embeddedImage(image.getAttribute("src") ?? "");
+    if (file && files.length < MAX_EMBEDDED) files.push(file);
+    else images += 1;
+    image.remove();
+  }
 
   // Google Docs wraps everything in bold that isn't.
   // Read as a style, because Word's real bold has "mso-bidi-font-weight:normal".
@@ -216,5 +244,5 @@ export function convertPastedHtml(html: string): { html: string; images: number 
   for (const list of [...body.querySelectorAll("ul > ul, ul > ol, ol > ul, ol > ol")]) {
     if (list.previousElementSibling?.tagName === "LI") list.previousElementSibling.append(list);
   }
-  return { html: body.innerHTML, images };
+  return { html: body.innerHTML, images, files };
 }

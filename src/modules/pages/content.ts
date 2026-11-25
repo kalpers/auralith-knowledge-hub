@@ -7,6 +7,8 @@ import {
   isColumnLayout,
   isDate,
   isEmbedUrl,
+  isMediaAlignment,
+  isMediaShown,
   isPanelKind,
   isStatusColor,
   MAX_DIAGRAM,
@@ -14,6 +16,10 @@ import {
   MAX_DIAGRAMS,
   MAX_EMBEDS,
   MAX_EXPAND_TITLE,
+  MAX_MEDIA,
+  MAX_MEDIA_TEXT,
+  MAX_MEDIA_WIDTH,
+  MIN_MEDIA_WIDTH,
   MAX_STATUS,
   MAX_TABLE_COLUMNS,
   MAX_TABLE_ROWS,
@@ -21,10 +27,13 @@ import {
   type CodeLanguage,
   type Color,
   type ColumnLayout,
+  type MediaAlignment,
+  type MediaShown,
   type PanelKind,
   type StatusColor,
 } from "./content-options";
 import { parseContentV1 } from "./content-v1";
+import { parseContentV2 } from "./content-v2";
 import { SCHEMA_VERSION } from "./schema-version";
 
 export { SCHEMA_VERSION };
@@ -59,6 +68,18 @@ export type Cell = { type: "tableCell" | "tableHeader"; attrs?: CellAttrs; conte
 export type Row = { type: "tableRow"; content?: Cell[] };
 export type Column = { type: "column"; content: Block[] };
 
+/** A file of this page, at one version. Nothing about the file itself is here. */
+export type MediaAttrs = {
+  fileId: string;
+  number: number;
+  shown: MediaShown;
+  /** Part of the space across, as a percentage. All of it, or the image's own width, if not set. */
+  width?: number;
+  align?: MediaAlignment;
+  caption?: string;
+  alt?: string;
+};
+
 export type Block =
   | { type: "paragraph"; attrs?: Aligned; content?: Inline[] }
   | { type: "heading"; attrs: { level: 1 | 2 | 3 | 4 } & Aligned; content?: Inline[] }
@@ -73,7 +94,8 @@ export type Block =
   | { type: "columns"; attrs: { layout: ColumnLayout }; content: Column[] }
   | { type: "table"; content: Row[] }
   | { type: "embed"; attrs: { url: string } }
-  | { type: "diagram"; attrs: { code: string; description: string } };
+  | { type: "diagram"; attrs: { code: string; description: string } }
+  | { type: "media"; attrs: MediaAttrs };
 
 export type ListItem = { type: "listItem"; content: Block[] };
 export type PageContent = { type: "doc"; content: Block[] };
@@ -225,15 +247,15 @@ const SIMPLE = [
   "horizontalRule",
 ] as const;
 const PLACES = {
-  top: new Set<unknown>([...SIMPLE, "panel", "expand", "columns", "table", "embed", "diagram"]),
+  top: new Set<unknown>([...SIMPLE, "panel", "expand", "columns", "table", "embed", "diagram", "media"]),
   simple: new Set<unknown>(SIMPLE),
-  cell: new Set<unknown>([...SIMPLE, "panel"]),
-  column: new Set<unknown>([...SIMPLE, "panel", "table", "embed", "diagram"]),
-  expand: new Set<unknown>([...SIMPLE, "panel", "columns", "table", "embed", "diagram"]),
+  cell: new Set<unknown>([...SIMPLE, "panel", "media"]),
+  column: new Set<unknown>([...SIMPLE, "panel", "table", "embed", "diagram", "media"]),
+  expand: new Set<unknown>([...SIMPLE, "panel", "columns", "table", "embed", "diagram", "media"]),
 };
 type Place = keyof typeof PLACES;
 
-type Counts = { embeds: number; diagrams: number };
+type Counts = { embeds: number; diagrams: number; media: number };
 
 function parseBlocks(value: unknown, place: Place, depth: number, counts: Counts): Block[] {
   const items = list(value);
@@ -447,16 +469,39 @@ function parseBlock(value: unknown, place: Place, depth: number, counts: Counts)
         },
       };
     }
+    case "media":
+      noContent();
+      counts.media += 1;
+      if (counts.media > MAX_MEDIA) refuse();
+      return { type: "media", attrs: parseMedia(raw.attrs) };
     default:
       return refuse();
   }
+}
+
+function parseMedia(value: unknown): MediaAttrs {
+  const attrs = attributes(value, ["fileId", "number", "shown", "width", "align", "caption", "alt"]);
+  if (!isMediaShown(attrs.shown)) refuse();
+  if (attrs.align !== undefined && !isMediaAlignment(attrs.align)) refuse();
+  return present({
+    fileId: uuid(attrs.fileId),
+    number: whole(attrs.number, 1, 1_000_000),
+    shown: attrs.shown,
+    width:
+      attrs.width === undefined
+        ? undefined
+        : whole(attrs.width, MIN_MEDIA_WIDTH, MAX_MEDIA_WIDTH),
+    align: attrs.align === "center" ? undefined : (attrs.align as MediaAlignment | undefined),
+    caption: plainText(attrs.caption ?? "", MAX_MEDIA_TEXT) || undefined,
+    alt: plainText(attrs.alt ?? "", MAX_MEDIA_TEXT) || undefined,
+  });
 }
 
 /** Checks content against the schema. Anything it doesn't know is refused, never dropped. */
 export function parseContent(value: unknown): PageContent {
   const raw = object(value, ["type", "content"]);
   if (raw.type !== "doc") refuse();
-  const counts = { embeds: 0, diagrams: 0 };
+  const counts = { embeds: 0, diagrams: 0, media: 0 };
   return { type: "doc", content: parseBlocks(raw.content, "top", 1, counts) };
 }
 
@@ -472,9 +517,10 @@ export function parseContentText(text: string): PageContent {
   return parseContent(value);
 }
 
-/** Reads stored content of any schema version. Version 2 allows everything version 1 did. */
+/** Reads stored content of any schema version. Each allows everything the one before did. */
 export function readContent(value: unknown, schemaVersion: number): PageContent {
   if (schemaVersion === 1) return parseContentV1(value);
+  if (schemaVersion === 2) return parseContentV2(value);
   if (schemaVersion !== SCHEMA_VERSION) throw new Error("Unknown content schema version");
   return parseContent(value);
 }
@@ -527,6 +573,29 @@ export function withTaskIds(content: PageContent, options: { all?: boolean } = {
     const { id } = node.attrs;
     if (options.all || id === undefined || seen.has(id)) node.attrs.id = crypto.randomUUID();
     seen.add(node.attrs.id!);
+  });
+  return copy;
+}
+
+/** The file versions that content shows. */
+export function fileReferences(content: PageContent): { fileId: string; number: number }[] {
+  const found = new Map<string, { fileId: string; number: number }>();
+  visitContent(content, (node) => {
+    if (node.type !== "media") return;
+    const { fileId, number } = node.attrs;
+    found.set(`${fileId}:${number}`, { fileId, number });
+  });
+  return [...found.values()];
+}
+
+/** Content showing other file versions instead, as in a copy. */
+export function withFiles(
+  content: PageContent,
+  replace: (from: { fileId: string; number: number }) => { fileId: string; number: number } | undefined,
+): PageContent {
+  const copy = structuredClone(content);
+  visitContent(copy, (node) => {
+    if (node.type === "media") Object.assign(node.attrs, replace(node.attrs));
   });
   return copy;
 }

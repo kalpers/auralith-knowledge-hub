@@ -1,3 +1,5 @@
+import type { FileView } from "@/modules/files/file-views";
+
 export type ActionState =
   | { status: "idle" }
   | { status: "failed"; message: string; code?: string }
@@ -6,6 +8,8 @@ export type ActionState =
       message: string;
       /** People to name before confirming. */
       people?: { id: string; name: string }[];
+      /** What the editor shows of files. */
+      files?: FileView[];
       /** Where to go next. */
       path?: string;
       /** The same request may be sent again, confirmed. */

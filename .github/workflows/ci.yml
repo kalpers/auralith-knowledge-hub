@@ -28,6 +28,7 @@ jobs:
     # Throwaway credentials for the service above, which exists only for this job.
     env:
       APP_SECRET: Y2ktb25seS1zZWNyZXQtbm90LXVzZWQtYW55d2hlcmUtZWxzZQ==
+      FILE_DIRECTORY: .local/files
       APP_BASE_URL: http://127.0.0.1:3100
       DATABASE_URL: postgresql://scribehall_app:ci_only_password@127.0.0.1:5433/scribehall
       TEST_DATABASE_URL: postgresql://scribehall_app:ci_only_password@127.0.0.1:5433/scribehall_test
@@ -51,6 +52,12 @@ jobs:
           npm run db:seed
           npm run db:migrate
           npm run db:seed
+      - name: S3 gateway for tests
+        run: >-
+          docker run -d -p 127.0.0.1:7071:7070
+          -e ROOT_ACCESS_KEY=scribehall -e ROOT_SECRET_KEY=local_test_only
+          versity/versitygw:v1.11.0 --port :7070 --health /health --quiet posix /tmp
+          && curl --retry 20 --retry-all-errors --retry-delay 1 -sf http://127.0.0.1:7071/health
       - run: npm run test:unit
       - run: npm run test:integration
       - run: npm run build

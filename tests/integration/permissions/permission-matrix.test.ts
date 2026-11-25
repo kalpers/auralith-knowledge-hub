@@ -149,6 +149,7 @@ const operations: Record<string, { level: Level; run: (actor: Actor | null) => P
       settings.updateSettings(db(), actor, {
         name: "Name",
         requireTwoStep: false,
+        maxFileMegabytes: 100,
         expectedVersion: 0,
       }),
   },

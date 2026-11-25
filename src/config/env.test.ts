@@ -7,6 +7,7 @@ const valid = {
   DATABASE_URL: "postgresql://user:secret-value@127.0.0.1:5433/scribehall",
   APP_BASE_URL: "http://127.0.0.1:3100",
   APP_SECRET: Buffer.alloc(32, 1).toString("base64"),
+  FILE_DIRECTORY: "/srv/files",
 };
 
 describe("parseEnv", () => {
@@ -41,6 +42,27 @@ describe("parseEnv", () => {
     [{ SMTP_USER: "user" }, "SMTP_PASSWORD"],
   ])("refuses incomplete SMTP settings %j", (values, name) => {
     expect(() => parseEnv({ ...valid, ...values })).toThrow(name);
+  });
+
+  it.each([
+    [{ FILE_DIRECTORY: "" }, "FILE_DIRECTORY"],
+    [{ FILE_DIRECTORY: "public/files" }, "FILE_DIRECTORY"],
+    [{ FILE_DIRECTORY: ".next" }, "FILE_DIRECTORY"],
+    [{ FILE_DIRECTORY: "." }, "FILE_DIRECTORY"],
+    [{ FILE_DIRECTORY: ".." }, "FILE_DIRECTORY"],
+    [{ FILE_STORAGE: "ftp" }, "FILE_STORAGE"],
+    [{ FILE_STORAGE: "s3", S3_REGION: "us-east-1" }, "S3_BUCKET"],
+    [{ FILE_STORAGE: "s3", S3_BUCKET: "files" }, "S3_REGION"],
+    [{ S3_ACCESS_KEY_ID: "id" }, "S3_SECRET_ACCESS_KEY"],
+    [{ S3_ENDPOINT: "nowhere" }, "S3_ENDPOINT"],
+    [{ CLAMAV_HOST: "scanner", CLAMAV_PORT: "0" }, "CLAMAV_PORT"],
+  ])("refuses file settings %j", (values, name) => {
+    expect(() => parseEnv({ ...valid, ...values })).toThrow(name);
+  });
+
+  it("accepts S3 without a folder, endpoint or keys", () => {
+    const env = parseEnv({ ...valid, FILE_STORAGE: "s3", FILE_DIRECTORY: "", S3_BUCKET: "files", S3_REGION: "us-east-1", S3_ENDPOINT: "" });
+    expect([env.S3_ENDPOINT, env.S3_ACCESS_KEY_ID, env.CLAMAV_HOST]).toEqual([undefined, undefined, undefined]);
   });
 
   it("needs secure live editing on a secure site", () => {

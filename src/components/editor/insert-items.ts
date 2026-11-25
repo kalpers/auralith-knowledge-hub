@@ -3,6 +3,7 @@ import type { Editor } from "@tiptap/core";
 import { PANEL_KINDS, PANELS } from "@/modules/pages/content-options";
 
 import { columnsContent, insertBlock, mayInsert } from "./commands";
+import { CHOOSE_FILES } from "./media";
 
 export type InsertItem = {
   label: string;
@@ -115,6 +116,12 @@ export const INSERT_ITEMS: InsertItem[] = [
         .command(({ tr, commands }) => commands.setNodeSelection(tr.selection.from - 1))
         .run();
     },
+  },
+  {
+    label: "Image, video or file",
+    keywords: "picture photo upload attachment media",
+    node: "media",
+    run: (editor) => void editor.view.dom.dispatchEvent(new Event(CHOOSE_FILES)),
   },
   {
     label: "Embed",

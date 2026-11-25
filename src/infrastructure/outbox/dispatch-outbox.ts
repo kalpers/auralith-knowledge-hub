@@ -1,4 +1,4 @@
-import { and, asc, eq, gte, lt, lte, or, sql } from "drizzle-orm";
+import { and, asc, eq, gte, inArray, lt, lte, or, sql } from "drizzle-orm";
 import { z } from "zod";
 
 import type { Database } from "@/db";
@@ -36,10 +36,15 @@ const secondsFromNow = (seconds: number) =>
   sql`clock_timestamp() + make_interval(secs => ${seconds})`;
 const noLease = { leaseToken: null, leaseExpiresAt: null };
 
-/** Leases the next due event, taking over an expired lease. */
-export async function claimNextEvent(database: Database): Promise<ClaimedEvent | undefined> {
+/** Leases the next due event, of these if given, taking over an expired lease. */
+export async function claimNextEvent(
+  database: Database,
+  events?: string[],
+): Promise<ClaimedEvent | undefined> {
   return withTransaction(database, async (tx) => {
+    const wanted = events ? inArray(outboxEvents.event, events) : undefined;
     const expired = and(
+      wanted,
       eq(outboxEvents.status, "processing"),
       lte(outboxEvents.leaseExpiresAt, now),
     );
@@ -55,7 +60,7 @@ export async function claimNextEvent(database: Database): Promise<ClaimedEvent |
       .from(outboxEvents)
       .where(
         or(
-          and(eq(outboxEvents.status, "pending"), lte(outboxEvents.availableAt, now)),
+          and(wanted, eq(outboxEvents.status, "pending"), lte(outboxEvents.availableAt, now)),
           and(expired, lt(outboxEvents.attempts, MAX_DELIVERY_ATTEMPTS)),
         ),
       )
@@ -131,17 +136,21 @@ async function deliver(
   }
 }
 
-/** Delivers due events one at a time, outside any transaction. Returns how many it attempted. */
+/**
+ * Delivers due events one at a time, outside any transaction. Returns how many it attempted. Giving
+ * events leaves the others waiting.
+ */
 export async function dispatchOutbox(
   database: Database,
   definitions: OutboxDefinitions,
   handlers: OutboxHandlers,
-  limit = 50,
+  options: { limit?: number; events?: string[] } = {},
 ): Promise<number> {
+  const { limit = 50, events } = options;
   assertNotInTransaction();
 
   for (let count = 0; count < limit; count += 1) {
-    const claimed = await claimNextEvent(database);
+    const claimed = await claimNextEvent(database, events);
     if (!claimed) return count;
 
     try {

@@ -1,9 +1,10 @@
 "use client";
 
 import type { Editor } from "@tiptap/core";
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 
 import { findPeopleAction } from "@/app/spaces/[spaceId]/pages/actions";
+import { fileKey, fileUrl } from "@/modules/files/file-views";
 import {
   CODE_LANGUAGES,
   COLORS,
@@ -12,6 +13,8 @@ import {
   MAX_DIAGRAM,
   MAX_DIAGRAM_DESCRIPTION,
   MAX_EXPAND_TITLE,
+  MAX_MEDIA_TEXT,
+  MEDIA_ALIGNMENTS,
   MAX_STATUS,
   PANEL_KINDS,
   PANELS,
@@ -29,6 +32,7 @@ import {
   sortTable,
   type Found,
 } from "./commands";
+import type { FileInfos } from "./file-infos";
 import type { PeopleNames } from "./people-names";
 import { Choice, named, ToolButton } from "./toolbar";
 
@@ -36,11 +40,12 @@ type Props = {
   editor: Editor;
   pageId: string;
   names: PeopleNames;
+  infos: FileInfos;
   embedSites: string[];
 };
 
 /** Controls for what the cursor is in. They change the document for everyone. */
-export function ContextBar({ editor, pageId, names, embedSites }: Props) {
+export function ContextBar({ editor, pageId, names, infos, embedSites }: Props) {
   const part = (name: string, label: string, controls: (found: Found) => ReactNode) => {
     const found = findNode(editor, name);
     if (!found) return null;
@@ -134,6 +139,17 @@ export function ContextBar({ editor, pageId, names, embedSites }: Props) {
           <Diagram code={String(found.node.attrs.code)} description={String(found.node.attrs.description)} />
         </div>
       ))}
+      {part("media", "File", (found) => (
+        <>
+          <MediaControls
+            key={`${found.position}:${String(found.node.attrs.fileId)}`}
+            found={found}
+            infos={infos}
+            set={(values) => set(found, values)}
+          />
+          {remove("file", found)}
+        </>
+      ))}
       {part("table", "Table", (found) => (
         <TableControls editor={editor}>{remove("table", found)}</TableControls>
       ))}
@@ -189,6 +205,66 @@ function Text(props: { label: string; value: string; max: number; onChange: (val
       onChange={(event) => props.onChange(event.target.value)}
       className="border p-1"
     />
+  );
+}
+
+const WIDTHS = [25, 33, 50, 67, 75, 100];
+
+function MediaControls(props: {
+  found: Found;
+  infos: FileInfos;
+  set: (values: Record<string, unknown>) => void;
+}) {
+  const { infos, set } = props;
+  const { attrs } = props.found.node;
+  const reference = { fileId: String(attrs.fileId), number: Number(attrs.number) };
+  const key = fileKey(reference);
+  const [, redraw] = useState(0);
+  useEffect(() => infos.listen(() => redraw((count) => count + 1)), [infos]);
+  // Someone may have added a newer version since.
+  useEffect(() => {
+    const [fileId, number] = key.split(":");
+    void infos.load([{ fileId, number: Number(number) }]);
+  }, [infos, key]);
+  const info = infos.get(reference);
+  if (!info || info === "missing" || info.state !== "ok") return null;
+  const width = attrs.width as number | null;
+  const widths = [...new Set([...WIDTHS, ...(width ? [width] : [])])].sort((a, b) => a - b);
+  return (
+    <>
+      <a href={`${fileUrl(info)}?download`} className="underline">{`${info.name}, version ${info.number}`}</a>
+      {info.newest > info.number && (
+        <ToolButton onClick={() => set({ number: info.newest })}>Use newest version</ToolButton>
+      )}
+      {attrs.shown !== "file" && (
+        <Choice
+          label="Width"
+          value={String(width ?? "")}
+          options={[["", "Own width"], ...widths.map((item) => [String(item), `${item}%`] as const)]}
+          onChange={(value) => set({ width: value ? Number(value) : null })}
+        />
+      )}
+      <Choice
+        label="Position"
+        value={String(attrs.align ?? "center")}
+        options={named(MEDIA_ALIGNMENTS)}
+        onChange={(align) => set({ align: align === "center" ? null : align })}
+      />
+      <Text
+        label="Caption"
+        value={String(attrs.caption)}
+        max={MAX_MEDIA_TEXT}
+        onChange={(caption) => set({ caption })}
+      />
+      {attrs.shown !== "file" && (
+        <Text
+          label="Alt text, for people who can't see it"
+          value={String(attrs.alt)}
+          max={MAX_MEDIA_TEXT}
+          onChange={(alt) => set({ alt })}
+        />
+      )}
+    </>
   );
 }
 

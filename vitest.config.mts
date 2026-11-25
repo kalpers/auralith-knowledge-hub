@@ -20,6 +20,8 @@ export default defineConfig({
           setupFiles: ["tests/helpers/integration-setup.ts"],
           // Test files share one database, so they run one at a time.
           fileParallelism: false,
+          // Some look through everything the files before them made.
+          testTimeout: 20_000,
         },
       },
     ],

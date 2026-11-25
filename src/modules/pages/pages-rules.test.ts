@@ -76,7 +76,7 @@ describe("content", () => {
     expect(readContent(parseContent(everything), 1)).toEqual(parseContent(everything));
     expect(parseContent(EMPTY_CONTENT)).toEqual(EMPTY_CONTENT);
     expect(readContent(parseContent(everything), 2)).toEqual(parseContent(everything));
-    expect(() => readContent(EMPTY_CONTENT, 3)).toThrow("schema version");
+    expect(() => readContent(EMPTY_CONTENT, 4)).toThrow("schema version");
   });
 
   it.each<[string, unknown]>([
@@ -147,7 +147,7 @@ describe("content", () => {
 
 describe("rendering", () => {
   const render = (value: unknown, links: Record<string, string> = {}) =>
-    renderToStaticMarkup(PageContent({ content: parseContent(value), links, people: {}, embeds: {} }));
+    renderToStaticMarkup(PageContent({ content: parseContent(value), links, people: {}, embeds: {}, files: {} }));
 
   it("escapes text and shows every node", () => {
     const html = render(doc(paragraph(text("<script>alert(1)</script>"))));

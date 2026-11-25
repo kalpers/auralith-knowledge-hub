@@ -64,6 +64,20 @@
       "when": 1795618187367,
       "tag": "0008_embed-sites",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1795624109243,
+      "tag": "0009_files",
+      "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1795624112096,
+      "tag": "0010_file-versions-append-only",
+      "breakpoints": true
     }
   ]
 }

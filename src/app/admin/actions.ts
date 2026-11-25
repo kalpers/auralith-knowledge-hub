@@ -166,6 +166,7 @@ export async function updateSettingsAction(_previous: ActionState, form: FormDat
       await updateSettings(getDatabase(), actor, {
         name: nameInput.parse(text(form, "name")),
         requireTwoStep: text(form, "requireTwoStep") === "on",
+        maxFileMegabytes: z.coerce.number().int().min(1).max(500).parse(text(form, "maxFileMegabytes")),
         expectedVersion: version.parse(text(form, "version")),
       });
       refresh();

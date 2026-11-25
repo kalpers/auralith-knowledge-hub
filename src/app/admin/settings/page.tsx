@@ -8,7 +8,7 @@ import {
 } from "@/app/admin/actions";
 import { ActionForm } from "@/components/action-form";
 import { Field, Page, Section } from "@/components/fields";
-import { isEmailEnabled } from "@/config/runtime";
+import { isEmailEnabled, isScanningEnabled } from "@/config/runtime";
 import { requirePageAccount } from "@/http/current-actor";
 import { loadSettingsPage } from "@/http/page-data";
 
@@ -32,6 +32,19 @@ export default async function SettingsPage() {
           Require two-step sign-in for everyone
         </label>
         <p>{settings.peopleWithoutTwoStep} active users don&apos;t have it set up.</p>
+        <Field
+          label="Largest file, in MB (1 to 500)"
+          name="maxFileMegabytes"
+          type="number"
+          min={1}
+          max={500}
+          defaultValue={settings.maxFileMegabytes}
+        />
+        <p>
+          {isScanningEnabled()
+            ? "Uploads are scanned for viruses, and refused while the scanner can't be reached."
+            : "Warning: uploads aren't scanned for viruses. The person who runs the server can turn scanning on."}
+        </p>
       </ActionForm>
       <Section title="Sites that pages may embed">
         <p>Removing a site turns its embeds into links on every page at once.</p>

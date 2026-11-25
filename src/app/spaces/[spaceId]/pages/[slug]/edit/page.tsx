@@ -25,6 +25,7 @@ export default async function EditPage({
         documentName={draft.documentName}
         tree={draft.tree}
         embedSites={draft.embedSites}
+        maxFileMegabytes={draft.maxFileMegabytes}
       />
     </Page>
   );

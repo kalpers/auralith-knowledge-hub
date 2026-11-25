@@ -1,6 +1,6 @@
 # Phase 7: Files and Storage Implementation Plan
 
-**Status: draft, awaiting owner approval.**
+**Status: approved by the owner, 2026-11-25. C1 to C5 and D1 to D27 as recommended.**
 
 ## Purpose
 
@@ -8,7 +8,7 @@ Pages hold files, images and video (7.1 to 7.6, 3.5), stored on local disk or in
 
 ## Starting state, checked 2026-11-25
 
-- Phase 6 is accepted, and CI passed on `70d052e`, as reported by the owner. A fix for pasting from Word is made and confirmed by the owner, but not committed. Its browser tests have not been run in the app.
+- Phase 6 is accepted, and CI passed on `70d052e`, as reported by the owner. A fix for pasting from Word is confirmed by the owner and committed (`4f5fafd`). Its browser tests have not been run in the app.
 - There is no file storage. Content is schema version 2. Pasted images are left out and counted.
 - Phase 0 D6 left the choice of an S3 test container to this phase.
 
@@ -16,8 +16,8 @@ Pages hold files, images and video (7.1 to 7.6, 3.5), stored on local disk or in
 
 | ID | Conflict | Recommendation | Reason |
 |---|---|---|---|
-| C1 | 7.1 shows a page's files to everyone who can view it, but `README.md` says readers never see the draft. An image added while editing would be visible before publishing. | **A file added in the editor is visible only to people who can edit, until a published version uses it. A file added in the page's file list is visible at once.** | Pasting an image into a draft must not publish it. |
-| C2 | 7.3 makes a new version when a filename is uploaded again. If a published page always showed the newest, a page could change without being published. | **Content names the file and its version. The file list offers the newest. The editor offers "Use newest version", which readers see after publishing.** | Published pages stay as they were published. |
+| C1 | 7.1 shows a page's files to everyone who can view it, but `README.md` says readers never see the draft. An image added while editing would be visible before publishing. | **A file version added in the editor is visible only to people who can edit, until a published page version uses it. One added in the page's file list is visible at once. This is kept for each file version, so a new version added in a draft stays hidden even when readers see an older one. Readers get the newest version they may see.** | Pasting an image into a draft must not publish it. |
+| C2 | 7.3 makes a new version when a filename is uploaded again. If a published page always showed the newest, a page could change without being published. | **Content names the file and its version. The file list offers the newest the person may see. The editor offers "Use newest version", which readers see after publishing.** | Published pages stay as they were published. |
 | C3 | 7.6 purges trashed files, but versions are append-only and may use them. | **Purging removes the stored file and its name. Pages and old versions that used it show "This file was deleted". Versions are not changed.** | Otherwise 7.6 can't work. |
 | C4 | 2.5 copies pages. A copy that pointed at the original's files would break, or show files to people who can't view the original. | **The copy gets its own files: those its content uses, at those versions. They share the stored bytes until the last one is purged.** | The copier can see them already, and permission follows the new page. |
 | C5 | 3.5 and 3.8: pasted pages often link to images on other sites. | **The server never fetches them. They are left out and counted. Images that arrive as files, or inside the pasted text, are uploaded.** | Fetching addresses others choose would let them reach the internal network. |
@@ -38,7 +38,7 @@ Pages hold files, images and video (7.1 to 7.6, 3.5), stored on local disk or in
 | D10 | Download headers? | **`nosniff`, a content policy that allows nothing, same-origin only, attachment unless listed in D9, and private caching that is rechecked each time.** | Two independent guards against a file running as a page. |
 | D11 | Downloads from S3? | **Through the web process, with ranges for video. No links straight to S3.** | Such a link would keep working after access is removed. |
 | D12 | Who may do what? | **See: view the page (and C1). Add, replace and rename: edit. Trash: delete. Restore and purge: space admins.** | 7.1 and 7.6, as for pages. |
-| D13 | Filenames? | **Up to 200 characters, no paths or control characters, compared without regard to case. Unique among a page's untrashed files.** | 7.3. |
+| D13 | Filenames? | **Up to 200 characters, no paths or control characters, compared without regard to case. Unique among a page's untrashed files. Images pasted without a real name get a generated, unique one.** | 7.3. Browsers call every pasted image `image.png`, so each would replace the last. |
 | D14 | File versions? | **Kept until the file is purged. Each has size, kind, checksum, uploader and time.** | 7.3. |
 | D15 | Media in pages? | **Schema version 3 adds an image, video or file block with width, alignment, caption and alt text. The editor asks for alt text and doesn't require it.** | 3.5. |
 | D16 | Adding media? | **Paste, drag, or choose. Progress shows only to the person uploading. The block appears for everyone when the upload is done.** | Nobody sees half an upload. |
@@ -52,14 +52,15 @@ Pages hold files, images and video (7.1 to 7.6, 3.5), stored on local disk or in
 | D24 | Limits? | **500 files a page, 5 uploads at once for each person, and 100 media blocks a page.** Space quotas and request rates wait for Phase 17. | Bounds work and storage for now. |
 | D25 | Audit? | **Added, replaced, renamed, trashed, restored, purged and refused as infected, with IDs only. Downloads aren't audited.** | 13.7, without filling an append-only log. |
 | D26 | Packages? | **`@aws-sdk/client-s3` and `lib-storage` 3.1177.0 (Apache-2.0), `pdfjs-dist` 6.5.438 (Apache-2.0), `file-type` 22.3.0 and `image-size` 2.1.0 (MIT).** | The tree is Apache-2.0, MIT, BSD, ISC and 0BSD, with 0 vulnerabilities, checked today. |
+| D27 | A trashed file still used in a page? | **The page shows "This file is not available" until the file is restored. Restoring asks for a new name if there is a clash.** | Trash has the same rules as pages (7.6, 2.12). |
 
 ## Tables
 
 | Table | Purpose |
 |---|---|
 | `stored_objects` | Random key, size, kind, checksum, width and height, scan result, who uploaded it |
-| `files` | Page, name, newest version, whether readers may see it, trashed time and who, version |
-| `file_versions` | File, number, stored object, uploader, time. Append-only, apart from purging |
+| `files` | Page, name, newest version, trashed time and who, version |
+| `file_versions` | File, number, stored object, uploader, time, whether readers may see it. Append-only, apart from purging and becoming visible |
 
 `organizations` gains the size limit.
 
@@ -82,7 +83,7 @@ Office previews, search inside files, video conversion, resizing, quotas and rat
 ## Tests
 
 - **Unit:** names, kinds from first bytes including disguised and double-kind files, headers, ranges, schema version 3 and its checker, ClamAV replies.
-- **Integration:** both adapters against one set of tests; streaming, limits, broken and simultaneous uploads; same name twice; every command's success, refusal, audit and rollback; draft images hidden until published; pinned versions; copies, trash, restore, purge and shared bytes; a failing or missing store; scanner clean, infected and unreachable; leftovers removed; memory while uploading 100 MB.
+- **Integration:** both adapters against one set of tests; streaming, limits, broken and simultaneous uploads; same name twice; every command's success, refusal, audit and rollback; draft images hidden until published; a draft version of a published file hidden until published; pasted images with the same name; pinned versions; copies, trash, restore, purge and shared bytes; a failing or missing store; scanner clean, infected and unreachable; leftovers removed; memory while uploading 100 MB.
 - **Permission matrix:** every new operation, and downloads of current, old, draft-only, trashed and hidden files, for every kind of actor.
 - **Access loss:** a download stops being allowed at once.
 - **Browser:** upload, paste and drag an image, resize, caption, publish and read; a reader can't see a draft image; replace a file; previews; hostile HTML, SVG, PDF and disguised files run nothing; trash and restore; paste from another page; live editing while uploading.

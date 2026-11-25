@@ -18,6 +18,11 @@ export const PANELS: Record<PanelKind, { label: string; icon: string }> = {
   error: { label: "Error", icon: "✕" },
 };
 
+export const MEDIA_SHOWN = ["image", "video", "file"] as const;
+export type MediaShown = (typeof MEDIA_SHOWN)[number];
+export const MEDIA_ALIGNMENTS = ["left", "center", "right"] as const;
+export type MediaAlignment = (typeof MEDIA_ALIGNMENTS)[number];
+
 /** The width of each column, as parts of the whole. */
 export const COLUMN_LAYOUTS = ["1-1", "1-2", "2-1", "1-1-1"] as const;
 export type ColumnLayout = (typeof COLUMN_LAYOUTS)[number];
@@ -69,6 +74,10 @@ export const MAX_TABLE_ROWS = 1_000;
 export const MAX_TABLE_COLUMNS = 50;
 export const MAX_EMBEDS = 50;
 export const MAX_DIAGRAMS = 50;
+export const MAX_MEDIA = 100;
+export const MAX_MEDIA_TEXT = 500;
+export const MIN_MEDIA_WIDTH = 10;
+export const MAX_MEDIA_WIDTH = 100;
 
 const isOneOf =
   <T extends string>(values: readonly T[]) =>
@@ -81,6 +90,8 @@ export const isAlignment = isOneOf(ALIGNMENTS);
 export const isPanelKind = isOneOf(PANEL_KINDS);
 export const isColumnLayout = isOneOf(COLUMN_LAYOUTS);
 export const isCodeLanguage = isOneOf(CODE_LANGUAGES);
+export const isMediaShown = isOneOf(MEDIA_SHOWN);
+export const isMediaAlignment = isOneOf(MEDIA_ALIGNMENTS);
 
 /** A real date, as YYYY-MM-DD. */
 export function isDate(value: unknown): value is string {

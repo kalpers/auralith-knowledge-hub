@@ -1,11 +1,15 @@
 import { getEmailSettings } from "@/config/runtime";
 import { getDatabase } from "@/db";
 import { createMailer } from "@/infrastructure/email/mailer";
+import { getFileStorage } from "@/infrastructure/files/file-storage";
 import { deleteExpiredIdempotencyKeys } from "@/infrastructure/idempotency/run-idempotent";
 import { logger } from "@/infrastructure/logging/logger";
 import { createAccountEmailHandlers } from "@/modules/auth/account-emails";
 import { accountEventDefinitions } from "@/modules/auth/account-events";
 import { deleteOldSessions } from "@/modules/auth/sessions";
+import { createFileHandlers, fileEventDefinitions } from "@/modules/files/file-events";
+import { purgeOldFiles } from "@/modules/files/file-trash";
+import { removeLeftoverUploads } from "@/modules/files/uploads";
 import { deleteOldDiscardedDrafts } from "@/modules/pages/discarded-drafts";
 import { purgeOldTrash } from "@/modules/pages/trash";
 
@@ -19,13 +23,17 @@ const store = globalThis as typeof globalThis & { scribehallOutboxWorker?: true 
 
 async function runOnce(): Promise<void> {
   const settings = getEmailSettings();
-  // With email off, anything already queued waits until it is on again.
-  if (!settings) return;
   const database = getDatabase();
+  const handlers = {
+    ...createFileHandlers(getFileStorage()),
+    // With email off, anything already queued waits until it is on again.
+    ...(settings && createAccountEmailHandlers(database, createMailer(settings))),
+  };
   await dispatchOutbox(
     database,
-    accountEventDefinitions,
-    createAccountEmailHandlers(database, createMailer(settings)),
+    { ...accountEventDefinitions, ...fileEventDefinitions },
+    handlers,
+    { events: Object.keys(handlers) },
   );
 }
 
@@ -36,6 +44,8 @@ async function cleanUp(): Promise<void> {
   await deleteOldSessions(database);
   await purgeOldTrash(database);
   await deleteOldDiscardedDrafts(database);
+  await purgeOldFiles(database);
+  await removeLeftoverUploads(database);
 }
 
 /** Runs work repeatedly, never overlapping. A failure is logged and the next run goes ahead. */

@@ -11,12 +11,17 @@ import {
   isColumnLayout,
   isDate,
   isEmbedUrl,
+  isMediaAlignment,
+  isMediaShown,
   isPanelKind,
   isStatusColor,
   MAX_DIAGRAM,
   MAX_DIAGRAM_DESCRIPTION,
   MAX_EXPAND_TITLE,
+  MAX_MEDIA_TEXT,
+  MAX_MEDIA_WIDTH,
   MAX_STATUS,
+  MIN_MEDIA_WIDTH,
 } from "./content-options";
 
 /** Kept in HTML as data, so copying and pasting inside the editor keeps it. */
@@ -161,7 +166,7 @@ const Panel = Node.create({
 const Expand = Node.create({
   name: "expand",
   group: "wide",
-  content: "(block | panel | columns | table | embed | diagram)+",
+  content: "(block | panel | columns | table | embed | diagram | media)+",
   defining: true,
   isolating: true,
   addAttributes: () => ({ title: data("title", "expand", "", upTo(MAX_EXPAND_TITLE)) }),
@@ -181,7 +186,7 @@ const Columns = Node.create({
 
 const Column = Node.create({
   name: "column",
-  content: "(block | panel | table | embed | diagram)+",
+  content: "(block | panel | table | embed | diagram | media)+",
   isolating: true,
   parseHTML: () => [{ tag: "div[data-column]" }],
   renderHTML: () => ["div", { "data-column": "" }, 0],
@@ -215,6 +220,35 @@ const Diagram = Node.create({
     HTMLAttributes,
     ["pre", {}, `Diagram\n${String(node.attrs.code)}`],
   ],
+});
+
+const between = (min: number, max: number) => (value: string) => {
+  const number = Number(value);
+  return Number.isInteger(number) && number >= min && number <= max ? number : undefined;
+};
+
+/** A file of this page. What it is and its name are looked up. */
+const Media = Node.create({
+  name: "media",
+  group: "wide",
+  atom: true,
+  draggable: true,
+  addAttributes: () => ({
+    fileId: data("fileId", "file-id", "", uuid),
+    number: data("number", "file-number", 1, between(1, 1_000_000)),
+    shown: data("shown", "shown", "file", only(isMediaShown)),
+    width: data("width", "width", null as number | null, between(MIN_MEDIA_WIDTH, MAX_MEDIA_WIDTH)),
+    align: data("align", "align", null as string | null, only(isMediaAlignment)),
+    caption: data("caption", "caption", "", upTo(MAX_MEDIA_TEXT)),
+    alt: data("alt", "alt", "", upTo(MAX_MEDIA_TEXT)),
+  }),
+  parseHTML: () => [
+    {
+      tag: "div[data-file-id]",
+      getAttrs: (element) => Boolean(uuid(element.getAttribute("data-file-id") ?? "")) && null,
+    },
+  ],
+  renderHTML: ({ HTMLAttributes }) => ["div", HTMLAttributes, "File"],
 });
 
 const PageTaskItem = TaskItem.extend({
@@ -254,7 +288,7 @@ const cellAttributes = () => ({
   color: data("color", "cell-color", null as string | null, only(isColor)),
 });
 
-const cellContent = "(block | panel)+";
+const cellContent = "(block | panel | media)+";
 
 /** Must match the schema in content.ts. A test compares them. */
 export const editorExtensions = [
@@ -300,6 +334,7 @@ export const editorExtensions = [
   Column,
   Embed,
   Diagram,
+  Media,
   Table.extend({ group: "wide" }).configure({ resizable: true, cellMinWidth: 40 }),
   TableRow,
   TableHeader.extend({ content: cellContent, addAttributes: cellAttributes }),

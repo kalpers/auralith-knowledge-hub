@@ -16,10 +16,12 @@ import { playerFor, readSiteName } from "@/modules/organization/embed-rules";
 
 import {
   embedUrls,
+  fileReferences,
   namedUserIds,
   parseContent,
   readContent,
   SCHEMA_VERSION,
+  withFiles,
   withTaskIds,
   type Block,
   type PageContent as Content,
@@ -77,17 +79,28 @@ const everything = doc(
   embed("https://www.youtube.com/watch?v=abcdefghijk"),
   diagram("flowchart LR\n  A --> B", "A to B"),
 );
+const media = (attrs: object = {}) => ({
+  type: "media",
+  attrs: { fileId: ID, number: 1, shown: "image", ...attrs },
+});
+const withMedia = doc(
+  ...everything.content,
+  media({ width: 50, align: "right", caption: "A cat", alt: "Cat on a mat" }),
+  expand(media({ shown: "video" })),
+  columns("1-1", [media({ shown: "file", number: 3 })], [empty]),
+  table(row(cell({}, media()))),
+);
 
-describe("schema version 2", () => {
+describe("schema version 3", () => {
   it("accepts everything, and the same as the editor", () => {
-    const parsed = parseContent(everything);
+    const parsed = parseContent(withMedia);
     expect(readContent(parsed, SCHEMA_VERSION)).toEqual(parsed);
     const schema = getSchema(editorExtensions);
     const node = schema.nodeFromJSON(parsed);
     node.check();
     expect(parseContent(node.toJSON())).toEqual(parsed);
     expect(Object.keys(schema.nodes).sort()).toEqual(
-      "blockquote bulletList codeBlock column columns diagram doc embed expand hardBreak heading horizontalRule listItem mention orderedList panel paragraph status table tableCell tableHeader tableRow taskItem taskList text".split(" "),
+      "blockquote bulletList codeBlock column columns diagram doc embed expand hardBreak heading horizontalRule listItem media mention orderedList panel paragraph status table tableCell tableHeader tableRow taskItem taskList text".split(" "),
     );
     expect(Object.keys(schema.marks).sort()).toEqual(
       "bold code highlight italic link pageLink strike textColor underline".split(" "),
@@ -95,12 +108,38 @@ describe("schema version 2", () => {
   });
 
   it("survives the live document exactly", () => {
-    const parsed = parseContent(everything);
+    const parsed = parseContent(withMedia);
     const document = new Y.Doc();
     fillDocument(document, "Title", parsed);
     const loaded = new Y.Doc();
     Y.applyUpdate(loaded, Y.encodeStateAsUpdate(document));
     expect(readDocument(loaded)).toEqual(parsed);
+  });
+
+  it("reads all of version 2 as it was, and allows none of version 3 in it", () => {
+    expect(readContent(everything, 2)).toEqual(parseContent(everything));
+    for (const block of withMedia.content.slice(everything.content.length)) {
+      expect(() => readContent(doc(block), 2)).toThrow();
+      expect(() => parseContent(doc(block))).not.toThrow();
+    }
+    const source = readFileSync("src/modules/pages/content-v2.ts", "utf8").replaceAll("\r\n", "\n");
+    expect(createHash("sha256").update(source).digest("hex")).toMatchInlineSnapshot(`"aa5125a413398bfc9224d1f0e78af222a108411c9862ff217a8973292fbc7bbb"`);
+  });
+
+  it("finds files wherever they are, and replaces them", () => {
+    const parsed = parseContent(withMedia);
+    expect(fileReferences(parsed)).toEqual([
+      { fileId: ID, number: 1 },
+      { fileId: ID, number: 3 },
+    ]);
+    const other = "00000000-0000-4000-8000-000000000000";
+    const replaced = withFiles(parsed, ({ number }) => number === 3 ? { fileId: other, number: 1 } : undefined);
+    expect(fileReferences(replaced)).toEqual([
+      { fileId: ID, number: 1 },
+      { fileId: other, number: 1 },
+    ]);
+    expect(fileReferences(parsed)).toHaveLength(2);
+    expect(() => parseContent(replaced)).not.toThrow();
   });
 
   it("never allows in version 1 what only version 2 knows", () => {
@@ -162,6 +201,21 @@ describe("schema version 2", () => {
     ["too many diagrams", expand(...Array.from({ length: 51 }, () => diagram("a")))],
     ["a long diagram", diagram("x".repeat(20_001))],
     ["a diagram with SVG", { type: "diagram", attrs: { code: "a", description: "", svg: "<svg>" } }],
+    ["a file by address", media({ src: "https://example.com/x.png" })],
+    ["a file without an ID", media({ fileId: undefined })],
+    ["a file path as an ID", media({ fileId: "../../etc/passwd" })],
+    ["a file version of nothing", media({ number: 0 })],
+    ["part of a file version", media({ number: 1.5 })],
+    ["a way of showing a file", media({ shown: "html" })],
+    ["a width that is too small", media({ width: 1 })],
+    ["a width with a unit", media({ width: "50%;x" })],
+    ["a file alignment", media({ align: "justify" })],
+    ["a long caption", media({ caption: "x".repeat(501) })],
+    ["long alt text", media({ alt: "x".repeat(501) })],
+    ["content in a file", { ...media(), content: [empty] }],
+    ["a file in a panel", panel("info", media())],
+    ["a file in a list", { type: "bulletList", content: [{ type: "listItem", content: [empty, media()] }] }],
+    ["too many files", expand(...Array.from({ length: 101 }, () => media()))],
     ["content in an embed", { ...embed("https://example.com"), content: [empty] }],
   ])("refuses %s", (_name, block) => {
     expect(() => parseContent(doc(block))).toThrow("not valid");
@@ -207,7 +261,7 @@ describe("schema version 2", () => {
 describe("rendering", () => {
   const render = (value: unknown, to: Partial<References> = {}) =>
     renderToStaticMarkup(
-      PageContent({ content: parseContent(value), links: {}, people: {}, embeds: {}, ...to }),
+      PageContent({ content: parseContent(value), links: {}, people: {}, embeds: {}, files: {}, ...to }),
     );
   const HOSTILE = `"><img src=x onerror=alert(1)><script>alert(1)</script>`;
 
@@ -257,6 +311,38 @@ describe("rendering", () => {
     );
     expect(html).not.toMatch(/<script|<img|<b>|onerror=(?!alert\(1\)&gt;)/);
     expect(html).toContain("&lt;script&gt;");
+  });
+
+  const shown = (kind: string, name = "a.bin") => ({
+    files: {
+      [`${ID}:1`]: { state: "ok" as const, fileId: ID, number: 1, name, kind, size: 2048, width: 4, height: 3, newest: 1 },
+    },
+  });
+
+  it("shows files as what they are, never as what the content says", () => {
+    const image = render(doc(media({ width: 40, align: "left", caption: "Cap", alt: "Alt" })), shown("image/png"));
+    expect(image).toContain(`<img src="/api/files/${ID}/1" alt="Alt" loading="lazy" width="4" height="3"/>`);
+    expect(image).toContain('style="width:40%"');
+    expect(image).toContain("<figcaption>Cap</figcaption>");
+    expect(render(doc(media({ shown: "video" })), shown("video/mp4"))).toContain("<video");
+    for (const kind of ["text/plain", "application/pdf", "application/octet-stream", "image/svg+xml", "text/html"]) {
+      for (const as of ["image", "video", "file"]) {
+        const html = render(doc(media({ shown: as })), shown(kind));
+        expect(html).not.toMatch(/<img|<video|<iframe|<object|<embed/);
+        expect(html).toContain(`href="/api/files/${ID}/1?download"`);
+      }
+    }
+  });
+
+  it("says when a file is gone, and escapes its name and texts", () => {
+    expect(render(doc(media()))).toContain("This file was deleted.");
+    const trashed = { files: { [`${ID}:1`]: { state: "trashed" as const, fileId: ID, number: 1 } } };
+    expect(render(doc(media()), trashed)).toContain("This file is not available.");
+    const html = render(doc(media({ shown: "file", caption: HOSTILE, alt: HOSTILE })), shown("text/plain", HOSTILE));
+    expect(html).not.toMatch(/<script|<img/);
+    const image = render(doc(media({ caption: HOSTILE, alt: HOSTILE })), shown("image/png", HOSTILE));
+    expect(image.match(/<img/g)).toHaveLength(1);
+    expect(image).not.toContain("<script");
   });
 
   it("names nobody it doesn't know, and links embeds that aren't allowed", () => {

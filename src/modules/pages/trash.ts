@@ -14,6 +14,7 @@ import {
 import { AppError } from "@/infrastructure/errors/app-error";
 import { updateVersioned } from "@/infrastructure/transactions/update-versioned";
 import { withTransaction, type Transaction } from "@/infrastructure/transactions/with-transaction";
+import { purgeFilesOfPage } from "@/modules/files/page-files";
 import type { Actor } from "@/modules/permissions/authorize";
 import { blockedPages, requirePagePermission, type PageRow } from "@/modules/permissions/page-access";
 import { requireSpacePermission } from "@/modules/permissions/space-access";
@@ -159,6 +160,7 @@ export async function restorePage(
 /** Deletes a trashed page and everything stored with it. Can't be undone. */
 async function purge(tx: Transaction, actor: Actor | "system", page: PageRow): Promise<void> {
   await auditPage(tx, actor, page, "pages.purged", {});
+  await purgeFilesOfPage(tx, actor, page);
   // Lets the append-only trigger accept deletions for this page, in this transaction only.
   await tx.execute(sql`select set_config('scribehall.purging_page', ${page.id}, true)`);
   await tx.delete(pageVersions).where(eq(pageVersions.pageId, page.id));

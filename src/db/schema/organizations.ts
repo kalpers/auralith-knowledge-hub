@@ -9,6 +9,8 @@ export const organizations = pgTable(
     singleton: boolean("singleton").notNull().default(true),
     name: text("name").notNull(),
     requireTwoStep: boolean("require_two_step").notNull().default(false),
+    // The largest upload (7.2).
+    maxFileMegabytes: integer("max_file_megabytes").notNull().default(100),
     version: integer("version").notNull().default(1),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true })
@@ -19,6 +21,7 @@ export const organizations = pgTable(
   (table) => [
     unique("organizations_singleton_unique").on(table.singleton),
     check("organizations_singleton_check", sql`${table.singleton}`),
+    check("organizations_max_file_check", sql`${table.maxFileMegabytes} between 1 and 500`),
     check("organizations_name_check", sql`length(trim(${table.name})) > 0`),
   ],
 );

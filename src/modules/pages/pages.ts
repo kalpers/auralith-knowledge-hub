@@ -6,12 +6,15 @@ import { AppError } from "@/infrastructure/errors/app-error";
 import { runIdempotent } from "@/infrastructure/idempotency/run-idempotent";
 import { withTransaction, type Transaction } from "@/infrastructure/transactions/with-transaction";
 import { liveDocumentName } from "@/modules/collaboration/live-protocol";
+import { fileKey } from "@/modules/files/file-views";
+import { copyFiles, maxFileMegabytes, publishFiles, resolveFiles } from "@/modules/files/page-files";
 import { embedSiteNames, resolveEmbeds } from "@/modules/organization/embed-sites";
 import { requireUser, type Actor } from "@/modules/permissions/authorize";
 import {
   lockSpaceOfPage,
   pageFilter,
   requirePagePermission,
+  type PagePermission,
   type PageRow,
 } from "@/modules/permissions/page-access";
 import { requireSpacePermission } from "@/modules/permissions/space-access";
@@ -19,10 +22,12 @@ import { requireSpacePermission } from "@/modules/permissions/space-access";
 import {
   embedUrls,
   EMPTY_CONTENT,
+  fileReferences,
   linkedPageIds,
   namedUserIds,
   readContent,
   SCHEMA_VERSION,
+  withFiles,
   withTaskIds,
   type PageContent,
 } from "./content";
@@ -134,10 +139,12 @@ async function resolveLinks(
 export async function resolveReferences(
   tx: Transaction,
   user: { id: string; organizationId: string },
+  page: { id: string; permissions: Set<PagePermission> },
   content: PageContent | undefined,
 ) {
-  if (!content) return { links: {}, people: {}, embeds: {} };
+  if (!content) return { links: {}, people: {}, embeds: {}, files: {} };
   return {
+    files: await resolveFiles(tx, page.id, page.permissions, fileReferences(content)),
     links: await resolveLinks(tx, user.id, linkedPageIds(content)),
     people: await resolvePeople(tx, user.organizationId, namedUserIds(content)),
     embeds: await resolveEmbeds(tx, user.organizationId, embedUrls(content)),
@@ -245,7 +252,7 @@ export async function getPage(
       },
       permissions: [...permissions],
       content,
-      ...(await resolveReferences(tx, user, content)),
+      ...(await resolveReferences(tx, user, { id: page.id, permissions }, content)),
       breadcrumbs: [...ancestors]
         .reverse()
         .map((id) => byId.get(id))
@@ -275,6 +282,7 @@ export async function getDraft(
       documentName: liveDocumentName(page.id, draft.generation),
       published: page.currentVersion !== null,
       embedSites: await embedSiteNames(tx, user.organizationId),
+      maxFileMegabytes: await maxFileMegabytes(tx, user.organizationId),
       // For choosing pages to link to.
       tree: await loadTree(tx, user.id, page.spaceId),
     };
@@ -325,6 +333,7 @@ async function publishDraft(
   const urls = embedUrls(content);
   const allowed = await resolveEmbeds(tx, page.organizationId, urls);
   if (urls.some((url) => !allowed[url])) throw new AppError("validation_failed");
+  await publishFiles(tx, page.id, fileReferences(content));
   const title = titleInput.parse(draft.title);
   const slug = slugify(title);
   if (slug !== page.slug) {
@@ -562,12 +571,23 @@ async function copyOne(
           .orderBy(desc(pageVersions.number));
   // The live document isn't valid.
   if (from.content === null) throw new AppError("validation_failed");
+  const content = readContent(from.content, from.schemaVersion);
+  const copied = await copyFiles(
+    tx,
+    actor,
+    { id: source.id, published: source.currentVersion !== null },
+    copy,
+    fileReferences(content),
+  );
   await tx.insert(pageDrafts).values({
     organizationId: source.organizationId,
     pageId: copy.id,
     title,
-    // Its tasks are new ones.
-    content: withTaskIds(readContent(from.content, from.schemaVersion), { all: true }),
+    // Its tasks are new ones, and its files are its own.
+    content: withTaskIds(
+      withFiles(content, (reference) => copied.get(fileKey(reference))),
+      { all: true },
+    ),
     schemaVersion: from.schemaVersion,
     editorUserIds: [actor.userId],
   });

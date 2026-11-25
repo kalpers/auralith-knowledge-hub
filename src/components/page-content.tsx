@@ -2,6 +2,7 @@ import { common, createLowlight } from "lowlight";
 import Link from "next/link";
 import { Fragment, type ReactNode } from "react";
 
+import { fileKey, type FileView } from "@/modules/files/file-views";
 import type { Player } from "@/modules/organization/embed-rules";
 import type {
   Block,
@@ -14,12 +15,14 @@ import { PANELS } from "@/modules/pages/content-options";
 
 import { Diagram } from "./diagram";
 import { EmbedFrame } from "./embed-frame";
+import { Media } from "./media";
 import { SortableTable, type SortableRow } from "./sortable-table";
 
 export type References = {
   links: Record<string, string>;
   people: Record<string, string>;
   embeds: Record<string, Player>;
+  files: Record<string, FileView>;
 };
 
 /** Longer code is shown plain, because highlighting it would be slow. */
@@ -342,6 +345,8 @@ function BlockNode({ node, to }: { node: Block; to: References }): ReactNode {
       return <EmbedFrame url={node.attrs.url} player={to.embeds[node.attrs.url]} />;
     case "diagram":
       return <Diagram code={node.attrs.code} description={node.attrs.description} />;
+    case "media":
+      return <Media attrs={node.attrs} file={to.files[fileKey(node.attrs)]} />;
   }
 }
 

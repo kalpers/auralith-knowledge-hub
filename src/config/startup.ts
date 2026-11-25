@@ -6,5 +6,7 @@ export async function startBackgroundWork(): Promise<void> {
   if (process.env.NEXT_RUNTIME === "nodejs") {
     const { startOutboxWorker } = await import("../infrastructure/outbox/worker");
     startOutboxWorker();
+    const { allowLongUploads } = await import("../infrastructure/files/long-uploads");
+    allowLongUploads();
   }
 }

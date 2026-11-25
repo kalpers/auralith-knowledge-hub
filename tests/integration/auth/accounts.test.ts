@@ -356,6 +356,7 @@ describe("administration", () => {
     const actor = await actorFor(user);
     const save = async () =>
       updateSettings(getDatabase(), admin, {
+        maxFileMegabytes: 100,
         name: "Renamed organization",
         requireTwoStep: true,
         expectedVersion: (await getSettings(getDatabase(), admin)).version,

@@ -7,6 +7,8 @@ import { listAccessRequests, listMyPageRequests } from "@/modules/pages/access-r
 import { listDiscardedDrafts } from "@/modules/pages/discarded-drafts";
 import { getDraft, getPage, getTree, listPossibleParents } from "@/modules/pages/pages";
 import { getRestrictions, listHiddenRestrictions } from "@/modules/pages/restrictions";
+import { listFileTrash } from "@/modules/files/file-trash";
+import { listPageFiles } from "@/modules/files/files";
 import { listTrash } from "@/modules/pages/trash";
 import { listEmbedSites } from "@/modules/organization/embed-sites";
 import { getSettings } from "@/modules/organization/settings";
@@ -139,8 +141,14 @@ export async function loadRestrictionsPage(
   }));
 }
 
+export const loadPageFiles = (actor: Actor, pageId: string) =>
+  loadForPage(() => listPageFiles(getDatabase(), actor, pageId));
+
 export const loadTrashPage = (actor: Actor, spaceId: string) =>
-  loadForPage(() => listTrash(getDatabase(), actor, spaceId));
+  loadForPage(async () => ({
+    pages: await listTrash(getDatabase(), actor, spaceId),
+    files: await listFileTrash(getDatabase(), actor, spaceId),
+  }));
 
 export const loadRequestsPage = (actor: Actor, spaceId: string) =>
   loadForPage(async () => ({

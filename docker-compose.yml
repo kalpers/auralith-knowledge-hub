@@ -20,5 +20,18 @@ services:
       retries: 10
       start_period: 10s
 
+  # For tests only: an S3 gateway with throwaway keys. The app never uses it.
+  test-s3:
+    image: versity/versitygw:v1.11.0
+    environment:
+      ROOT_ACCESS_KEY: scribehall
+      ROOT_SECRET_KEY: local_test_only
+    command: ["--port", ":7070", "--health", "/health", "--quiet", "posix", "/data"]
+    ports:
+      - "127.0.0.1:7071:7070"
+    volumes:
+      - test_s3_data:/data
+
 volumes:
   postgres_data:
+  test_s3_data:

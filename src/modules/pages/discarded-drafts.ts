@@ -131,7 +131,7 @@ export async function listDiscardedDrafts(
     await requireUser(tx, actor);
     const pageId = await findPageId(tx, input.spaceId, input.slug);
     if (!pageId) throw new AppError("not_found");
-    const { user, page } = await requirePagePermission(tx, actor, pageId, "page.edit");
+    const { user, page, permissions } = await requirePagePermission(tx, actor, pageId, "page.edit");
     const rows = await tx
       .select({
         id: discardedDrafts.id,
@@ -155,7 +155,7 @@ export async function listDiscardedDrafts(
         id: row.id,
         title: row.title,
         content,
-        ...(await resolveReferences(tx, user, content)),
+        ...(await resolveReferences(tx, user, { id: page.id, permissions }, content)),
       };
     }
     return {

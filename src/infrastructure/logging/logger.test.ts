@@ -55,7 +55,7 @@ it("drops unsafe codes, unknown fields and values that are not errors", () => {
 it("names invalid configuration variables", () => {
   let error: unknown;
   try {
-    parseEnv({ DATABASE_URL: SECRET, APP_BASE_URL: "http://127.0.0.1", APP_SECRET: "A".repeat(44) });
+    parseEnv({ DATABASE_URL: SECRET, APP_BASE_URL: "http://127.0.0.1", APP_SECRET: "A".repeat(44), FILE_DIRECTORY: "/srv/files" });
   } catch (caught) {
     error = caught;
   }

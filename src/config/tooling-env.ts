@@ -45,5 +45,25 @@ export function testWebProcessEnv(mode: "dev" | "start"): NodeJS.ProcessEnv {
     SMTP_HOST: "",
     SMTP_USER: "",
     SMTP_PASSWORD: "",
+    FILE_STORAGE: "disk",
+    FILE_DIRECTORY: ".local/test-files",
+    CLAMAV_HOST: "",
   };
+}
+
+/** The S3 gateway that tests use. Its keys are in docker-compose.yml, and work nowhere else. */
+export function testS3Settings() {
+  return {
+    type: "s3" as const,
+    bucket: "scribehall-test",
+    region: "us-east-1",
+    endpoint: getEnv().TEST_S3_ENDPOINT,
+    credentials: { accessKeyId: "scribehall", secretAccessKey: "local_test_only" },
+  };
+}
+
+/** A real ClamAV, when one is running for the test that needs it. */
+export function testClamav(): { host: string; port: number } | undefined {
+  const port = Number(process.env.TEST_CLAMAV_PORT);
+  return port ? { host: "127.0.0.1", port } : undefined;
 }

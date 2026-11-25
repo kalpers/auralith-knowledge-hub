@@ -8,6 +8,7 @@ import { getDatabase } from "@/db";
 import { auditEvents, pageDrafts, pageVersions, users } from "@/db/schema";
 import { readDocument } from "@/modules/collaboration/live-document";
 import { CONTENT_FIELD } from "@/modules/collaboration/live-protocol";
+import { SCHEMA_VERSION } from "@/modules/pages/schema-version";
 import { addEmbedSite, listEmbedSites, removeEmbedSite } from "@/modules/organization/embed-sites";
 import { anonymizeUser, deactivateUser } from "@/modules/organization/users";
 import { parseContent, type Block, type PageContent } from "@/modules/pages/content";
@@ -178,7 +179,7 @@ describe("embeds", () => {
 });
 
 describe("older drafts and live editing", () => {
-  it("opens, edits and publishes a version 1 draft as version 2", async () => {
+  it("opens, edits and publishes a version 1 draft as the newest version", async () => {
     const page = await makePage(editor, spaceId);
     const old = { type: "doc", content: [{ type: "heading", attrs: { level: 2 }, content: [{ type: "text", text: "Old" }] }] };
     await db()
@@ -195,7 +196,7 @@ describe("older drafts and live editing", () => {
     paragraph.insert(0, [status]);
     client.document.getXmlFragment(CONTENT_FIELD).push([paragraph]);
     await client.sent();
-    await vi.waitFor(async () => expect((await draftRow(page.id)).schemaVersion).toBe(2), 5_000);
+    await vi.waitFor(async () => expect((await draftRow(page.id)).schemaVersion).toBe(SCHEMA_VERSION), 5_000);
     await publish(editor, page.id);
     expect(JSON.stringify((await read(reader, page.slug)).content)).toMatch(/Old.*"New"/);
   });

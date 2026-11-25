@@ -4,7 +4,7 @@ import Collaboration from "@tiptap/extension-collaboration";
 import CollaborationCaret from "@tiptap/extension-collaboration-caret";
 import { EditorContent, useEditor, type Editor } from "@tiptap/react";
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type * as Y from "yjs";
 
 import {
@@ -23,9 +23,12 @@ import type { TreeNode } from "@/modules/pages/tree";
 
 import { useLiveDraft, type LiveState, type StopReason } from "./live-connection";
 import { newRequestKey } from "./request-key";
+import { sendFile } from "./upload-request";
 import { PeopleLabels, TaskIds } from "./editor/behavior";
 import { ContextBar } from "./editor/context-bar";
-import { convertPastedHtml } from "./editor/paste";
+import { FileInfos } from "./editor/file-infos";
+import { anchorAt, CHOOSE_FILES, insertMedia, isUnnamed, MediaBlocks } from "./editor/media";
+import { convertPastedHtml, isOnlyImages } from "./editor/paste";
 import { PeopleNames } from "./editor/people-names";
 import { Suggest, SuggestMenu, SuggestMenuState } from "./editor/suggest";
 import { Toolbar, ToolButton } from "./editor/toolbar";
@@ -58,6 +61,7 @@ type Props = {
   documentName: string;
   tree: TreeNode[];
   embedSites: string[];
+  maxFileMegabytes: number;
 };
 
 export function PageEditor(props: Props) {
@@ -69,6 +73,7 @@ export function PageEditor(props: Props) {
   const [busy, setBusy] = useState(false);
   const [asking, setAsking] = useState<"publish" | "discard">();
   const [losing, setLosing] = useState<{ id: string; name: string }[]>([]);
+  const [uploads, setUploads] = useState(0);
   const publishKey = useRef("");
   const others = live.others.filter(({ id }) => id !== live.you?.id);
   const document = live.provider?.document;
@@ -88,11 +93,12 @@ export function PageEditor(props: Props) {
   // Leaving loses only what hasn't been received.
   useEffect(() => {
     const warn = (event: BeforeUnloadEvent) => {
+      if (uploads > 0) event.preventDefault();
       if (live.ready && !live.received && live.stopped !== "full") event.preventDefault();
     };
     window.addEventListener("beforeunload", warn);
     return () => window.removeEventListener("beforeunload", warn);
-  }, [live.ready, live.received, live.stopped]);
+  }, [live.ready, live.received, live.stopped, uploads]);
 
   /** Runs one request at a time, once everything typed has been received. */
   async function withAll(work: () => Promise<string | undefined>, store = false) {
@@ -162,12 +168,10 @@ export function PageEditor(props: Props) {
             tree={props.tree}
             ownId={props.pageId}
             embedSites={props.embedSites}
+            maxFileMegabytes={props.maxFileMegabytes}
             editorRef={editorRef}
-            onImages={(count) =>
-              setMessage(
-                `${count === 1 ? "1 image was" : `${count} images were`} left out. Images can't be added yet.`,
-              )
-            }
+            onMessage={setMessage}
+            onUploads={setUploads}
           />
         </>
       ) : (
@@ -341,24 +345,118 @@ function renderCaret(user: Record<string, unknown>): HTMLElement {
   return caret;
 }
 
+type FileToAdd = { file: File; unnamed: boolean };
+type Upload = { id: string; name: string; percent: number };
+
+/** Sends files one after another. Each appears in the text, for everyone, once it has arrived. */
+function useUploads(
+  editor: Editor | null,
+  infos: FileInfos,
+  props: {
+    ownId: string;
+    maxFileMegabytes: number;
+    onMessage: (message: string) => void;
+    onUploads: (count: number) => void;
+  },
+) {
+  const { ownId, maxFileMegabytes, onMessage, onUploads } = props;
+  const [uploads, setUploads] = useState<Upload[]>([]);
+  const leaving = useRef<AbortController>(undefined);
+  const queue = useRef<Promise<void>>(Promise.resolve());
+  useEffect(() => {
+    const controller = new AbortController();
+    leaving.current = controller;
+    return () => controller.abort();
+  }, []);
+  useEffect(() => onUploads(uploads.length), [onUploads, uploads.length]);
+
+  const add = useCallback(
+    (files: FileToAdd[], position?: number) => {
+      if (!editor?.isEditable || files.length === 0) return;
+      const place = anchorAt(editor, position ?? editor.state.selection.to);
+      for (const { file, unnamed } of files) {
+        const id = newRequestKey();
+        const { signal } = leaving.current!;
+        setUploads((before) => [...before, { id, name: file.name, percent: 0 }]);
+        queue.current = queue.current.then(async () => {
+          try {
+            if (signal.aborted) return;
+            const sent = await sendFile({
+              pageId: ownId,
+              file,
+              unnamed,
+              place: "editor",
+              maxMegabytes: maxFileMegabytes,
+              signal,
+              onProgress: (percent) =>
+                setUploads((before) =>
+                  before.map((upload) => (upload.id === id ? { ...upload, percent } : upload)),
+                ),
+            });
+            if (signal.aborted || editor.isDestroyed) return;
+            infos.add(sent);
+            if (editor.isEditable) insertMedia(editor, place(), sent);
+          } catch (error) {
+            if (!signal.aborted) {
+              onMessage(`${file.name}: ${error instanceof Error ? error.message : "Not sent."}`);
+            }
+          } finally {
+            setUploads((before) => before.filter((upload) => upload.id !== id));
+          }
+        });
+      }
+    },
+    [editor, infos, ownId, maxFileMegabytes, onMessage],
+  );
+  return { uploads, add };
+}
+
 /** Shown once the document has arrived, or the editor would add to an empty one. */
 function TextEditor(props: {
   live: LiveState;
   tree: TreeNode[];
   ownId: string;
   embedSites: string[];
+  maxFileMegabytes: number;
   editorRef: React.RefObject<Editor | null>;
-  onImages: (count: number) => void;
+  onMessage: (message: string) => void;
+  onUploads: (count: number) => void;
 }) {
   const { provider, stopped } = props.live;
   const [names] = useState(() => new PeopleNames(props.ownId));
   const [menu] = useState(() => new SuggestMenuState());
-  const onImages = useRef(props.onImages);
+  const [infos] = useState(() => new FileInfos(props.ownId));
+  const onMessage = useRef(props.onMessage);
   useEffect(() => {
-    onImages.current = props.onImages;
-  }, [props.onImages]);
-  const imageFiles = (files: FileList | undefined) =>
-    [...(files ?? [])].filter(({ type }) => type.startsWith("image/")).length;
+    onMessage.current = props.onMessage;
+  }, [props.onMessage]);
+  useEffect(
+    () =>
+      infos.listenLeftOut((count) =>
+        onMessage.current(
+          count === 1
+            ? "1 file was left out, because it can't be used here."
+            : `${count} files were left out, because they can't be used here.`,
+        ),
+      ),
+    [infos],
+  );
+  // Images found in pasted HTML, until it is known whether the paste also brings files.
+  const pasted = useRef<{ images: number; files: File[] }>({ images: 0, files: [] });
+  const addFilesRef = useRef<(files: FileToAdd[], position?: number) => void>(() => {});
+  const finishPaste = () => {
+    const { images, files } = pasted.current;
+    pasted.current = { images: 0, files: [] };
+    if (images > 0) {
+      onMessage.current(
+        `${images === 1 ? "1 image was" : `${images} images were`} left out. Add images from other sites as files.`,
+      );
+    }
+    // After the text they came with.
+    if (files.length > 0) {
+      setTimeout(() => addFilesRef.current(files.map((file) => ({ file, unnamed: true }))));
+    }
+  };
   const editor = useEditor({
     extensions: [
       ...editorExtensions,
@@ -366,6 +464,7 @@ function TextEditor(props: {
       CollaborationCaret.configure({ provider, user: {}, render: renderCaret }),
       PeopleLabels.configure({ names }),
       TaskIds,
+      MediaBlocks.configure({ infos, pageId: props.ownId }),
       Suggest.configure({ menu, names, pageId: props.ownId }),
     ],
     immediatelyRender: false,
@@ -379,22 +478,46 @@ function TextEditor(props: {
       },
       transformPastedHTML: (html) => {
         const converted = convertPastedHtml(html);
-        if (converted.images > 0) onImages.current(converted.images);
+        pasted.current = converted;
         return converted.html;
       },
       handlePaste: (_, event) => {
-        const images = imageFiles(event.clipboardData?.files);
-        if (images === 0 || event.clipboardData?.getData("text/html")) return false;
-        onImages.current(images);
-        return !event.clipboardData?.getData("text/plain");
+        const files = [...(event.clipboardData?.files ?? [])];
+        const html = event.clipboardData?.getData("text/html") ?? "";
+        // Programs send a picture of copied text along with it. The text is wanted.
+        if (files.length === 0 || (html && !isOnlyImages(html))) {
+          finishPaste();
+          return false;
+        }
+        pasted.current = { images: 0, files: [] };
+        addFilesRef.current(files.map((file) => ({ file, unnamed: isUnnamed(file) })));
+        return true;
       },
-      handleDrop: (_, event) => {
-        const images = imageFiles(event.dataTransfer?.files);
-        if (images > 0) onImages.current(images);
-        return images > 0;
+      handleDrop: (view, event, _slice, moved) => {
+        const files = moved ? [] : [...(event.dataTransfer?.files ?? [])];
+        if (files.length === 0) {
+          finishPaste();
+          return false;
+        }
+        pasted.current = { images: 0, files: [] };
+        const place = view.posAtCoords({ left: event.clientX, top: event.clientY });
+        addFilesRef.current(files.map((file) => ({ file, unnamed: false })), place?.pos);
+        return true;
       },
     },
   });
+  const { uploads, add } = useUploads(editor, infos, props);
+  const chooser = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    addFilesRef.current = add;
+  }, [add]);
+  useEffect(() => {
+    if (!editor) return;
+    const { dom } = editor.view;
+    const choose = () => chooser.current?.click();
+    dom.addEventListener(CHOOSE_FILES, choose);
+    return () => dom.removeEventListener(CHOOSE_FILES, choose);
+  }, [editor]);
   const { editorRef } = props;
   useEffect(() => {
     editorRef.current = editor;
@@ -411,10 +534,30 @@ function TextEditor(props: {
           editor={editor}
           pageId={props.ownId}
           names={names}
+          infos={infos}
           embedSites={props.embedSites}
         />
       )}
       <EditorContent editor={editor} />
+      <input
+        ref={chooser}
+        type="file"
+        multiple
+        hidden
+        aria-label="Files to insert"
+        onChange={(event) => {
+          const files = [...(event.target.files ?? [])];
+          event.target.value = "";
+          add(files.map((file) => ({ file, unnamed: false })));
+        }}
+      />
+      {uploads.length > 0 && (
+        <ul aria-label="Uploads">
+          {uploads.map(({ id, name, percent }) => (
+            <li key={id} role="status">{`Sending ${name}, ${percent}%`}</li>
+          ))}
+        </ul>
+      )}
       <SuggestMenu menu={menu} />
     </>
   );

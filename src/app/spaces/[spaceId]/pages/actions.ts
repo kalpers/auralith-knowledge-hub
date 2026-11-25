@@ -7,6 +7,9 @@ import { getDatabase } from "@/db";
 import type { ActionState } from "@/http/action-state";
 import { runAction, text } from "@/http/run-action";
 import { storeOpenDraft } from "@/modules/collaboration/store-open-draft";
+import { fileNameInput } from "@/modules/files/file-rules";
+import { purgeFile, restoreFile } from "@/modules/files/file-trash";
+import { copyFileToPage, getFileViews, renameFile, trashFile } from "@/modules/files/files";
 import { dismissAccessRequest, requestAccess } from "@/modules/pages/access-requests";
 import { discardDraft, previewDiscard, recoverDraft } from "@/modules/pages/discarded-drafts";
 import {
@@ -75,7 +78,7 @@ export async function publishPageAction(input: unknown) {
     {
       conflict: "Not published. The title can't be used, or there is nothing to publish.",
       validation_failed: 
-        "Not published. Check the title, that the page isn't too long, and that embeds are from allowed sites.",
+        "Not published. Check the title, that the page isn't too long, that embeds are from allowed sites, and that files belong to this page.",
     },
   );
 }
@@ -96,6 +99,88 @@ export async function peopleNamesAction(input: unknown) {
   return runAction(async (actor) => {
     const names = await getPeopleNames(getDatabase(), actor, namesInput.parse(input));
     return { message: "", people: Object.entries(names).map(([id, name]) => ({ id, name })) };
+  });
+}
+
+const referenceInput = z.object({
+  fileId: z.uuid(),
+  number: z.int().min(1).max(1_000_000),
+});
+const viewsInput = z.object({ pageId: z.uuid(), references: z.array(referenceInput).max(500) });
+
+/** For files in the text being edited. */
+export async function fileViewsAction(input: unknown) {
+  return runAction(async (actor) => ({
+    message: "",
+    files: await getFileViews(getDatabase(), actor, viewsInput.parse(input)),
+  }));
+}
+
+const copyFileInput = referenceInput.extend({ pageId: z.uuid() });
+
+/** For a file pasted from another page. */
+export async function copyFileToPageAction(input: unknown) {
+  return runAction(async (actor) => ({
+    message: "",
+    files: [await copyFileToPage(getDatabase(), actor, copyFileInput.parse(input))],
+  }));
+}
+
+const badName = "Use a name of up to 200 characters, without slashes.";
+
+export async function renameFileAction(_previous: ActionState, form: FormData) {
+  return runAction(
+    async (actor) => {
+      await renameFile(getDatabase(), actor, {
+        fileId: id(form, "fileId"),
+        name: fileNameInput.parse(text(form, "name")),
+        expectedVersion: versionInput.parse(text(form, "version")),
+      });
+      refresh();
+      return { message: "Renamed." };
+    },
+    {
+      conflict: "The name is in use on this page, or the file was changed. Reload and try again.",
+      validation_failed: badName,
+    },
+  );
+}
+
+export async function trashFileAction(_previous: ActionState, form: FormData) {
+  return runAction(async (actor) => {
+    await trashFile(getDatabase(), actor, {
+      fileId: id(form, "fileId"),
+      expectedVersion: versionInput.parse(text(form, "version")),
+    });
+    refresh();
+    return { message: "Moved to the trash." };
+  }, changed);
+}
+
+export async function restoreFileAction(_previous: ActionState, form: FormData) {
+  return runAction(
+    async (actor) => {
+      const name = text(form, "name").trim();
+      await restoreFile(getDatabase(), actor, {
+        spaceId: id(form, "spaceId"),
+        fileId: id(form, "fileId"),
+        newName: name ? fileNameInput.parse(name) : undefined,
+      });
+      refresh();
+      return { message: "Restored." };
+    },
+    { conflict: "Its name is in use on the page now. Enter a new one.", validation_failed: badName },
+  );
+}
+
+export async function purgeFileAction(_previous: ActionState, form: FormData) {
+  return runAction(async (actor) => {
+    await purgeFile(getDatabase(), actor, {
+      spaceId: id(form, "spaceId"),
+      fileId: id(form, "fileId"),
+    });
+    refresh();
+    return { message: "Deleted." };
   });
 }
 

@@ -18,6 +18,7 @@ export async function getSettings(database: Database, actor: Actor | null) {
       .select({
         name: organizations.name,
         requireTwoStep: organizations.requireTwoStep,
+        maxFileMegabytes: organizations.maxFileMegabytes,
         version: organizations.version,
       })
       .from(organizations)
@@ -33,7 +34,12 @@ export async function getSettings(database: Database, actor: Actor | null) {
 export async function updateSettings(
   database: Database,
   actor: Actor | null,
-  input: { name: string; requireTwoStep: boolean; expectedVersion: number },
+  input: {
+    name: string;
+    requireTwoStep: boolean;
+    maxFileMegabytes: number;
+    expectedVersion: number;
+  },
 ): Promise<void> {
   await withTransaction(database, async (tx) => {
     const user = await requirePermission(tx, actor, "organization.manage-settings");
@@ -48,7 +54,11 @@ export async function updateSettings(
       tx,
       organizations,
       { id: user.organizationId, expectedVersion: input.expectedVersion },
-      { name: input.name, requireTwoStep: input.requireTwoStep },
+      {
+        name: input.name,
+        requireTwoStep: input.requireTwoStep,
+        maxFileMegabytes: input.maxFileMegabytes,
+      },
     );
 
     const changes = [
@@ -66,6 +76,16 @@ export async function updateSettings(
         actor: { type: "user", userId: user.id },
         target: { type: "organization", id: user.organizationId },
         details: {},
+        requestId: actor!.requestId,
+      });
+    }
+    if (input.maxFileMegabytes !== current.maxFileMegabytes) {
+      await writeAuditEvent(tx, {
+        organizationId: user.organizationId,
+        event: "organization.file-limit-changed",
+        actor: { type: "user", userId: user.id },
+        target: { type: "organization", id: user.organizationId },
+        details: { megabytes: input.maxFileMegabytes },
         requestId: actor!.requestId,
       });
     }
