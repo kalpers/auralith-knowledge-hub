@@ -14,6 +14,7 @@ import {
 import type { JsonValue } from "@/infrastructure/idempotency/request-hash";
 import { withTransaction } from "@/infrastructure/transactions/with-transaction";
 
+import { createUser } from "../../helpers/accounts";
 import { getTestOrganizationId } from "../../helpers/organization";
 
 let organizationId: string;
@@ -56,7 +57,8 @@ const expire = () =>
     .set({ expiresAt: sql`clock_timestamp() - interval '1 second'` })
     .where(eq(idempotencyKeys.key, key));
 
-it.each([null, randomUUID()])("runs simultaneous repeats once (actor %s)", async (actorUserId) => {
+it.each(["system", "user"])("runs simultaneous repeats once (%s)", async (type) => {
+  const actorUserId = type === "user" ? (await createUser()).id : null;
   const slow = vi.fn(async () => {
     await delay(100);
     return { id: randomUUID() };
@@ -75,8 +77,8 @@ it("refuses the same key with different input", async () => {
 it("doesn't share keys between actors or operations", async () => {
   const results = [
     await run(),
-    await run({ actorUserId: randomUUID() }),
-    await run({ actorUserId: randomUUID() }),
+    await run({ actorUserId: (await createUser()).id }),
+    await run({ actorUserId: (await createUser()).id }),
     await run({ operation: "test.other" }),
   ];
   expect(new Set(results.map((result) => result.id)).size).toBe(4);

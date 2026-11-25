@@ -116,4 +116,4 @@ An SBU admin creates a space. Two editors write a page together and see each oth
 
 ## 11. Local setup
 
-Needs Node 26 and Docker. Copy `.env.example` to `.env`, replace `change_me`, then run `npm ci`, `docker compose up -d --wait`, `npm run db:migrate`, `npm run db:seed` and `npm run dev`. Open http://127.0.0.1:3100.
+Needs Node 26 and Docker. Copy `.env.example` to `.env`, replace each `change_me`, then run `npm ci`, `docker compose up -d --wait`, `npm run db:migrate`, `npm run db:seed` and `npm run dev`. Create the first administrator with `npm run admin:create -- --email you@example.com --name "Your Name"` and open the link it prints, on http://127.0.0.1:3100.

@@ -1,0 +1,55 @@
+import { getEmailSettings } from "@/config/runtime";
+import { getDatabase } from "@/db";
+import { createMailer } from "@/infrastructure/email/mailer";
+import { deleteExpiredIdempotencyKeys } from "@/infrastructure/idempotency/run-idempotent";
+import { logger } from "@/infrastructure/logging/logger";
+import { createAccountEmailHandlers } from "@/modules/auth/account-emails";
+import { accountEventDefinitions } from "@/modules/auth/account-events";
+import { deleteOldSessions } from "@/modules/auth/sessions";
+
+import { deleteOldDeliveredEvents, dispatchOutbox } from "./dispatch-outbox";
+
+const POLL_MS = 5_000;
+const CLEANUP_MS = 60 * 60 * 1000;
+
+// Stored on globalThis so dev-server reloads don't start a second worker.
+const store = globalThis as typeof globalThis & { scribehallOutboxWorker?: true };
+
+async function runOnce(): Promise<void> {
+  const settings = getEmailSettings();
+  // With email off, anything already queued waits until it is on again.
+  if (!settings) return;
+  const database = getDatabase();
+  await dispatchOutbox(
+    database,
+    accountEventDefinitions,
+    createAccountEmailHandlers(database, createMailer(settings)),
+  );
+}
+
+async function cleanUp(): Promise<void> {
+  const database = getDatabase();
+  await deleteOldDeliveredEvents(database);
+  await deleteExpiredIdempotencyKeys(database);
+  await deleteOldSessions(database);
+}
+
+/** Runs work repeatedly, never overlapping. A failure is logged and the next run goes ahead. */
+function repeat(name: string, work: () => Promise<void>, interval: number): void {
+  const run = async () => {
+    try {
+      await work();
+    } catch (error) {
+      logger.error("Background work failed", { event: name, error });
+    }
+    setTimeout(run, interval).unref();
+  };
+  void run();
+}
+
+export function startOutboxWorker(): void {
+  if (store.scribehallOutboxWorker) return;
+  store.scribehallOutboxWorker = true;
+  repeat("outbox", runOnce, POLL_MS);
+  repeat("cleanup", cleanUp, CLEANUP_MS);
+}

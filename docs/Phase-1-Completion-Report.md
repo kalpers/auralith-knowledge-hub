@@ -1,6 +1,6 @@
 # Phase 1 Completion Report
 
-**Status: built 2026-11-24, awaiting owner review. Not committed.**
+**Status: accepted by the owner, 2026-11-24. Committed and pushed to GitHub (`58d4a6e`).**
 
 ## Summary
 
@@ -46,7 +46,7 @@ Both were reviewed and applied to the development database.
 | `db:generate` | No changes |
 | Lint rules catch a violation | Both confirmed |
 | Development database password in any file git would add | Not found. `.env` is ignored |
-| CI, including its new steps | Not run. Nothing has been pushed |
+| CI, including its new steps | Pass, as reported by the owner, 2026-11-24 |
 
 ## Tests executed
 

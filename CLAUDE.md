@@ -45,6 +45,7 @@ npm run test:e2e              # stop npm run dev first
 npm run build
 npm run db:generate
 npm run db:migrate
+npm run admin:create -- --email you@example.com --name "Your Name"
 npm run db:seed               # creates the organization once
 ```
 To run browser tests against the production build as CI does: `npm run build`, then set `CI=1` and run `npm run test:e2e`.

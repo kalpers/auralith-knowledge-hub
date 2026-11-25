@@ -8,6 +8,7 @@ export const organizations = pgTable(
     // Always true and unique, so an installation holds one organization.
     singleton: boolean("singleton").notNull().default(true),
     name: text("name").notNull(),
+    requireTwoStep: boolean("require_two_step").notNull().default(false),
     version: integer("version").notNull().default(1),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true })

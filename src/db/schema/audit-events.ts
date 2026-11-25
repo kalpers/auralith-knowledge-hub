@@ -2,6 +2,7 @@ import { sql } from "drizzle-orm";
 import { check, index, jsonb, pgTable, text, timestamp, uuid } from "drizzle-orm/pg-core";
 
 import { organizations } from "./organizations";
+import { users } from "./users";
 
 /** Append-only: triggers refuse UPDATE, DELETE and TRUNCATE. */
 export const auditEvents = pgTable(
@@ -13,8 +14,7 @@ export const auditEvents = pgTable(
       .references(() => organizations.id),
     event: text("event").notNull(),
     actorType: text("actor_type", { enum: ["system", "user"] }).notNull(),
-    // Phase 2 adds the foreign key.
-    actorUserId: uuid("actor_user_id"),
+    actorUserId: uuid("actor_user_id").references(() => users.id),
     targetType: text("target_type").notNull(),
     targetId: uuid("target_id").notNull(),
     details: jsonb("details").$type<Record<string, unknown>>().notNull(),

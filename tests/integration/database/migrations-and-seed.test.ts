@@ -32,7 +32,19 @@ it("applies migrations to an empty database, and nothing the second time", async
   });
 
   const before = await state();
-  expect(before.tables).toEqual(["audit_events", "idempotency_keys", "organizations", "outbox_events"]);
+  expect(before.tables).toEqual([
+    "account_links",
+    "account_notices",
+    "audit_events",
+    "idempotency_keys",
+    "organization_role_assignments",
+    "organizations",
+    "outbox_events",
+    "two_step_credentials",
+    "two_step_recovery_codes",
+    "user_sessions",
+    "users",
+  ]);
   await migrateTestDatabase(url.toString());
   expect(await state()).toEqual(before);
 });

@@ -6,6 +6,7 @@ import { assertSafeTestDatabaseUrl } from "./test-database-url";
 const valid = {
   DATABASE_URL: "postgresql://user:secret-value@127.0.0.1:5433/scribehall",
   APP_BASE_URL: "http://127.0.0.1:3100",
+  APP_SECRET: Buffer.alloc(32, 1).toString("base64"),
 };
 
 describe("parseEnv", () => {
@@ -13,7 +14,7 @@ describe("parseEnv", () => {
     expect(parseEnv(valid)).toMatchObject({ COLLAB_HOST: "127.0.0.1", COLLAB_PORT: 3101 });
   });
 
-  it.each(["DATABASE_URL", "APP_BASE_URL"])("refuses a missing %s", (name) => {
+  it.each(["DATABASE_URL", "APP_BASE_URL", "APP_SECRET"])("refuses a missing %s", (name) => {
     expect(() => parseEnv({ ...valid, [name]: undefined })).toThrow(name);
   });
 
@@ -22,8 +23,23 @@ describe("parseEnv", () => {
     ["APP_BASE_URL", "not a url"],
     ["COLLAB_PORT", "70000"],
     ["NODE_ENV", "staging"],
+    ["APP_SECRET", "change_me"],
+    ["APP_SECRET", Buffer.alloc(31).toString("base64")],
+    ["SMTP_SECURE", "maybe"],
   ])("refuses a malformed %s", (name, value) => {
     expect(() => parseEnv({ ...valid, [name]: value })).toThrow(name);
+  });
+
+  it("treats empty SMTP values as email off", () => {
+    const env = parseEnv({ ...valid, SMTP_HOST: "", SMTP_PORT: "", SMTP_SECURE: "" });
+    expect(env).toMatchObject({ SMTP_HOST: undefined, SMTP_PORT: 587, SMTP_SECURE: "false" });
+  });
+
+  it.each([
+    [{ SMTP_HOST: "mail.example.com" }, "SMTP_FROM"],
+    [{ SMTP_USER: "user" }, "SMTP_PASSWORD"],
+  ])("refuses incomplete SMTP settings %j", (values, name) => {
+    expect(() => parseEnv({ ...valid, ...values })).toThrow(name);
   });
 
   it("never puts values in the error", () => {
