@@ -1,4 +1,4 @@
-import { and, asc,search_entries eq, inArray, sql, type SQL } from "drizzle-orm";
+import { and, asc, eq, inArray, sql, type SQL } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 
 import type { Database } from "@/db";
@@ -27,10 +27,10 @@ const MAX_SCREENS = 50;
 const QUICK = 5;
 
 /**
- * The rows a person may see (D3, D4), with what they may do onsearch_entries each page. The only definition of
+ * The rows a person may see (D3, D4), with what they may do on each page. The only definition of
  * search visibility: results, counts and author choices all use it.
  *
- * - The page: through the pagesearch_entries engine, published (C2) and not in the trash.
+ * - The page: through the page engine, published (C2) and not in the trash.
  * - A comment: not deleted, in a thread the person may read (`modules/comments/visible.ts`).
  * - A file: not in the trash, with a version the person may see (`permissions/file-access.ts`).
  */
@@ -43,22 +43,22 @@ function visibleEntries(userId: string, includeArchived: boolean): SQL {
       group by a.page_id
       having bool_or(a.permission = 'page.view')
     )
-    selectsearch_entries e.*, x.can_edit, p.space_id, p.title as page_title, p.slug, s.sbu_id, s.status = 'archived' as archived
-    from search_entriessearch_entries e
-    join access x on x.page_id =search_entries e.page_id
-    join pages p on p.id =search_entries e.page_id
+    select e.*, x.can_edit, p.space_id, p.title as page_title, p.slug, s.sbu_id, s.status = 'archived' as archived
+    from search_entries e
+    join access x on x.page_id = e.page_id
+    join pages p on p.id = e.page_id
     join spaces s on s.id = p.space_id
     where p.current_version is not null
       ${includeArchived ? sql`` : sql`and s.status = 'active'`}
-      and (e.kind <> 'comment' orsearch_entries exists (
+      and (e.kind <> 'comment' or exists (
         select 1 from comments c join comment_threads t on t.id = c.thread_id
-        where c.id =search_entries e.comment_id and c.deleted_at is null and (
+        where c.id = e.comment_id and c.deleted_at is null and (
           x.can_edit or t.kind = 'page' or t.started_on = 'version' or t.marked_version is not null
         )
       ))
-      and (e.kind <> 'file' orsearch_entries exists (
+      and (e.kind <> 'file' or exists (
         select 1 from files f join file_versions v on v.file_id = f.id
-        where f.id =search_entries e.file_id and f.trashed_at is null and (x.can_edit or v.visible_to_readers)
+        where f.id = e.file_id and f.trashed_at is null and (x.can_edit or v.visible_to_readers)
       ))
   )`;
 }
@@ -68,8 +68,8 @@ function visibleEntries(userId: string, includeArchived: boolean): SQL {
  * here (C1).
  */
 function ranking(language: SearchLanguage): SQL {
-  return sql`(e.kind <> 'comment' and to_tsvector(${language}::regconfig,search_entries e.title) @@ q.query) desc,
-    ts_rank_cd(e.vector, q.query) desc,search_entries e.changed_at desc,search_entries e.id`;
+  return sql`(e.kind <> 'comment' and to_tsvector(${language}::regconfig, e.title) @@ q.query) desc,
+    ts_rank_cd(e.vector, q.query) desc, e.changed_at desc, e.id`;
 }
 
 export type SearchInput = {
@@ -97,7 +97,7 @@ export type SearchResult = {
   changedAt: Date;
   fileName: string | null;
   labels: string[];
- search_entries excerpt: ExcerptPart[];
+  excerpt: ExcerptPart[];
 };
 
 type Row = {
@@ -112,7 +112,7 @@ type Row = {
   space_name: string;
   archived: boolean;
   changed_at: Date | string;
- search_entries excerpt: string;
+  excerpt: string;
 };
 
 function filters(input: SearchInput): SQL {
@@ -127,17 +127,17 @@ function filters(input: SearchInput): SQL {
   if (input.authorId) {
     parts.push(sql`(
       (e.kind <> 'file' and ${input.authorId}::uuid = any(e.author_user_ids))
-      or (e.kind = 'file' andsearch_entries exists (
+      or (e.kind = 'file' and exists (
         select 1 from file_versions v
-        where v.file_id =search_entries e.file_id and v.uploaded_by_user_id = ${input.authorId} and (e.can_edit or v.visible_to_readers)
+        where v.file_id = e.file_id and v.uploaded_by_user_id = ${input.authorId} and (e.can_edit or v.visible_to_readers)
       ))
     )`);
   }
   for (const label of input.labels ?? []) {
-    // Rows of pages withsearch_entries every label chosen (D7).
+    // Rows of pages with every label chosen (D7).
     parts.push(sql`exists (
       select 1 from page_labels pl join labels l on l.id = pl.label_id
-      where pl.page_id =search_entries e.page_id and l.name = ${label}
+      where pl.page_id = e.page_id and l.name = ${label}
     )`);
   }
   return sql.join(parts, sql` and `);
@@ -159,19 +159,19 @@ export async function search(
     const rows = await tx.execute<Row>(sql`
       with q as (select websearch_to_tsquery(${language}::regconfig, ${text}) as query),
       found as (
-        selectsearch_entries e.*
-        from ${visibleEntries(user.id, Boolean(input.includeArchived))}search_entries e, q
-        wheresearch_entries e.organization_id = ${user.organizationId} andsearch_entries e.vector @@ q.query and ${filters(input)}
+        select e.*
+        from ${visibleEntries(user.id, Boolean(input.includeArchived))} e, q
+        where e.organization_id = ${user.organizationId} and e.vector @@ q.query and ${filters(input)}
         order by ${ranking(language)}
         offset ${(screen - 1) * PER_SCREEN}
         limit ${PER_SCREEN + 1}
       )
-      selectsearch_entries e.kind,search_entries e.page_id,search_entries e.comment_id,search_entries e.file_id,search_entries e.title,search_entries e.page_title,search_entries e.slug,search_entries e.space_id,search_entries e.archived,search_entries e.changed_at,
+      select e.kind, e.page_id, e.comment_id, e.file_id, e.title, e.page_title, e.slug, e.space_id, e.archived, e.changed_at,
         coalesce(s.name, o.name || ' (personal space)') as space_name,
-        ts_headline(${language}::regconfig, case whensearch_entries e.body = '' thensearch_entries e.titlesearch_entries elsesearch_entries e.bodysearch_entries end, q.query, ${headline}) assearch_entries excerpt
-      from foundsearch_entries e
+        ts_headline(${language}::regconfig, case when e.body = '' then e.title else e.body end, q.query, ${headline}) as excerpt
+      from found e
       cross join q
-      join spaces s on s.id =search_entries e.space_id
+      join spaces s on s.id = e.space_id
       left join users o on o.id = s.owner_user_id
       order by ${ranking(language)}
     `);
@@ -183,7 +183,7 @@ export async function search(
         : await tx
             .select({ pageId: pageLabels.pageId, name: labels.name })
             .from(pageLabels)
-            .innerJoin(labels,search_entries eq(labels.id, pageLabels.labelId))
+            .innerJoin(labels, eq(labels.id, pageLabels.labelId))
             .where(inArray(pageLabels.pageId, pageIds))
             .orderBy(asc(labels.name));
     const results = shown.map((row): SearchResult => {
@@ -199,7 +199,7 @@ export async function search(
         changedAt: new Date(row.changed_at),
         fileName: row.kind === "file" ? row.title : null,
         labels: labelRows.filter(({ pageId }) => pageId === row.page_id).map(({ name }) => name),
-       search_entries excerpt: splitExcerpt(row.excerpt),
+        excerpt: splitExcerpt(row.excerpt),
       };
     });
     return { results, hasMore: rows.length > PER_SCREEN && screen < MAX_SCREENS };
@@ -216,8 +216,8 @@ export async function getSearchOptions(database: Database, actor: Actor | null) 
     const shown = await tx
       .select({ id: spaces.id, name: displayName, sbuId: spaces.sbuId, sbuName: sbus.name, archived: sql<boolean>`${spaces.status} = 'archived'` })
       .from(spaces)
-      .leftJoin(sbus,search_entries eq(sbus.id, spaces.sbuId))
-      .leftJoin(owner,search_entries eq(owner.id, spaces.ownerUserId))
+      .leftJoin(sbus, eq(sbus.id, spaces.sbuId))
+      .leftJoin(owner, eq(owner.id, spaces.ownerUserId))
       .where(spaceFilter(user.id, "space.view"))
       .orderBy(asc(sql`lower(${displayName})`), asc(spaces.id));
     const sbuList = new Map<string, string>();
@@ -229,7 +229,7 @@ export async function getSearchOptions(database: Database, actor: Actor | null) 
   });
 }
 
-/** People by name who wrote something the person may see, to filter by. Names only, nosearch_entries email. */
+/** People by name who wrote something the person may see, to filter by. Names only, no email. */
 export async function findAuthors(
   database: Database,
   actor: Actor | null,
@@ -243,9 +243,9 @@ export async function findAuthors(
     const rows = await tx.execute<{ id: string; name: string }>(sql`
       select u.id, u.name from users u
       where u.organization_id = ${user.organizationId} and lower(u.name) like ${pattern}
-        andsearch_entries exists (
-          select 1 from ${visibleEntries(user.id, true)}search_entries e
-          wheresearch_entries e.kind <> 'file' and u.id = any(e.author_user_ids)
+        and exists (
+          select 1 from ${visibleEntries(user.id, true)} e
+          where e.kind <> 'file' and u.id = any(e.author_user_ids)
         )
       order by lower(u.name), u.id
       limit 10
@@ -261,7 +261,7 @@ export async function authorName(database: Database, actor: Actor | null, userId
     const [row] = await tx
       .select({ name: users.name })
       .from(users)
-      .where(and(eq(users.id, userId),search_entries eq(users.organizationId, user.organizationId)));
+      .where(and(eq(users.id, userId), eq(users.organizationId, user.organizationId)));
     return row?.name ?? null;
   });
 }
@@ -298,7 +298,7 @@ async function quickSpaces(tx: Transaction, userId: string, language: SearchLang
   const rows = await tx
     .select({ id: spaces.id, name: displayName, archived: sql<boolean>`${spaces.status} = 'archived'` })
     .from(spaces)
-    .leftJoin(owner,search_entries eq(owner.id, spaces.ownerUserId))
+    .leftJoin(owner, eq(owner.id, spaces.ownerUserId))
     .where(and(sql`${vector} @@ ${tsquery}`, spaceFilter(userId, "space.view")))
     .orderBy(sql`ts_rank(${vector}, ${tsquery}) desc`, asc(sql`lower(${displayName})`), asc(spaces.id))
     .limit(QUICK);
