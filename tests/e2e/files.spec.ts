@@ -462,7 +462,7 @@ test("the size limit is set by organization admins, and too large files are refu
   await admin.goto("/admin/settings");
   await expect(admin.getByText("uploads aren't scanned for viruses")).toBeVisible();
   await admin.getByLabel("Largest file, in MB").fill("1");
-  await admin.getByRole("button", { name: "Save" }).click();
+  await admin.getByRole("button", { name: "Save", exact: true }).click();
   await expect(admin.getByText("Saved.")).toBeVisible();
   await writer.goto(pageUrl("report"));
   await writer.getByLabel("Add files").setInputFiles({ name: "big.bin", mimeType: "", buffer: Buffer.alloc(1024 * 1024 + 1) });
@@ -476,7 +476,7 @@ test("the size limit is set by organization admins, and too large files are refu
   });
   expect(refused.status()).toBe(413);
   await admin.getByLabel("Largest file, in MB").fill("100");
-  await admin.getByRole("button", { name: "Save" }).click();
+  await admin.getByRole("button", { name: "Save", exact: true }).click();
   await expect(admin.getByText("Saved.")).toBeVisible();
 });
 

@@ -8,6 +8,7 @@ import { withTransaction, type Transaction } from "@/infrastructure/transactions
 import type { Actor } from "@/modules/permissions/authorize";
 import { readableVersions, requireFilePermission } from "@/modules/permissions/file-access";
 import { requirePagePermission, type PagePermission } from "@/modules/permissions/page-access";
+import { refreshFileEntry } from "@/modules/search/entries";
 
 import { auditFile } from "./file-audit";
 import { fileNameKey } from "./file-rules";
@@ -146,6 +147,7 @@ export async function renameFile(
       { id: file.id, expectedVersion: input.expectedVersion },
       { name: input.name, nameKey: fileNameKey(input.name) },
     );
+    await refreshFileEntry(tx, file.id);
     await auditFile(tx, actor!, { type: "file", id: file.id }, page, "files.renamed", {
       pageId: page.id,
     });
@@ -223,6 +225,7 @@ export async function copyFileToPage(
       addedIn: "editor",
       uploadedByUserId: user.id,
     });
+    await refreshFileEntry(tx, made.id);
     await auditFile(tx, actor!, { type: "file", id: made.id }, target, "files.copied", {
       pageId: target.id,
       fromFileId: file.id,

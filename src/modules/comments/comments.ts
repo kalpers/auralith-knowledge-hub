@@ -13,6 +13,7 @@ import { auditPage } from "@/modules/pages/page-audit";
 import type { Actor, AuthorizedUser } from "@/modules/permissions/authorize";
 import { requirePagePermission, type PageRow } from "@/modules/permissions/page-access";
 import { getSpacePermissions } from "@/modules/permissions/space-access";
+import { refreshCommentEntry } from "@/modules/search/entries";
 
 import { isAnchorIn, quoteAt, readable, type VersionAnchor } from "./anchors";
 import {
@@ -73,6 +74,7 @@ async function addComment(
       schemaVersion: COMMENT_SCHEMA_VERSION,
     })
     .returning({ id: comments.id });
+  await refreshCommentEntry(tx, comment.id);
   await autoWatch(tx, page, [user.id]);
   await announceComment(tx, page, { commentId: comment.id, mentioned: mentionedIn(body), edited: false });
   return comment.id;
@@ -243,6 +245,7 @@ export async function editComment(
         version: sql`${comments.version} + 1`,
       })
       .where(eq(comments.id, comment.id));
+    await refreshCommentEntry(tx, comment.id);
     const added = mentionedIn(body).filter((userId) => !before.has(userId));
     if (added.length > 0) {
       await announceComment(tx, page, { commentId: comment.id, mentioned: added, edited: true });
@@ -282,6 +285,7 @@ export async function deleteComment(
         version: sql`${comments.version} + 1`,
       })
       .where(eq(comments.id, comment.id));
+    await refreshCommentEntry(tx, comment.id);
     await tx.delete(reactions).where(eq(reactions.commentId, comment.id));
     await tx.delete(notifications).where(eq(notifications.commentId, comment.id));
     if (!own) {

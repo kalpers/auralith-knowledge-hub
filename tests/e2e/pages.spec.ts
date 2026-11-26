@@ -492,7 +492,7 @@ test("people who can view the page are mentioned and given tasks", async () => {
   await writer.keyboard.press("Enter");
   await writer.keyboard.type("[ ] check it");
   await writer.getByLabel("Assign to").fill("Lee");
-  await writer.getByRole("button", { name: "Find" }).click();
+  await writer.getByRole("button", { name: "Find", exact: true }).click();
   await writer.getByRole("button", { name: "Lee Lead", exact: true }).click();
   await expect(writer.getByText("Assigned to Lee Lead")).toBeVisible();
   await writer.getByLabel("Due date").fill("2027-03-04");

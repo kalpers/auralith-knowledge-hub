@@ -8,6 +8,7 @@ import type { Actor } from "@/modules/permissions/authorize";
 import type { FileRow } from "@/modules/permissions/file-access";
 import { pageAccess, type PageRow } from "@/modules/permissions/page-access";
 import { requireSpacePermission } from "@/modules/permissions/space-access";
+import { refreshFileEntry } from "@/modules/search/entries";
 
 import { auditFile } from "./file-audit";
 import { FILE_TRASH_DAYS, fileNameKey } from "./file-rules";
@@ -101,6 +102,8 @@ export async function restoreFile(
         version: sql`${files.version} + 1`,
       })
       .where(eq(files.id, file.id));
+    // It may have a new name.
+    await refreshFileEntry(tx, file.id);
     await auditFile(tx, actor!, { type: "file", id: file.id }, page, "files.restored", {
       pageId: page.id,
     });

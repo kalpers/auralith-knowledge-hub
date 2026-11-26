@@ -23,6 +23,7 @@ export const auditEventDefinitions = {
   "organization.two-step-required": none,
   "organization.two-step-optional": none,
   "organization.file-limit-changed": z.strictObject({ megabytes: z.int() }),
+  "organization.search-language-changed": z.strictObject({ language: z.enum(["english", "simple"]) }),
   "organization.embed-site-added": z.strictObject({ siteId: z.uuid() }),
   "organization.embed-site-removed": z.strictObject({ siteId: z.uuid() }),
   "organization.admin-added": none,

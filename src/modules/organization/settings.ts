@@ -19,6 +19,7 @@ export async function getSettings(database: Database, actor: Actor | null) {
         name: organizations.name,
         requireTwoStep: organizations.requireTwoStep,
         maxFileMegabytes: organizations.maxFileMegabytes,
+        searchLanguage: organizations.searchLanguage,
         version: organizations.version,
       })
       .from(organizations)

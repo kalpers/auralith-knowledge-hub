@@ -1,0 +1,65 @@
+"use client";
+
+import { useState } from "react";
+
+import { findAuthorsAction } from "@/app/search/actions";
+
+/** Chooses one author for the search filter. Only people whose work the searcher can see are found. */
+export function AuthorPicker({ chosen }: { chosen: { id: string; name: string } | null }) {
+  const [author, setAuthor] = useState(chosen);
+  const [query, setQuery] = useState("");
+  const [found, setFound] = useState<{ id: string; name: string }[]>();
+
+  async function find() {
+    const answer = await findAuthorsAction(query).catch(() => undefined);
+    setFound(answer?.status === "done" ? (answer.people ?? []) : []);
+  }
+
+  return (
+    <fieldset className="border p-2">
+      <legend>Author</legend>
+      <input type="hidden" name="author" value={author?.id ?? ""} />
+      {author ? (
+        <p>
+          {author.name}{" "}
+          <button type="button" className="underline" onClick={() => setAuthor(null)}>
+            Any author
+          </button>
+        </p>
+      ) : (
+        <>
+          <label className="block">
+            Find a person by name
+            <input
+              value={query}
+              maxLength={100}
+              onChange={(event) => setQuery(event.target.value)}
+              onKeyDown={(event) => {
+                if (event.key === "Enter") {
+                  event.preventDefault();
+                  void find();
+                }
+              }}
+              className="mt-1 block w-full border p-2"
+            />
+          </label>
+          <button type="button" className="mt-2 border px-3 py-1" onClick={() => void find()}>
+            Find author
+          </button>
+          {found && (
+            <ul aria-label="Authors found" aria-live="polite">
+              {found.length === 0 && <li>Nobody found.</li>}
+              {found.map((person) => (
+                <li key={person.id}>
+                  <button type="button" className="underline" onClick={() => setAuthor(person)}>
+                    {person.name}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </>
+      )}
+    </fieldset>
+  );
+}

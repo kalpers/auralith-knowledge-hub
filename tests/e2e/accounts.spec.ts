@@ -19,14 +19,18 @@ const PAGES: Record<string, "public" | "signed in" | "admin"> = {
   "/admin/settings": "admin",
   "/admin/users": "admin",
   "/admin/users/[userId]": "admin",
+  "/favorites": "signed in",
   "/groups/[groupId]": "admin",
   "/invitation": "public",
+  "/labels/[name]": "signed in",
   "/notifications": "signed in",
+  "/recent": "signed in",
   "/reset": "public",
   "/reset/complete": "public",
   "/sbus": "signed in",
   "/sbus/[sbuId]": "signed in",
   "/sbus/[sbuId]/people/[userId]": "admin",
+  "/search": "signed in",
   "/sign-in": "public",
   "/spaces": "signed in",
   "/spaces/[spaceId]": "signed in",
@@ -239,7 +243,7 @@ test("required two-step sends people to set it up", async ({ browser }) => {
   // Refused until the admin has it.
   await admin.goto("/admin/settings");
   await admin.getByRole("checkbox", { name: "Require two-step sign-in" }).check();
-  await admin.getByRole("button", { name: "Save" }).click();
+  await admin.getByRole("button", { name: "Save", exact: true }).click();
   await expect(admin.getByText("Set up two-step sign-in for yourself")).toBeVisible();
 
   await admin.goto("/account");
@@ -252,7 +256,7 @@ test("required two-step sends people to set it up", async ({ browser }) => {
   await expect(admin.getByLabel("Recovery codes")).toBeVisible();
   await admin.goto("/admin/settings");
   await admin.getByRole("checkbox", { name: "Require two-step sign-in" }).check();
-  await admin.getByRole("button", { name: "Save" }).click();
+  await admin.getByRole("button", { name: "Save", exact: true }).click();
   await expect(admin.getByText("Saved.")).toBeVisible();
 
   for (const path of ["/", "/account", "/admin/users"]) {

@@ -6,6 +6,8 @@ import { recordMarks } from "@/modules/comments/page-changes";
 import { autoWatch } from "@/modules/notifications/auto-watch";
 import { announceVersion } from "@/modules/notifications/notification-events";
 import type { PageRow } from "@/modules/permissions/page-access";
+import { refreshPageEntry } from "@/modules/search/entries";
+import { recordOpened } from "@/modules/search/personal-lists";
 
 import type { PageContent } from "./content";
 
@@ -40,6 +42,8 @@ export async function addVersion(
     })
     .where(eq(pages.id, page.id));
   await recordMarks(tx, page.id, number, values.content);
+  await refreshPageEntry(tx, page.id);
+  await recordOpened(tx, { id: values.publishedByUserId, organizationId: page.organizationId }, { pageId: page.id });
   await autoWatch(tx, page, values.contributorUserIds);
   await announceVersion(tx, page, number);
   return { id, number };

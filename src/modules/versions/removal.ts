@@ -21,6 +21,7 @@ import { pagePath } from "@/modules/pages/page-path";
 import type { Actor } from "@/modules/permissions/authorize";
 import { requirePagePermission, type AuthorizedPage } from "@/modules/permissions/page-access";
 import { getSpacePermissions } from "@/modules/permissions/space-access";
+import { refreshPageEntry } from "@/modules/search/entries";
 
 import type { RemovalReason } from "./removal-reasons";
 
@@ -201,6 +202,8 @@ export async function removeVersions(
       .delete(pageVersions)
       .where(and(eq(pageVersions.pageId, page.id), inArray(pageVersions.number, numbers)));
     await recheckMarks(tx, page.id, numbers);
+    // Its people go with it (5.5).
+    await refreshPageEntry(tx, page.id);
     await tx
       .delete(discardedDrafts)
       .where(

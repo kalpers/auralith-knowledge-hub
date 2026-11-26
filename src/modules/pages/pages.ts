@@ -20,6 +20,7 @@ import {
   type PageRow,
 } from "@/modules/permissions/page-access";
 import { requireSpacePermission } from "@/modules/permissions/space-access";
+import { copyLabels } from "@/modules/search/labels";
 
 import { addVersion } from "./add-version";
 import {
@@ -587,6 +588,8 @@ async function copyOne(
     schemaVersion: from.schemaVersion,
     editorUserIds: [actor.userId],
   });
+  // Unpublished, so search finds it once it is published (D20).
+  await copyLabels(tx, source.id, copy, actor.userId);
   await auditPage(tx, actor, copy, "pages.copied", { fromPageId: source.id });
   return copy.id;
 }

@@ -153,7 +153,7 @@ test("a personal space is private until shared with a person", async () => {
 
   await mia.goto(`${url}/settings`);
   await mia.getByLabel("Find a person by name or email").fill("otto");
-  await mia.getByRole("button", { name: "Find" }).click();
+  await mia.getByRole("button", { name: "Find", exact: true }).click();
   const give = mia.getByRole("listitem", { name: /Give access: Otto Other/ });
   await expect(give.getByLabel("Administer")).toHaveCount(0);
   await give.getByLabel("Comment").check();
@@ -173,7 +173,7 @@ test("removing someone from an SBU ends their access at once", async () => {
   await sam.getByRole("link", { name: "Ideas" }).click();
   await sam.getByRole("link", { name: "Settings and access" }).click();
   await sam.getByLabel("Find a person by name or email").fill("mia@");
-  await sam.getByRole("button", { name: "Find" }).click();
+  await sam.getByRole("button", { name: "Find", exact: true }).click();
   await sam.getByRole("button", { name: /Give access to Mia Member/ }).click();
   await expect(sam.getByRole("listitem", { name: "Access: Mia Member", exact: true })).toBeVisible();
 
@@ -211,7 +211,7 @@ test("an organization admin manages a group used for access", async () => {
   await admin.getByRole("button", { name: "Create group" }).click();
   await admin.getByRole("link", { name: /Reviewers/ }).click();
   await admin.getByLabel("Find a person by name or email").fill("otto@");
-  await admin.getByRole("button", { name: "Find" }).click();
+  await admin.getByRole("button", { name: "Find", exact: true }).click();
   await admin.getByRole("button", { name: "Add Otto Other" }).click();
   await expect(admin.getByRole("listitem", { name: "Otto Other" })).toBeVisible();
 

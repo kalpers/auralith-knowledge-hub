@@ -2,16 +2,18 @@ import Link from "next/link";
 
 import { createPageAction } from "@/app/spaces/[spaceId]/pages/actions";
 import { setSpaceWatchAction } from "@/app/notifications/actions";
+import { setFavoriteAction } from "@/app/search/actions";
 import { ActionForm } from "@/components/action-form";
 import { Field, Section } from "@/components/fields";
 import { Page } from "@/components/signed-in-page";
 import { PageTree } from "@/components/page-tree";
 import { requirePageAccount } from "@/http/current-actor";
-import { loadSpacePage, pageId } from "@/http/page-data";
+import { loadSpacePage, markVisited, pageId } from "@/http/page-data";
 
 export default async function SpacePage({ params }: { params: Promise<{ spaceId: string }> }) {
   const { actor } = await requirePageAccount();
-  const { space, tree, watch } = await loadSpacePage(actor, pageId((await params).spaceId));
+  const { space, tree, watch, favorite } = await loadSpacePage(actor, pageId((await params).spaceId));
+  await markVisited(actor, { spaceId: space.id });
   const may = new Set<string>(space.permissions);
 
   return (
@@ -20,6 +22,13 @@ export default async function SpacePage({ params }: { params: Promise<{ spaceId:
       {space.sbuName && <p>{space.sbuName}</p>}
       {space.status === "archived" && <p>Archived. This space is read only.</p>}
       <p className="my-4 whitespace-pre-wrap">{space.description}</p>
+      <ActionForm
+        action={setFavoriteAction}
+        submit={favorite ? "Remove space from favorites" : "Add space to favorites"}
+      >
+        <input type="hidden" name="spaceId" value={space.id} />
+        <input type="hidden" name="on" value={favorite ? "" : "on"} />
+      </ActionForm>
       <ActionForm
         action={setSpaceWatchAction}
         submit={watch.watching ? "Stop watching this space" : "Watch this space"}

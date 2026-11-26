@@ -2,6 +2,8 @@ import Link from "next/link";
 
 import { createPageAction, dismissRequestAction } from "@/app/spaces/[spaceId]/pages/actions";
 import { setPageWatchAction } from "@/app/notifications/actions";
+import { setFavoriteAction } from "@/app/search/actions";
+import { PageLabels } from "@/components/page-labels";
 import { ActionForm } from "@/components/action-form";
 import { Field, Section } from "@/components/fields";
 import { Page } from "@/components/signed-in-page";
@@ -13,9 +15,11 @@ import { withAnchors } from "@/modules/comments/anchors";
 import {
   loadPage,
   loadPageComments,
+  loadPageExtras,
   loadPageFiles,
   loadPageRequests,
   loadPageWatch,
+  markVisited,
   pageId,
   pageSlug,
 } from "@/http/page-data";
@@ -34,6 +38,8 @@ export default async function PagePage({
   const watch = await loadPageWatch(actor, page.id);
   const listed = await loadPageFiles(actor, page.id);
   const comments = await loadPageComments(actor, page.id);
+  const extras = await loadPageExtras(actor, page.id);
+  await markVisited(actor, { pageId: page.id });
   // Open threads on the text, highlighted where the reader may see them.
   const highlighted = comments.threads
     .filter((thread) => thread.place === "attached" && !thread.resolved)
@@ -59,6 +65,14 @@ export default async function PagePage({
         {mayEdit && <Link href={`${path}/drafts`}>Discarded drafts</Link>}
         {mayEdit && <Link href={`${path}/restrictions`}>Restrictions</Link>}
       </p>
+      <PageLabels pageId={page.id} labels={extras.labels.labels} mayChange={extras.labels.mayChange} />
+      <ActionForm
+        action={setFavoriteAction}
+        submit={extras.favorite ? "Remove from favorites" : "Add to favorites"}
+      >
+        <input type="hidden" name="pageId" value={page.id} />
+        <input type="hidden" name="on" value={extras.favorite ? "" : "on"} />
+      </ActionForm>
       <ActionForm action={setPageWatchAction} submit={watch.watching ? "Stop watching" : "Watch"}>
         <input type="hidden" name="pageId" value={page.id} />
         <input type="hidden" name="watching" value={watch.watching ? "" : "on"} />

@@ -6,12 +6,14 @@ import {
   sendTestEmailAction,
   updateSettingsAction,
 } from "@/app/admin/actions";
+import { setSearchLanguageAction } from "@/app/search/actions";
 import { ActionForm } from "@/components/action-form";
 import { Field, Section } from "@/components/fields";
 import { Page } from "@/components/signed-in-page";
 import { isEmailEnabled, isScanningEnabled } from "@/config/runtime";
 import { requirePageAccount } from "@/http/current-actor";
 import { loadSettingsPage } from "@/http/page-data";
+import { SEARCH_LANGUAGE_LABELS, SEARCH_LANGUAGES } from "@/modules/search/search-rules";
 
 export default async function SettingsPage() {
   const { actor } = await requirePageAccount();
@@ -47,6 +49,25 @@ export default async function SettingsPage() {
             : "Warning: uploads aren't scanned for viruses. The person who runs the server can turn scanning on."}
         </p>
       </ActionForm>
+      <Section title="Search language">
+        <p>Changing it rebuilds search for every page, comment and file at once.</p>
+        <ActionForm action={setSearchLanguageAction} submit="Save search language">
+          <fieldset>
+            <legend>How search matches words</legend>
+            {SEARCH_LANGUAGES.map((language) => (
+              <label key={`${language}-${settings.searchLanguage}`} className="block">
+                <input
+                  type="radio"
+                  name="language"
+                  value={language}
+                  defaultChecked={settings.searchLanguage === language}
+                />{" "}
+                {SEARCH_LANGUAGE_LABELS[language]}
+              </label>
+            ))}
+          </fieldset>
+        </ActionForm>
+      </Section>
       <Section title="Sites that pages may embed">
         <p>Removing a site turns its embeds into links on every page at once.</p>
         <ul>

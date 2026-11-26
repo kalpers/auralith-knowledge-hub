@@ -23,6 +23,7 @@
     "db:generate": "drizzle-kit generate",
     "db:migrate": "drizzle-kit migrate",
     "db:seed": "tsx src/db/seed.ts",
+    "search:reindex": "tsx src/cli/reindex-search.ts",
     "admin:create": "tsx src/cli/create-admin.ts",
     "admin:recover": "tsx src/cli/recover-admin.ts"
   },

@@ -7,6 +7,7 @@ import type { Transaction } from "@/infrastructure/transactions/with-transaction
 import type { Actor } from "@/modules/permissions/authorize";
 import { readableVersions, type FileRow } from "@/modules/permissions/file-access";
 import type { PagePermission } from "@/modules/permissions/page-access";
+import { deleteFileEntry, refreshFileEntry } from "@/modules/search/entries";
 
 import { auditFile } from "./file-audit";
 import { fileEventDefinitions } from "./file-events";
@@ -236,6 +237,7 @@ export async function copyFiles(
         number: index + 1,
       });
     }
+    await refreshFileEntry(tx, made.id);
   }
   return replacements;
 }
@@ -277,6 +279,7 @@ export async function releaseObjects(tx: Transaction, objectIds: string[]): Prom
 }
 
 async function deleteFileRow(tx: Transaction, fileId: string): Promise<string[]> {
+  await deleteFileEntry(tx, fileId);
   // Lets the append-only trigger accept deletions for this file, in this transaction only.
   await tx.execute(sql`select set_config('scribehall.purging_file', ${fileId}, true)`);
   const removed = await tx

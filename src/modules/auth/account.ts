@@ -13,6 +13,7 @@ import { withTransaction, type Transaction } from "@/infrastructure/transactions
 import type { AuditEventName } from "@/modules/auditing/audit-event-definitions";
 import { writeAuditEvent } from "@/modules/auditing/write-audit-event";
 import { requireUser, type Actor, type AuthorizedUser } from "@/modules/permissions/authorize";
+import { refreshNamed } from "@/modules/search/entries";
 
 import { requestEmail } from "./account-events";
 import { cancelLinks } from "./account-links";
@@ -121,6 +122,7 @@ export async function changeMyName(
       .update(users)
       .set({ name, version: sql`${users.version} + 1` })
       .where(eq(users.id, user.id));
+    await refreshNamed(tx, user.id);
     await audit(tx, user, "users.name-changed", actor!);
   });
 }

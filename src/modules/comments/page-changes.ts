@@ -3,6 +3,7 @@ import { and, desc, eq, inArray, or } from "drizzle-orm";
 import { comments, commentThreads, pageVersions, reactions } from "@/db/schema";
 import type { Transaction } from "@/infrastructure/transactions/with-transaction";
 import { readContent, type PageContent } from "@/modules/pages/content";
+import { deleteCommentEntries } from "@/modules/search/entries";
 
 import { markedThreads, quoteAt } from "./anchors";
 
@@ -91,6 +92,7 @@ export async function recheckMarks(
 
 /** Before a page is purged. Its notices are deleted by the caller first. */
 export async function deleteComments(tx: Transaction, pageId: string): Promise<void> {
+  await deleteCommentEntries(tx, pageId);
   await tx.delete(reactions).where(eq(reactions.pageId, pageId));
   await tx.delete(comments).where(eq(comments.pageId, pageId));
   await tx.delete(commentThreads).where(eq(commentThreads.pageId, pageId));

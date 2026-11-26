@@ -1,5 +1,8 @@
 import type { CommentListing } from "@/modules/comments/listing";
 import type { FileView } from "@/modules/files/file-views";
+import type { quickFind } from "@/modules/search/search";
+
+type QuickFound = Awaited<ReturnType<typeof quickFind>>;
 
 export type ActionState =
   | { status: "idle" }
@@ -18,6 +21,10 @@ export type ActionState =
       files?: FileView[];
       /** A page's comments, as the editor shows them. */
       comments?: CommentListing;
+      /** A page's labels, or labels to suggest. */
+      labels?: string[];
+      /** What quick find found. */
+      quick?: QuickFound;
       /** The thread just started. */
       threadId?: string;
       /** Where to go next. */

@@ -2,7 +2,7 @@ import { Page } from "@/components/signed-in-page";
 import { PageEditor } from "@/components/page-editor";
 import { liveEditingUrl } from "@/config/runtime";
 import { requirePageAccount } from "@/http/current-actor";
-import { loadEditPage, pageId, pageSlug } from "@/http/page-data";
+import { loadEditPage, markVisited, pageId, pageSlug } from "@/http/page-data";
 
 export default async function EditPage({
   params,
@@ -12,6 +12,7 @@ export default async function EditPage({
   const { actor } = await requirePageAccount();
   const { spaceId, slug } = await params;
   const draft = await loadEditPage(actor, pageId(spaceId), pageSlug(slug));
+  await markVisited(actor, { pageId: draft.pageId });
 
   return (
     <Page title="Edit page">

@@ -12,6 +12,7 @@ import type { Scanner } from "@/infrastructure/scanning/clamav";
 import { withTransaction } from "@/infrastructure/transactions/with-transaction";
 import type { Actor } from "@/modules/permissions/authorize";
 import { requirePagePermission } from "@/modules/permissions/page-access";
+import { refreshFileEntry } from "@/modules/search/entries";
 
 import { detectKind, detectSize, HEAD_BYTES } from "./detect-kind";
 import { auditFile } from "./file-audit";
@@ -218,6 +219,7 @@ async function attach(
       addedIn: input.place,
       uploadedByUserId: user.id,
     });
+    await refreshFileEntry(tx, file.id);
     const target = { type: "file" as const, id: file.id };
     if (existing) {
       await auditFile(tx, actor, target, page, "files.replaced", { pageId: page.id, number });

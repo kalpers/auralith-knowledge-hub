@@ -11,6 +11,10 @@ export const organizations = pgTable(
     requireTwoStep: boolean("require_two_step").notNull().default(false),
     // The largest upload (7.2).
     maxFileMegabytes: integer("max_file_megabytes").notNull().default(100),
+    // English word matching, or exact words for any other language (8.6).
+    searchLanguage: text("search_language", { enum: ["english", "simple"] })
+      .notNull()
+      .default("english"),
     version: integer("version").notNull().default(1),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true })
@@ -23,5 +27,9 @@ export const organizations = pgTable(
     check("organizations_singleton_check", sql`${table.singleton}`),
     check("organizations_max_file_check", sql`${table.maxFileMegabytes} between 1 and 500`),
     check("organizations_name_check", sql`length(trim(${table.name})) > 0`),
+    check(
+      "organizations_search_language_check",
+      sql`${table.searchLanguage} in ('english', 'simple')`,
+    ),
   ],
 );

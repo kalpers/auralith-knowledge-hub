@@ -20,6 +20,9 @@ import { listNotifications } from "@/modules/notifications/notifications";
 import { getPageWatch, getSpaceWatch, listMyWatches } from "@/modules/notifications/watching";
 import type { Actor } from "@/modules/permissions/authorize";
 import { getSbu, listSbuMembers, listSbus, reviewSbuAccess } from "@/modules/sbus/sbus";
+import { getPageLabels, listLabelPages } from "@/modules/search/labels";
+import { isFavorite, listFavorites, listRecent, recordVisit, type Target } from "@/modules/search/personal-lists";
+import { authorName, getSearchOptions, search, type SearchInput } from "@/modules/search/search";
 import { getSpace, getSpaceAccess, listSpaces, searchPeople } from "@/modules/spaces/spaces";
 import { previewRemoval } from "@/modules/versions/removal";
 import { compareVersions, getVersion, listVersions } from "@/modules/versions/versions";
@@ -42,8 +45,13 @@ export const optionalNumber = (value: string | string[] | undefined) =>
   value === undefined ? undefined : pageNumber(value);
 
 /** A single search parameter. */
-export function pageText(value: string | string[] | undefined): string {
-  return typeof value === "string" ? value.slice(0, 100) : "";
+export function pageText(value: string | string[] | undefined, max = 100): string {
+  return typeof value === "string" ? value.slice(0, max) : "";
+}
+
+/** An optional ID from an address. A malformed one is ignored. */
+export function optionalId(value: string | string[] | undefined): string | undefined {
+  return typeof value === "string" && z.uuid().safeParse(value).success ? value : undefined;
 }
 
 export const loadUsersPage = (actor: Actor) => loadForPage(() => listUsers(getDatabase(), actor));
@@ -105,6 +113,7 @@ export const loadSpacePage = (actor: Actor, spaceId: string) =>
     space: await getSpace(getDatabase(), actor, spaceId),
     tree: await getTree(getDatabase(), actor, spaceId),
     watch: await getSpaceWatch(getDatabase(), actor, spaceId),
+    favorite: await isFavorite(getDatabase(), actor, { spaceId }),
   }));
 
 export const loadPageWatch = (actor: Actor, pageId: string) =>
@@ -144,6 +153,32 @@ export async function loadPage(actor: Actor, spaceId: string, slug: string) {
   if (result.redirectTo !== undefined) redirect(result.redirectTo);
   return result;
 }
+
+export const loadPageExtras = (actor: Actor, pageId: string) =>
+  loadForPage(async () => ({
+    labels: await getPageLabels(getDatabase(), actor, pageId),
+    favorite: await isFavorite(getDatabase(), actor, { pageId }),
+  }));
+
+/** After a screen has loaded its data. Never stops it from showing (D19). */
+export const markVisited = (actor: Actor, target: Target) => recordVisit(getDatabase(), actor, target);
+
+export const loadSearchPage = (actor: Actor, input: SearchInput) =>
+  loadForPage(async () => ({
+    ...(await search(getDatabase(), actor, input)),
+    options: await getSearchOptions(getDatabase(), actor),
+    authorName: input.authorId ? await authorName(getDatabase(), actor, input.authorId) : null,
+  }));
+
+export const loadLabelPage = (actor: Actor, input: Parameters<typeof listLabelPages>[2]) =>
+  loadForPage(async () => ({
+    ...(await listLabelPages(getDatabase(), actor, input)),
+    options: await getSearchOptions(getDatabase(), actor),
+  }));
+
+export const loadFavoritesPage = (actor: Actor) => loadForPage(() => listFavorites(getDatabase(), actor));
+
+export const loadRecentPage = (actor: Actor) => loadForPage(() => listRecent(getDatabase(), actor));
 
 export const loadPageComments = (actor: Actor, pageId: string) =>
   loadForPage(() => listComments(getDatabase(), actor, { pageId, view: "page" }));

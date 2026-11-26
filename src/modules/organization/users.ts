@@ -29,6 +29,8 @@ import { deleteTwoStep } from "@/modules/auth/two-step";
 import { removeSbuAdminRoles } from "@/modules/sbus/admin-roles";
 import { archivePersonalSpace, reactivatePersonalSpace } from "@/modules/spaces/personal-spaces";
 import { requirePermission, type Actor } from "@/modules/permissions/authorize";
+import { refreshNamed } from "@/modules/search/entries";
+import { forgetPerson } from "@/modules/search/personal-lists";
 
 export const FORMER_USER_NAME = "Former user";
 
@@ -290,7 +292,10 @@ export async function updateUser(
       { id: user.id, expectedVersion: input.expectedVersion },
       { name: input.name, email: input.email },
     );
-    if (input.name !== user.name) await audit(tx, actor!, user, "users.name-changed");
+    if (input.name !== user.name) {
+      await refreshNamed(tx, user.id);
+      await audit(tx, actor!, user, "users.name-changed");
+    }
     if (input.email !== user.email) {
       await cancelLinks(tx, user.id);
       await audit(tx, actor!, user, "users.email-changed");
@@ -424,6 +429,9 @@ export async function anonymizeUser(
     await tx.delete(notificationPreferences).where(eq(notificationPreferences.userId, user.id));
     await tx.delete(accessRequests).where(eq(accessRequests.requesterUserId, user.id));
     await tx.delete(accountNotices).where(eq(accountNotices.userId, user.id));
+    await forgetPerson(tx, user.id);
+    // Search no longer finds pages by their old name (13.6).
+    await refreshNamed(tx, user.id);
     await audit(tx, actor!, user, "users.anonymized");
   });
 }

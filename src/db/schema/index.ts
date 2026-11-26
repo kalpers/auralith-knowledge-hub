@@ -4,6 +4,7 @@ export * from "./audit-events";
 export * from "./comments";
 export * from "./embed-sites";
 export * from "./files";
+export * from "./finding";
 export * from "./groups";
 export * from "./idempotency-keys";
 export * from "./notifications";
