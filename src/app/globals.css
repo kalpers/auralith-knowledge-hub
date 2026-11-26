@@ -451,3 +451,38 @@
 .comparison[data-only="true"] > [data-same] {
   display: none;
 }
+
+/* Inline comments. Plain until Phase 16. */
+.comment-mark {
+  background: #fef0c7;
+  border-bottom: 2px solid #dc6803;
+  color: inherit;
+  cursor: pointer;
+}
+.comment-mark[data-active] {
+  background: #fedf89;
+}
+.comment-thread[data-active] {
+  outline: 2px solid #dc6803;
+}
+.comment-editor .ProseMirror {
+  min-height: 4rem;
+  border: 1px solid;
+  padding: 0.5rem;
+}
+.comment-editor .ProseMirror ul {
+  list-style: disc;
+  margin-left: 1.5rem;
+}
+.comment-editor .ProseMirror ol {
+  list-style: decimal;
+  margin-left: 1.5rem;
+}
+.comment-body ul {
+  list-style: disc;
+  margin-left: 1.5rem;
+}
+.comment-body ol {
+  list-style: decimal;
+  margin-left: 1.5rem;
+}

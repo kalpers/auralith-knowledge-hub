@@ -244,6 +244,7 @@ const operations: Record<string, { run: (actor: Actor | null) => Promise<unknown
 // Helpers given an authorized transaction, and the hourly cleanup.
 const notProtected = [
   "findPageId",
+  "resolveLinks",
   "resolveReferences",
   "resolvePeople",
   "purgeOldTrash",

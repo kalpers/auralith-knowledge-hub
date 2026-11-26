@@ -1,3 +1,4 @@
+import type { CommentListing } from "@/modules/comments/listing";
 import type { FileView } from "@/modules/files/file-views";
 
 export type ActionState =
@@ -15,6 +16,10 @@ export type ActionState =
       shared?: { withoutAccess: { id: string; name: string }[]; partlyWithoutAccess: string[] };
       /** What the editor shows of files. */
       files?: FileView[];
+      /** A page's comments, as the editor shows them. */
+      comments?: CommentListing;
+      /** The thread just started. */
+      threadId?: string;
       /** Where to go next. */
       path?: string;
       /** The same request may be sent again, confirmed. */

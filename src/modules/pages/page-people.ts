@@ -12,14 +12,18 @@ const CHECKED = 50;
 
 export type Person = { id: string; name: string };
 
-/** Active people who can view a page, for someone editing it. No email addresses. */
+/**
+ * Active people who can view a page, for someone editing it, or commenting on it. No email
+ * addresses.
+ */
 export async function findPeopleForPage(
   database: Database,
   actor: Actor | null,
-  input: { pageId: string; query: string },
+  input: { pageId: string; query: string; for?: "editing" | "commenting" },
 ): Promise<Person[]> {
   return withTransaction(database, async (tx) => {
-    const { user, page } = await requirePagePermission(tx, actor, input.pageId, "page.edit");
+    const permission = input.for === "commenting" ? "page.comment" : "page.edit";
+    const { user, page } = await requirePagePermission(tx, actor, input.pageId, permission);
     const text = input.query.trim().toLowerCase();
     if (text === "") return [];
     const pattern = `%${text.replace(/[\\%_]/g, "\\$&")}%`;

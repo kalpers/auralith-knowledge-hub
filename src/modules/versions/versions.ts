@@ -4,6 +4,7 @@ import type { Database } from "@/db";
 import { pageVersions, removedPageVersions } from "@/db/schema";
 import { AppError } from "@/infrastructure/errors/app-error";
 import { withTransaction, type Transaction } from "@/infrastructure/transactions/with-transaction";
+import { withoutCommentMarks } from "@/modules/comments/anchors";
 import { readContent, type PageContent } from "@/modules/pages/content";
 import { resolvePeople } from "@/modules/pages/page-people";
 import { pagePath } from "@/modules/pages/page-path";
@@ -208,7 +209,9 @@ export async function compareVersions(
       const row = rows.find((version) => version.number === number);
       if (!row) throw new AppError("not_found");
       const { title, createdAt: publishedAt } = row;
-      return { number, title, publishedAt, content: readContent(row.content, row.schemaVersion) };
+      // Comment marks aren't content.
+      const content = withoutCommentMarks(readContent(row.content, row.schemaVersion));
+      return { number, title, publishedAt, content };
     };
     const [from, to] = [read(older), read(newer)];
     const both: PageContent = {

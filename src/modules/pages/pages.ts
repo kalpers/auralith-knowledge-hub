@@ -6,6 +6,7 @@ import { AppError } from "@/infrastructure/errors/app-error";
 import { runIdempotent } from "@/infrastructure/idempotency/run-idempotent";
 import { withTransaction, type Transaction } from "@/infrastructure/transactions/with-transaction";
 import { liveDocumentName } from "@/modules/collaboration/live-protocol";
+import { withoutCommentMarks } from "@/modules/comments/anchors";
 import { fileKey } from "@/modules/files/file-views";
 import { copyFiles, maxFileMegabytes, publishFiles, resolveFiles } from "@/modules/files/page-files";
 import { embedSiteNames, resolveEmbeds } from "@/modules/organization/embed-sites";
@@ -126,7 +127,7 @@ async function loadTree(tx: Transaction, userId: string, spaceId: string): Promi
 }
 
 /** Where a link to each page leads, for pages the user can view. */
-async function resolveLinks(
+export async function resolveLinks(
   tx: Transaction,
   userId: string,
   pageIds: string[],
@@ -576,10 +577,12 @@ async function copyOne(
     organizationId: source.organizationId,
     pageId: copy.id,
     title,
-    // Its tasks are new ones, and its files are its own.
-    content: withTaskIds(
-      withFiles(content, (reference) => copied.get(fileKey(reference))),
-      { all: true },
+    // Its tasks are new ones, and its files are its own. Comments stay with the original (D16).
+    content: withoutCommentMarks(
+      withTaskIds(
+        withFiles(content, (reference) => copied.get(fileKey(reference))),
+        { all: true },
+      ),
     ),
     schemaVersion: from.schemaVersion,
     editorUserIds: [actor.userId],

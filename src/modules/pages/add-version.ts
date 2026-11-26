@@ -2,6 +2,7 @@ import { eq, sql } from "drizzle-orm";
 
 import { pages, pageVersions } from "@/db/schema";
 import type { Transaction } from "@/infrastructure/transactions/with-transaction";
+import { recordMarks } from "@/modules/comments/page-changes";
 import { autoWatch } from "@/modules/notifications/auto-watch";
 import { announceVersion } from "@/modules/notifications/notification-events";
 import type { PageRow } from "@/modules/permissions/page-access";
@@ -38,6 +39,7 @@ export async function addVersion(
       version: sql`${pages.version} + 1`,
     })
     .where(eq(pages.id, page.id));
+  await recordMarks(tx, page.id, number, values.content);
   await autoWatch(tx, page, values.contributorUserIds);
   await announceVersion(tx, page, number);
   return { id, number };

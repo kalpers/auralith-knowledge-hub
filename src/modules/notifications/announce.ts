@@ -14,6 +14,7 @@ import {
   queueEmail,
 } from "./notification-events";
 import type { NotificationKind } from "./notification-kinds";
+import { announceCommentEvent } from "./announce-comment";
 import { newlyNamed } from "./version-changes";
 
 type Version = typeof pageVersions.$inferSelect;
@@ -165,6 +166,12 @@ export function createAnnouncementHandlers(
   emailEnabled: boolean,
 ): OutboxHandlers {
   return {
+    "notifications.comment-added": async ({ eventId, payload }) => {
+      const event = notificationEventDefinitions["notifications.comment-added"].parse(payload);
+      await withTransaction(database, (tx) =>
+        announceCommentEvent(tx, { id: eventId, ...event }, emailEnabled),
+      );
+    },
     "notifications.version-published": async ({ eventId, payload }) => {
       const event =
         notificationEventDefinitions["notifications.version-published"].parse(payload);

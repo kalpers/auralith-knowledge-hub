@@ -237,6 +237,21 @@ describe("editing together", () => {
     expect((await draftRow(pageId)).editorUserIds).toEqual([]);
   });
 
+  it("counts nobody who only marked a comment's text (C1)", async () => {
+    await edit(editor, pageId, "comment here");
+    await publish(editor, pageId);
+    const client = await open(other);
+    const { stateVersion } = await draftRow(pageId);
+    const text = (client.document.getXmlFragment(CONTENT_FIELD).get(0) as Y.XmlElement).firstChild as Y.XmlText;
+    text.format(0, 7, { comment: { threadId: randomUUID() } });
+    await client.sent();
+    client.destroy();
+    await vi.waitFor(async () => expect((await draftRow(pageId)).stateVersion).toBeGreaterThan(stateVersion), 5_000);
+    const draft = await draftRow(pageId);
+    expect(JSON.stringify(draft.content)).toContain('"type":"comment"');
+    expect(draft.editorUserIds).toEqual([]);
+  });
+
   it("keeps twelve editors identical", async () => {
     const people = [editor, other];
     for (let count = 2; count < 12; count += 1) {

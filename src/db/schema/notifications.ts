@@ -14,6 +14,7 @@ import {
 
 import { DEFAULT_EMAIL, NOTIFICATION_KINDS } from "../../modules/notifications/notification-kinds";
 
+import { comments } from "./comments";
 import { organizations } from "./organizations";
 import { accessRequests, pages } from "./pages";
 import { spaces } from "./spaces";
@@ -46,6 +47,8 @@ export const notifications = pgTable(
       .notNull()
       .references(() => users.id),
     accessRequestId: uuid("access_request_id").references(() => accessRequests.id),
+    // The comment it is about, for replies, comments and mentions in comments.
+    commentId: uuid("comment_id").references(() => comments.id),
     // One person's repeated publishes share a notice (9.5).
     firstVersion: integer("first_version"),
     lastVersion: integer("last_version"),
@@ -61,7 +64,7 @@ export const notifications = pgTable(
   (table) => [
     check(
       "notifications_kind_check",
-      sql`${table.kind} in ('mention', 'task', 'share', 'published', 'access_requested', 'restriction_removed')`,
+      sql`${table.kind} in ('mention', 'task', 'share', 'published', 'access_requested', 'restriction_removed', 'reply', 'comment')`,
     ),
     check(
       "notifications_request_check",
@@ -69,7 +72,11 @@ export const notifications = pgTable(
     ),
     check(
       "notifications_versions_check",
-      sql`num_nonnulls(${table.firstVersion}, ${table.lastVersion}) = case when ${table.kind} in ('mention', 'task', 'published') then 2 else 0 end`,
+      sql`num_nonnulls(${table.firstVersion}, ${table.lastVersion}) = case when ${table.kind} in ('task', 'published') or (${table.kind} = 'mention' and ${table.commentId} is null) then 2 else 0 end`,
+    ),
+    check(
+      "notifications_comment_check",
+      sql`case when ${table.kind} in ('reply', 'comment') then ${table.commentId} is not null when ${table.kind} = 'mention' then true else ${table.commentId} is null end`,
     ),
     check("notifications_note_check", sql`${table.note} is null or ${table.kind} = 'share'`),
     unique("notifications_source_unique").on(table.userId, table.sourceEventId),
@@ -79,6 +86,7 @@ export const notifications = pgTable(
     index("notifications_user_index").on(table.userId, table.updatedAt),
     index("notifications_page_index").on(table.pageId),
     index("notifications_request_index").on(table.accessRequestId),
+    index("notifications_comment_index").on(table.commentId),
     index("notifications_updated_index").on(table.updatedAt),
   ],
 );
@@ -123,6 +131,8 @@ export const notificationPreferences = pgTable(
     emailRestrictionRemoved: boolean("email_restriction_removed")
       .notNull()
       .default(DEFAULT_EMAIL.restriction_removed),
+    emailReply: boolean("email_reply").notNull().default(DEFAULT_EMAIL.reply),
+    emailComment: boolean("email_comment").notNull().default(DEFAULT_EMAIL.comment),
     updatedAt: timestamp("updated_at", { withTimezone: true })
       .notNull()
       .defaultNow()

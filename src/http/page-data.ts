@@ -2,6 +2,7 @@ import { notFound, redirect } from "next/navigation";
 import { z } from "zod";
 
 import { getDatabase } from "@/db";
+import { listComments } from "@/modules/comments/listing";
 import { getGroup, listOrganizationGroups, listSbuGroups } from "@/modules/groups/groups";
 import { listAccessRequests, listMyPageRequests } from "@/modules/pages/access-requests";
 import { listDiscardedDrafts } from "@/modules/pages/discarded-drafts";
@@ -143,6 +144,9 @@ export async function loadPage(actor: Actor, spaceId: string, slug: string) {
   if (result.redirectTo !== undefined) redirect(result.redirectTo);
   return result;
 }
+
+export const loadPageComments = (actor: Actor, pageId: string) =>
+  loadForPage(() => listComments(getDatabase(), actor, { pageId, view: "page" }));
 
 export const loadPageRequests = (actor: Actor, pageId: string) =>
   loadForPage(() => listMyPageRequests(getDatabase(), actor, pageId));

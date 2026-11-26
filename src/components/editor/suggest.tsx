@@ -96,15 +96,17 @@ function plugin(editor: Editor, menu: SuggestMenuState, trigger: Trigger) {
   return Suggestion(options);
 }
 
-/** The slash menu, mentions and emoji. */
+/** The slash menu, mentions and emoji. Comments have no slash menu, and find people who can comment. */
 export const Suggest = Extension.create<{
   menu: SuggestMenuState;
   names: PeopleNames;
   pageId: string;
+  for?: "editing" | "commenting";
 }>({
   name: "suggest",
   addProseMirrorPlugins() {
     const { menu, names, pageId } = this.options;
+    const purpose = this.options.for ?? "editing";
     const triggers: Trigger[] = [
       {
         name: "insert",
@@ -126,7 +128,9 @@ export const Suggest = Extension.create<{
         debounce: 200,
         items: async (_, query) => {
           if (query.trim() === "") return [];
-          const result = await findPeopleAction({ pageId, query }).catch(() => undefined);
+          const result = await findPeopleAction({ pageId, query, for: purpose }).catch(
+            () => undefined,
+          );
           const people = result?.status === "done" ? (result.people ?? []) : [];
           return people.map(({ id, name }) => ({
             label: name,
@@ -158,7 +162,9 @@ export const Suggest = Extension.create<{
               })),
       },
     ];
-    return triggers.map((trigger) => plugin(this.editor, menu, trigger));
+    return triggers
+      .filter((trigger) => purpose === "editing" || trigger.name !== "insert")
+      .map((trigger) => plugin(this.editor, menu, trigger));
   },
 });
 

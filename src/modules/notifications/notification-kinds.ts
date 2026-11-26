@@ -5,6 +5,8 @@ export const NOTIFICATION_KINDS = [
   "published",
   "access_requested",
   "restriction_removed",
+  "reply",
+  "comment",
 ] as const;
 export type NotificationKind = (typeof NOTIFICATION_KINDS)[number];
 
@@ -16,6 +18,8 @@ export const DEFAULT_EMAIL: Record<NotificationKind, boolean> = {
   published: false,
   access_requested: true,
   restriction_removed: true,
+  reply: true,
+  comment: false,
 };
 
 export const NOTIFICATION_KIND_LABELS: Record<NotificationKind, string> = {
@@ -25,4 +29,6 @@ export const NOTIFICATION_KIND_LABELS: Record<NotificationKind, string> = {
   published: "Changes are published on what I watch",
   access_requested: "Someone asks for access that I can give",
   restriction_removed: "An administrator removes a restriction from my page",
+  reply: "Someone replies to a comment thread I wrote in",
+  comment: "Someone comments on what I watch",
 };

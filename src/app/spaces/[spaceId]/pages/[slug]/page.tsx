@@ -6,10 +6,13 @@ import { ActionForm } from "@/components/action-form";
 import { Field, Section } from "@/components/fields";
 import { Page } from "@/components/signed-in-page";
 import { PageFiles } from "@/components/page-files";
+import { PageComments } from "@/components/page-comments";
 import { PageContent } from "@/components/page-content";
 import { requirePageAccount } from "@/http/current-actor";
+import { withAnchors } from "@/modules/comments/anchors";
 import {
   loadPage,
+  loadPageComments,
   loadPageFiles,
   loadPageRequests,
   loadPageWatch,
@@ -30,6 +33,11 @@ export default async function PagePage({
   const requests = page.isOwner ? await loadPageRequests(actor, page.id) : [];
   const watch = await loadPageWatch(actor, page.id);
   const listed = await loadPageFiles(actor, page.id);
+  const comments = await loadPageComments(actor, page.id);
+  // Open threads on the text, highlighted where the reader may see them.
+  const highlighted = comments.threads
+    .filter((thread) => thread.place === "attached" && !thread.resolved)
+    .map(({ id }) => id);
   const path = `/spaces/${page.spaceId}/pages/${encodeURIComponent(page.slug)}`;
 
   return (
@@ -73,8 +81,23 @@ export default async function PagePage({
           .
         </p>
       )}
+      {comments.threads.length > 0 && (
+        <p>
+          <a href="#comments" className="underline">
+            {comments.threads.length === 1 ? "1 comment thread" : `${comments.threads.length} comment threads`}
+          </a>
+        </p>
+      )}
       {content && (
-        <PageContent content={content} links={links} people={people} embeds={embeds} files={files} />
+        <PageContent
+          id="page-text"
+          content={withAnchors(content, comments.anchors)}
+          links={links}
+          people={people}
+          embeds={embeds}
+          files={files}
+          threads={highlighted}
+        />
       )}
       <PageFiles
         pageId={page.id}
@@ -83,6 +106,7 @@ export default async function PagePage({
         mayEdit={mayEdit}
         mayDelete={result.permissions.includes("page.delete")}
       />
+      <PageComments listing={comments} articleId="page-text" mayEdit={mayEdit} />
       {children.length > 0 && (
         <Section title="Pages below">
           <ul className="underline">

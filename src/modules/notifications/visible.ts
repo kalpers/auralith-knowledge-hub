@@ -1,8 +1,9 @@
 import { and, eq, isNull, sql, type SQL } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 
-import { accessRequests, notifications, pages, spaces, users } from "@/db/schema";
+import { accessRequests, comments, notifications, pages, spaces, users } from "@/db/schema";
 import type { Transaction } from "@/infrastructure/transactions/with-transaction";
+import { commentText, readCommentBody } from "@/modules/comments/comment-content";
 import { pageAccess } from "@/modules/permissions/page-access";
 import { spaceAccess } from "@/modules/permissions/space-access";
 import { pagePath } from "@/modules/pages/page-path";
@@ -11,10 +12,23 @@ const spaceOwner = alias(users, "space_owner");
 const requester = alias(users, "requester");
 
 /** Queries with this join pages, and give the same answer as the page engine. */
-function canView(userId: string, spaceIds: string[]): SQL {
+function canView(userId: string, spaceIds: string[], permission = "page.view"): SQL {
   const inSpaces = sql`any(${sql.param(`{${spaceIds.join(",")}}`)}::uuid[])`;
-  return sql`${pages.id} in (select a.page_id from ${pageAccess(userId, inSpaces)} a where a.permission = 'page.view')`;
+  return sql`${pages.id} in (select a.page_id from ${pageAccess(userId, inSpaces)} a where a.permission = ${permission})`;
 }
+
+/** The same rule as `modules/comments/visible.ts`: a comment that is there, in a thread they may read. */
+function canReadComment(userId: string, spaceIds: string[]): SQL {
+  return sql`(${notifications.commentId} is null or exists (
+    select 1 from comments c join comment_threads t on t.id = c.thread_id
+    where c.id = ${notifications.commentId} and c.deleted_at is null and (
+      t.kind = 'page' or t.started_on = 'version' or t.marked_version is not null
+      or ${canView(userId, spaceIds, "page.edit")}
+    )
+  ))`;
+}
+
+const EXCERPT = 200;
 
 type Scope = { unreadOnly?: boolean; where?: SQL };
 
@@ -49,6 +63,7 @@ function visible(userId: string, spaceIds: string[], scope: Scope): SQL {
       (${canView(userId, spaceIds)} and (${notifications.kind} <> 'access_requested' or ${pages.ownerUserId} = ${userId}))
       or (${notifications.kind} = 'access_requested' and ${administers(userId)})
     )`,
+    canReadComment(userId, spaceIds),
   )!;
 }
 
@@ -93,6 +108,9 @@ export async function selectVisible(
       firstVersion: notifications.firstVersion,
       lastVersion: notifications.lastVersion,
       note: notifications.note,
+      commentId: notifications.commentId,
+      commentBody: comments.body,
+      commentSchemaVersion: comments.schemaVersion,
       readAt: notifications.readAt,
       updatedAt: notifications.updatedAt,
     })
@@ -103,15 +121,21 @@ export async function selectVisible(
     .innerJoin(users, eq(users.id, notifications.actorUserId))
     .leftJoin(accessRequests, eq(accessRequests.id, notifications.accessRequestId))
     .leftJoin(requester, eq(requester.id, accessRequests.requesterUserId))
+    .leftJoin(comments, eq(comments.id, notifications.commentId))
     .where(visible(userId, spaceIds, options))
     .orderBy(sql`${notifications.updatedAt} desc`, sql`${notifications.id} desc`)
     .limit(options.limit);
-  return rows.map(({ slug, administers: mayAct, ...row }) => ({
+  return rows.map(({ slug, administers: mayAct, commentBody, commentSchemaVersion, ...row }) => ({
     ...row,
+    // Shown in the app only, never emailed (D12).
+    excerpt:
+      commentBody === null || commentSchemaVersion === null
+        ? null
+        : commentText(readCommentBody(commentBody, commentSchemaVersion), EXCERPT),
     path:
       row.kind === "access_requested" && mayAct
         ? `/spaces/${row.spaceId}/requests`
-        : pagePath({ spaceId: row.spaceId, slug }),
+        : `${pagePath({ spaceId: row.spaceId, slug })}${row.commentId ? `#comment-${row.commentId}` : ""}`,
   }));
 }
 

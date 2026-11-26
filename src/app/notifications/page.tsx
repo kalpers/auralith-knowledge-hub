@@ -40,6 +40,7 @@ export default async function NotificationsPage({
               </p>
               <p>{time(notice.updatedAt)} UTC</p>
               {notice.note && <p className="whitespace-pre-wrap">Note: {notice.note}</p>}
+              {notice.excerpt && <blockquote className="border-l-4 pl-2">{notice.excerpt}</blockquote>}
               <ActionForm action={openNotificationAction} submit="Open">
                 <input type="hidden" name="notificationId" value={notice.id} />
               </ActionForm>

@@ -51,7 +51,7 @@ const upTo = (max: number) => (value: string) => value.slice(0, max);
 const uuid = (value: string) => (/^[0-9a-f-]{36}$/.test(value) ? value : undefined);
 
 /** Links hold an address only. The server allows http, https and mailto. */
-const Link = Mark.create({
+export const Link = Mark.create({
   name: "link",
   inclusive: false,
   excludes: "pageLink",
@@ -65,7 +65,7 @@ const Link = Mark.create({
 });
 
 /** Links to pages hold the page's ID, so they survive renames and moves. */
-const PageLink = Mark.create({
+export const PageLink = Mark.create({
   name: "pageLink",
   inclusive: false,
   excludes: "link",
@@ -78,6 +78,24 @@ const PageLink = Mark.create({
   }),
   parseHTML: () => [{ tag: "span[data-page-id]" }],
   renderHTML: ({ HTMLAttributes }) => ["span", { ...HTMLAttributes, class: "underline" }, 0],
+});
+
+/**
+ * Where an inline comment thread is (C1). Threads may overlap. Never taken from pasted HTML, so a
+ * copy of the text doesn't carry the thread. The comment panel highlights threads that are open.
+ */
+export const CommentMark = Mark.create({
+  name: "comment",
+  inclusive: false,
+  excludes: "",
+  addAttributes: () => ({
+    threadId: {
+      default: "",
+      renderHTML: ({ threadId }: Record<string, unknown>) => ({ "data-comment": String(threadId) }),
+    },
+  }),
+  parseHTML: () => [],
+  renderHTML: ({ HTMLAttributes }) => ["span", HTMLAttributes, 0],
 });
 
 /** Colors are names, so they can look right on any background. */
@@ -305,6 +323,7 @@ export const editorExtensions = [
   Alignment,
   Link,
   PageLink,
+  CommentMark,
   TextColor,
   Highlight,
   Mention,

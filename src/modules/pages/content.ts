@@ -34,17 +34,22 @@ import {
 } from "./content-options";
 import { parseContentV1 } from "./content-v1";
 import { parseContentV2 } from "./content-v2";
+import { parseContentV3 } from "./content-v3";
 import { SCHEMA_VERSION } from "./schema-version";
 
 export { SCHEMA_VERSION };
 export const MAX_CONTENT_BYTES = 1024 * 1024;
 const MAX_DEPTH = 100;
+/** Threads on the same text. */
+export const MAX_COMMENT_MARKS = 20;
 
 export type Mark =
   | { type: "bold" | "italic" | "underline" | "strike" | "code" }
   | { type: "textColor" | "highlight"; attrs: { color: Color } }
   | { type: "link"; attrs: { href: string } }
-  | { type: "pageLink"; attrs: { pageId: string } };
+  | { type: "pageLink"; attrs: { pageId: string } }
+  /** Where an inline comment thread is. Several can overlap (C1). */
+  | { type: "comment"; attrs: { threadId: string } };
 
 export type Inline =
   | { type: "text"; text: string; marks?: Mark[] }
@@ -188,6 +193,10 @@ function parseMark(value: unknown): Mark {
       const { pageId } = object(raw.attrs, ["pageId"]);
       return { type: "pageLink", attrs: { pageId: uuid(pageId) } };
     }
+    case "comment": {
+      const { threadId } = object(raw.attrs, ["threadId"]);
+      return { type: "comment", attrs: { threadId: uuid(threadId) } };
+    }
     default:
       return refuse();
   }
@@ -227,7 +236,10 @@ function parseInline(value: unknown): Inline {
   if (raw.marks === undefined) return { type: "text", text };
 
   const marks = list(raw.marks).map(parseMark);
-  if (new Set(marks.map((mark) => mark.type)).size !== marks.length) refuse();
+  // Each kind once, apart from comments, each once per thread.
+  const kinds = marks.map((mark) => (mark.type === "comment" ? mark.attrs.threadId : mark.type));
+  if (new Set(kinds).size !== marks.length) refuse();
+  if (marks.filter((mark) => mark.type === "comment").length > MAX_COMMENT_MARKS) refuse();
   return { type: "text", text, marks };
 }
 
@@ -521,6 +533,7 @@ export function parseContentText(text: string): PageContent {
 export function readContent(value: unknown, schemaVersion: number): PageContent {
   if (schemaVersion === 1) return parseContentV1(value);
   if (schemaVersion === 2) return parseContentV2(value);
+  if (schemaVersion === 3) return parseContentV3(value);
   if (schemaVersion !== SCHEMA_VERSION) throw new Error("Unknown content schema version");
   return parseContent(value);
 }

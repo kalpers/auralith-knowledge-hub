@@ -21,6 +21,7 @@ import {
   type LiveMessage,
 } from "@/modules/collaboration/live-protocol";
 import { readLiveToken } from "@/modules/collaboration/live-tokens";
+import { withoutCommentMarks } from "@/modules/comments/anchors";
 import { SCHEMA_VERSION } from "@/modules/pages/content";
 import type { Actor } from "@/modules/permissions/authorize";
 
@@ -70,7 +71,8 @@ const refuse = () => Promise.reject({ code: 4403, reason: "permission-denied" })
 /** What an edit would change. Undefined, when invalid, counts as always changed. */
 function fingerprintOf(document: Document): string | undefined {
   const content = readDocument(document);
-  return content && JSON.stringify([readTitle(document), content]);
+  // Adding or removing a comment's mark isn't an edit.
+  return content && JSON.stringify([readTitle(document), withoutCommentMarks(content)]);
 }
 
 export class CollaborationServer {

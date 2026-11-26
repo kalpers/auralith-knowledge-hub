@@ -17,6 +17,7 @@ import {
 import { AppError } from "@/infrastructure/errors/app-error";
 import { updateVersioned } from "@/infrastructure/transactions/update-versioned";
 import { withTransaction, type Transaction } from "@/infrastructure/transactions/with-transaction";
+import { deleteComments } from "@/modules/comments/page-changes";
 import { purgeFilesOfPage } from "@/modules/files/page-files";
 import type { Actor } from "@/modules/permissions/authorize";
 import { blockedPages, requirePagePermission, type PageRow } from "@/modules/permissions/page-access";
@@ -182,6 +183,7 @@ async function purge(tx: Transaction, actor: Actor | "system", page: PageRow): P
   await tx.delete(pageDrafts).where(eq(pageDrafts.pageId, page.id));
   await tx.delete(pageSlugs).where(eq(pageSlugs.pageId, page.id));
   await tx.delete(notifications).where(eq(notifications.pageId, page.id));
+  await deleteComments(tx, page.id);
   await tx.delete(watches).where(eq(watches.pageId, page.id));
   await tx.delete(accessRequests).where(eq(accessRequests.pageId, page.id));
   // Only other trashed pages can still name it as their parent.

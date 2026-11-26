@@ -2,6 +2,7 @@ import { common, createLowlight } from "lowlight";
 import Link from "next/link";
 import { Fragment, type ReactNode } from "react";
 
+import { textblocks } from "@/modules/comments/anchors";
 import { fileKey, type FileView } from "@/modules/files/file-views";
 import type { Player } from "@/modules/organization/embed-rules";
 import type {
@@ -23,6 +24,10 @@ export type References = {
   people: Record<string, string>;
   embeds: Record<string, Player>;
   files: Record<string, FileView>;
+  /** Open inline threads the reader may see, which are highlighted. */
+  threads?: readonly string[];
+  /** Each text block's number, for finding a selection again (see modules/comments/anchors.ts). */
+  blockNumbers?: ReadonlyMap<object, number>;
 };
 
 /** Longer code is shown plain, because highlighting it would be slow. */
@@ -67,10 +72,14 @@ function InlineNode({ node, to }: { node: Inline; to: References }): ReactNode {
     case "hardBreak":
       return <br />;
     case "mention":
-      return <span className="mention">@{to.people[node.attrs.userId] ?? "Unknown person"}</span>;
+      return (
+        <span className="mention" data-atom="">
+          @{to.people[node.attrs.userId] ?? "Unknown person"}
+        </span>
+      );
     case "status":
       return (
-        <span className="status-label" data-color={node.attrs.color}>
+        <span className="status-label" data-color={node.attrs.color} data-atom="">
           {node.attrs.label}
         </span>
       );
@@ -119,6 +128,16 @@ function InlineNode({ node, to }: { node: Inline; to: References }): ReactNode {
         }
         break;
       }
+      case "comment":
+        // Other threads, or ones the reader may not see, leave no trace.
+        if (to.threads?.includes(mark.attrs.threadId)) {
+          result = (
+            <mark className="comment-mark" data-thread={mark.attrs.threadId}>
+              {result}
+            </mark>
+          );
+        }
+        break;
     }
   }
   return result;
@@ -248,7 +267,11 @@ function BlockNode({ node, to }: { node: Block; to: References }): ReactNode {
   switch (node.type) {
     case "paragraph":
       return (
-        <p className="my-2 min-h-4" style={{ textAlign: node.attrs?.textAlign }}>
+        <p
+          className="my-2 min-h-4"
+          style={{ textAlign: node.attrs?.textAlign }}
+          data-block={to.blockNumbers?.get(node)}
+        >
           <Inlines nodes={node.content} to={to} />
         </p>
       );
@@ -256,7 +279,11 @@ function BlockNode({ node, to }: { node: Block; to: References }): ReactNode {
       // The page's title is the only first-level heading.
       const Heading = (["h2", "h3", "h4", "h5"] as const)[node.attrs.level - 1];
       return (
-        <Heading className="mt-4 font-semibold" style={{ textAlign: node.attrs.textAlign }}>
+        <Heading
+          className="mt-4 font-semibold"
+          style={{ textAlign: node.attrs.textAlign }}
+          data-block={to.blockNumbers?.get(node)}
+        >
           <Inlines nodes={node.content} to={to} />
         </Heading>
       );
@@ -371,10 +398,17 @@ export function Blocks({ nodes, to }: { nodes: Block[]; to: References }) {
 }
 
 /** Renders checked content with React, which escapes all text. */
-export function PageContent({ content, ...to }: { content: Content } & References) {
+export function PageContent({
+  content,
+  id,
+  ...to
+}: { content: Content; id?: string } & Omit<References, "blockNumbers">) {
+  const blockNumbers = new Map<object, number>(
+    textblocks(content).map((block, index) => [block, index]),
+  );
   return (
-    <article aria-label="Page content" className="page-content">
-      <Blocks nodes={content.content} to={to} />
+    <article aria-label="Page content" className="page-content" id={id}>
+      <Blocks nodes={content.content} to={{ ...to, blockNumbers }} />
     </article>
   );
 }

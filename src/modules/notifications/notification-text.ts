@@ -5,7 +5,7 @@ import type { VisibleNotification } from "./visible";
 type Described = Pick<
   VisibleNotification,
   "kind" | "actor" | "requester" | "title" | "spaceName"
->;
+> & { commentId?: string | null };
 
 /** One line of text, whatever was typed. */
 const line = (value: string) => value.replace(/[\p{C}\s]+/gu, " ").trim();
@@ -16,7 +16,9 @@ export function notificationText(notice: Described): string {
   const title = notice.title === null ? "a restricted page" : line(notice.title);
   switch (notice.kind) {
     case "mention":
-      return `${actor} mentioned you on ${title}`;
+      return notice.commentId
+        ? `${actor} mentioned you in a comment on ${title}`
+        : `${actor} mentioned you on ${title}`;
     case "task":
       return `${actor} gave you a task on ${title}`;
     case "share":
@@ -31,6 +33,10 @@ export function notificationText(notice: Described): string {
     }
     case "restriction_removed":
       return `${actor} removed a restriction from ${title}, so more people may view or edit it`;
+    case "reply":
+      return `${actor} replied to a comment thread on ${title}`;
+    case "comment":
+      return `${actor} commented on ${title}`;
   }
 }
 

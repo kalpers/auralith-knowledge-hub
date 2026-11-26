@@ -13,6 +13,7 @@ import {
 import { AppError } from "@/infrastructure/errors/app-error";
 import { withTransaction, type Transaction } from "@/infrastructure/transactions/with-transaction";
 import { filesInState } from "@/modules/collaboration/live-document";
+import { recheckMarks } from "@/modules/comments/page-changes";
 import { fileKey } from "@/modules/files/file-views";
 import { removeFileVersions } from "@/modules/files/page-files";
 import { auditPage } from "@/modules/pages/page-audit";
@@ -199,6 +200,7 @@ export async function removeVersions(
     await tx
       .delete(pageVersions)
       .where(and(eq(pageVersions.pageId, page.id), inArray(pageVersions.number, numbers)));
+    await recheckMarks(tx, page.id, numbers);
     await tx
       .delete(discardedDrafts)
       .where(

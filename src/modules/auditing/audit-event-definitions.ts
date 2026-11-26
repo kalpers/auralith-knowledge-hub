@@ -95,6 +95,7 @@ export const auditEventDefinitions = {
   "pages.access-requested": none,
   "pages.access-requested-for": person,
   "pages.access-request-dismissed": z.strictObject({ userId: z.uuid() }),
+  "pages.comment-deleted": z.strictObject({ commentId: z.uuid(), authorUserId: z.uuid() }),
   "files.added": z.strictObject({ pageId: z.uuid() }),
   "files.copied": z.strictObject({ pageId: z.uuid(), fromFileId: z.uuid() }),
   "files.replaced": z.strictObject({ pageId: z.uuid(), number: z.int() }),

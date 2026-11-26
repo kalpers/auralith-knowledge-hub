@@ -3,6 +3,7 @@
 import Collaboration from "@tiptap/extension-collaboration";
 import CollaborationCaret from "@tiptap/extension-collaboration-caret";
 import { EditorContent, useEditor, type Editor } from "@tiptap/react";
+import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type * as Y from "yjs";
@@ -25,6 +26,7 @@ import { useLiveDraft, type LiveState, type StopReason } from "./live-connection
 import { newRequestKey } from "./request-key";
 import { sendFile } from "./upload-request";
 import { PeopleLabels, TaskIds } from "./editor/behavior";
+import type { EditorCommentsHandle } from "./editor/comments";
 import { ContextBar } from "./editor/context-bar";
 import { FileInfos } from "./editor/file-infos";
 import { anchorAt, CHOOSE_FILES, insertMedia, isUnnamed, MediaBlocks } from "./editor/media";
@@ -32,6 +34,11 @@ import { convertPastedHtml, isOnlyImages } from "./editor/paste";
 import { PeopleNames } from "./editor/people-names";
 import { Suggest, SuggestMenu, SuggestMenuState } from "./editor/suggest";
 import { Toolbar, ToolButton } from "./editor/toolbar";
+
+// Loaded apart, so the editor needn't wait for it.
+const EditorComments = dynamic(() => import("./editor/comments").then((module) => module.EditorComments), {
+  ssr: false,
+});
 
 const STOPPED_TEXT: Record<StopReason, string> = {
   refused: "You can't edit this page now. Changes not yet received are only here.",
@@ -68,6 +75,8 @@ export function PageEditor(props: Props) {
   const live = useLiveDraft(props);
   const router = useRouter();
   const editorRef = useRef<Editor | null>(null);
+  const [editor, setEditor] = useState<Editor | null>(null);
+  const commentsRef = useRef<EditorCommentsHandle>(null);
   const [note, setNote] = useState("");
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
@@ -112,7 +121,13 @@ export function PageEditor(props: Props) {
     setBusy(false);
   }
 
-  const publish = () =>
+  const publish = async () => {
+    // Readers' new threads are marked first, so the version keeps them (C1).
+    if (working) await commentsRef.current?.markPending().catch(() => undefined);
+    await publishNow();
+  };
+
+  const publishNow = () =>
     withAll(async () => {
       setAsking(undefined);
       publishKey.current ||= newRequestKey();
@@ -170,6 +185,7 @@ export function PageEditor(props: Props) {
             embedSites={props.embedSites}
             maxFileMegabytes={props.maxFileMegabytes}
             editorRef={editorRef}
+            onEditor={setEditor}
             onMessage={setMessage}
             onUploads={setUploads}
           />
@@ -223,6 +239,7 @@ export function PageEditor(props: Props) {
           Close
         </ToolButton>
       </p>
+      <EditorComments pageId={props.pageId} editor={editor} usable={working} handle={commentsRef} />
       {asking === "publish" && (
         <Confirm
           text={`${names(others)} still editing. Their changes so far are published too.`}
@@ -419,6 +436,7 @@ function TextEditor(props: {
   embedSites: string[];
   maxFileMegabytes: number;
   editorRef: React.RefObject<Editor | null>;
+  onEditor: (editor: Editor | null) => void;
   onMessage: (message: string) => void;
   onUploads: (count: number) => void;
 }) {
@@ -518,10 +536,11 @@ function TextEditor(props: {
     dom.addEventListener(CHOOSE_FILES, choose);
     return () => dom.removeEventListener(CHOOSE_FILES, choose);
   }, [editor]);
-  const { editorRef } = props;
+  const { editorRef, onEditor } = props;
   useEffect(() => {
     editorRef.current = editor;
-  }, [editor, editorRef]);
+    onEditor(editor);
+  }, [editor, editorRef, onEditor]);
   useEffect(() => {
     editor?.setEditable(!stopped, false);
   }, [editor, stopped]);

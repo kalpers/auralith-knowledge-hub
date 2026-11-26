@@ -91,7 +91,7 @@ const withMedia = doc(
   table(row(cell({}, media()))),
 );
 
-describe("schema version 3", () => {
+describe("schema version 4", () => {
   it("accepts everything, and the same as the editor", () => {
     const parsed = parseContent(withMedia);
     expect(readContent(parsed, SCHEMA_VERSION)).toEqual(parsed);
@@ -103,7 +103,7 @@ describe("schema version 3", () => {
       "blockquote bulletList codeBlock column columns diagram doc embed expand hardBreak heading horizontalRule listItem media mention orderedList panel paragraph status table tableCell tableHeader tableRow taskItem taskList text".split(" "),
     );
     expect(Object.keys(schema.marks).sort()).toEqual(
-      "bold code highlight italic link pageLink strike textColor underline".split(" "),
+      "bold code comment highlight italic link pageLink strike textColor underline".split(" "),
     );
   });
 

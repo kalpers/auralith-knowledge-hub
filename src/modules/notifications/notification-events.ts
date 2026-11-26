@@ -11,6 +11,12 @@ import type { NotificationKind } from "./notification-kinds";
 export const notificationEventDefinitions = {
   "notifications.version-published": z.strictObject({ pageId: z.uuid(), number: z.int().positive() }),
   "notifications.email-due": z.strictObject({ notificationId: z.uuid() }),
+  // Mentioned: people newly mentioned in the comment. Edited: only they are told.
+  "notifications.comment-added": z.strictObject({
+    commentId: z.uuid(),
+    mentioned: z.array(z.uuid()).max(500),
+    edited: z.boolean(),
+  }),
 };
 
 /** An email about published changes waits this long, so it covers several (D10). */
@@ -26,6 +32,19 @@ export async function announceVersion(
     organizationId: page.organizationId,
     event: "notifications.version-published",
     payload: { pageId: page.id, number },
+  });
+}
+
+/** Tells people of a comment after commit (D11). */
+export async function announceComment(
+  tx: Transaction,
+  page: { organizationId: string },
+  payload: { commentId: string; mentioned: string[]; edited: boolean },
+): Promise<void> {
+  await writeOutboxEvent(tx, notificationEventDefinitions, {
+    organizationId: page.organizationId,
+    event: "notifications.comment-added",
+    payload: { ...payload, mentioned: payload.mentioned.slice(0, 500) },
   });
 }
 
@@ -50,6 +69,7 @@ export type NewNotification = {
   pageId: string;
   actorUserId: string;
   accessRequestId?: string;
+  commentId?: string;
   firstVersion?: number;
   lastVersion?: number;
   note?: string | null;

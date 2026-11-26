@@ -84,7 +84,11 @@ export async function publishPageAction(input: unknown) {
   );
 }
 
-const peopleInput = z.object({ pageId: z.uuid(), query: z.string().max(100) });
+const peopleInput = z.object({
+  pageId: z.uuid(),
+  query: z.string().max(100),
+  for: z.enum(["editing", "commenting"]).optional(),
+});
 
 /** For mentions and tasks. */
 export async function findPeopleAction(input: unknown) {
