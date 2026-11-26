@@ -1,6 +1,6 @@
 # Phase 10 Completion Report
 
-**Status: built, awaiting owner review. Not committed.**
+**Status: accepted by the owner, 2026-11-26. Committed and pushed to GitHub (`bb8bee2`).**
 
 ## Summary
 
@@ -50,7 +50,7 @@ Node 26.13.0, PostgreSQL 17 (`postgres:17-alpine`), Versity S3 Gateway 1.11.0 fo
 | Unread count with 100 comment notices, 20,000 pages, 2,000 restricted | 48 ms. The list of notices 70 ms |
 | No comment text, quote or address in audit, outbox or idempotency rows | Pass, tested |
 | `POSTGRES_PASSWORD` and `APP_SECRET` in any file git would add | Not found |
-| CI | Not run. Nothing has been pushed |
+| CI | Pass, as reported by the owner after pushing `bb8bee2` |
 
 ## Tests executed
 
@@ -92,4 +92,4 @@ While measuring this, I set my changes aside with `git stash` to time the editor
 
 ## Next-phase readiness
 
-Ready for owner review. After acceptance, commit and push, and report CI.
+The owner accepted the phase. Ready to plan Phase 11.
