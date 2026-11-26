@@ -1,6 +1,6 @@
 # Phase 9 Completion Report
 
-**Status: awaiting owner review. Not committed.**
+**Status: accepted by the owner, 2026-11-25. Committed and pushed to GitHub (`71fd715`).**
 
 ## Summary
 
@@ -49,7 +49,7 @@ Node 26.13.0, PostgreSQL 17 (`postgres:17-alpine`), Versity S3 Gateway 1.11.0 fo
 | One publish with 100 space watchers | Publishing 90 ms. Announcing, in the worker, 2.7 s |
 | No title, note, address or content in audit, outbox or idempotency rows | Pass, tested |
 | `POSTGRES_PASSWORD` and `APP_SECRET` in any file git would add | Not found |
-| CI | Not run, because nothing is pushed |
+| CI | Pass, as reported by the owner after pushing `71fd715` |
 
 ## Tests executed
 
@@ -87,4 +87,4 @@ Tests ran in PowerShell. The first full browser runs failed 3 tests. Two were fr
 
 ## Next-phase readiness
 
-Ready to plan Phase 10 after owner review.
+The owner accepted the phase. Ready to plan Phase 10.
