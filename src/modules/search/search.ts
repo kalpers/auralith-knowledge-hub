@@ -34,7 +34,7 @@ const QUICK = 5;
  * - A comment: not deleted, in a thread the person may read (`modules/comments/visible.ts`).
  * - A file: not in the trash, with a version the person may see (`permissions/file-access.ts`).
  */
-function visibleEntries(userId: string, includeArchived: boolean): SQL {
+function visibleEntries(userId: string, includeArchived: boolean, matching: SQL = sql`true`): SQL {
   return sql`(
     with access as materialized (
       select a.page_id, bool_or(a.permission = 'page.edit') as can_edit
@@ -48,7 +48,7 @@ function visibleEntries(userId: string, includeArchived: boolean): SQL {
     join access x on x.page_id = e.page_id
     join pages p on p.id = e.page_id
     join spaces s on s.id = p.space_id
-    where p.current_version is not null
+    where ${matching} and p.current_version is not null
       ${includeArchived ? sql`` : sql`and s.status = 'active'`}
       and (e.kind <> 'comment' or exists (
         select 1 from comments c join comment_threads t on t.id = c.thread_id
@@ -67,9 +67,11 @@ function visibleEntries(userId: string, includeArchived: boolean): SQL {
  * Title matches first, then relevance, then the newest (D6). Phase 13 adds Verified and Outdated
  * here (C1).
  */
-function ranking(language: SearchLanguage): SQL {
-  return sql`(e.kind <> 'comment' and to_tsvector(${language}::regconfig, e.title) @@ q.query) desc,
-    ts_rank_cd(e.vector, q.query) desc, e.changed_at desc, e.id`;
+function ranking(query: SQL): SQL {
+  // A title match is a match among the title's words, which alone have weight A (D1). ts_rank,
+  // because ts_rank_cd took 2 seconds for a word on 65,000 rows, and ts_rank 33 ms.
+  return sql`(ts_rank('{0, 0, 0, 1}', e.vector, ${query}) > 0) desc,
+    ts_rank(e.vector, ${query}) desc, e.changed_at desc, e.id`;
 }
 
 export type SearchInput = {
@@ -156,24 +158,24 @@ export async function search(
     const language = await searchLanguage(tx, user.organizationId);
     const screen = Math.min(Math.max(1, Math.trunc(input.screen ?? 1)), MAX_SCREENS);
     const headline = `StartSel=${MATCH_START}, StopSel=${MATCH_END}, MaxWords=30, MinWords=12, MaxFragments=2, FragmentDelimiter=" … "`;
+    // Written out where it is used, so PostgreSQL finds matches through the index.
+    const query = sql`websearch_to_tsquery(${language}::regconfig, ${text})`;
     const rows = await tx.execute<Row>(sql`
-      with q as (select websearch_to_tsquery(${language}::regconfig, ${text}) as query),
-      found as (
+      with found as (
         select e.*
-        from ${visibleEntries(user.id, Boolean(input.includeArchived))} e, q
-        where e.organization_id = ${user.organizationId} and e.vector @@ q.query and ${filters(input)}
-        order by ${ranking(language)}
+        from ${visibleEntries(user.id, Boolean(input.includeArchived), sql`e.vector @@ ${query}`)} e
+        where ${filters(input)}
+        order by ${ranking(query)}
         offset ${(screen - 1) * PER_SCREEN}
         limit ${PER_SCREEN + 1}
       )
       select e.kind, e.page_id, e.comment_id, e.file_id, e.title, e.page_title, e.slug, e.space_id, e.archived, e.changed_at,
         coalesce(s.name, o.name || ' (personal space)') as space_name,
-        ts_headline(${language}::regconfig, case when e.body = '' then e.title else e.body end, q.query, ${headline}) as excerpt
+        ts_headline(${language}::regconfig, case when e.body = '' then e.title else e.body end, ${query}, ${headline}) as excerpt
       from found e
-      cross join q
       join spaces s on s.id = e.space_id
       left join users o on o.id = s.owner_user_id
-      order by ${ranking(language)}
+      order by ${ranking(query)}
     `);
     const shown = rows.slice(0, PER_SCREEN);
     const pageIds = [...new Set(shown.filter(({ kind }) => kind === "page").map(({ page_id }) => page_id))];

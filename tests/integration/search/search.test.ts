@@ -4,7 +4,7 @@ import { eq } from "drizzle-orm";
 import { beforeAll, describe, expect, it } from "vitest";
 
 import { getDatabase } from "@/db";
-import { auditEvents, favorites, organizations, pageLabels, recentItems, searchEntries, spaces } from "@/db/schema";
+import { auditEvents, comments, favorites, organizations, pageLabels, recentItems, searchEntries, spaces } from "@/db/schema";
 import { withTransaction } from "@/infrastructure/transactions/with-transaction";
 import { addPageComment, deleteComment, editComment, startInlineThread } from "@/modules/comments/comments";
 import { renameFile, trashFile } from "@/modules/files/files";
@@ -85,9 +85,13 @@ describe("pages", () => {
   });
 
   it("a never-published page isn't found, even by editors (C2)", async () => {
-    const title = word();
-    await makePage(editor, spaceId, { title, published: false });
+    const [title, said] = [word(), word()];
+    const unpublished = await makePage(editor, spaceId, { title, published: false });
     expect(await find(editor, title)).toEqual([]);
+    // Its comments have rows, but aren't found either.
+    await addPageComment(db(), editor, { pageId: unpublished.id, body: body(said), key: key() });
+    expect(await db().select().from(searchEntries).where(eq(searchEntries.pageId, unpublished.id))).toHaveLength(1);
+    expect(await find(editor, said)).toEqual([]);
     // Quick find shows it to editors, as the tree does.
     expect((await quickFind(db(), editor, title)).pages.map(({ title: t }) => t)).toEqual([title]);
     expect((await quickFind(db(), reader, title)).pages).toEqual([]);
@@ -216,6 +220,16 @@ describe("comments", () => {
     await deleteComment(db(), reader, { commentId, expectedVersion: 2 });
     expect(await find(reader, after)).toEqual([]);
     expect(await db().select().from(searchEntries).where(eq(searchEntries.commentId, commentId))).toEqual([]);
+
+    // A deleted comment isn't found even if its row were left behind.
+    const left = word();
+    const { commentId: other } = await addPageComment(db(), reader, { pageId: page.id, body: body(left), key: key() });
+    await db()
+      .update(comments)
+      .set({ body: null, deletedAt: new Date(), deletedByUserId: readerId })
+      .where(eq(comments.id, other));
+    expect(await db().select().from(searchEntries).where(eq(searchEntries.commentId, other))).toHaveLength(1);
+    expect(await find(reader, left)).toEqual([]);
   });
 });
 
