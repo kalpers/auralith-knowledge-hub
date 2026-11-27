@@ -185,7 +185,7 @@ export async function getVersion(
         previous: previous?.number,
       },
       content,
-      references: await resolveReferences(tx, user, { id: page.id, permissions }, content),
+      references: await resolveReferences(tx, user, { ...page, permissions }, content),
     };
   });
 }
@@ -222,7 +222,8 @@ export async function compareVersions(
       page: describePage(authorized),
       from,
       to,
-      references: await resolveReferences(tx, user, { id: page.id, permissions }, both),
+      // Macros are compared by their settings (D11).
+      references: await resolveReferences(tx, user, { ...page, permissions }, both, { macros: false }),
     };
   });
   // Not inside the transaction, because it can take a moment.

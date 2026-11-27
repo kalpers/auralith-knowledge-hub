@@ -3,16 +3,19 @@ import Link from "next/link";
 import { Fragment, type ReactNode } from "react";
 
 import { textblocks } from "@/modules/comments/anchors";
-import { fileKey, type FileView } from "@/modules/files/file-views";
+import { fileKey, fileUrl, sizeText, type FileView } from "@/modules/files/file-views";
 import type { Player } from "@/modules/organization/embed-rules";
 import type {
   Block,
   Cell,
   Inline,
+  Macro,
   PageContent as Content,
   Row,
 } from "@/modules/pages/content";
-import { PANELS } from "@/modules/pages/content-options";
+import { MACRO_NAMES, MACRO_TYPES, PANELS } from "@/modules/pages/content-options";
+import { headingsOf, macroSummary, type Heading } from "@/modules/pages/macro-rules";
+import type { ChildPage, Included, ListedPage, MacroResult } from "@/modules/pages/macros";
 
 import { Diagram } from "./diagram";
 import { EmbedFrame } from "./embed-frame";
@@ -28,6 +31,11 @@ export type References = {
   threads?: readonly string[];
   /** Each text block's number, for finding a selection again (see modules/comments/anchors.ts). */
   blockNumbers?: ReadonlyMap<object, number>;
+  /** Each macro's result, in the order of the content. Without them, macros show their settings. */
+  macros?: readonly MacroResult[];
+  macroNumbers?: ReadonlyMap<object, number>;
+  /** The content's headings, with their anchors. */
+  headings?: readonly Heading[];
 };
 
 /** Longer code is shown plain, because highlighting it would be slow. */
@@ -281,6 +289,7 @@ function BlockNode({ node, to }: { node: Block; to: References }): ReactNode {
       return (
         <Heading
           className="mt-4 font-semibold"
+          id={to.headings?.find((heading) => heading.node === node)?.id}
           style={{ textAlign: node.attrs.textAlign }}
           data-block={to.blockNumbers?.get(node)}
         >
@@ -374,7 +383,209 @@ function BlockNode({ node, to }: { node: Block; to: References }): ReactNode {
       return <Diagram code={node.attrs.code} description={node.attrs.description} />;
     case "media":
       return <Media attrs={node.attrs} file={to.files[fileKey(node.attrs)]} />;
+    default:
+      return <MacroBlock node={node} to={to} />;
   }
+}
+
+/** Shown where a macro has no results: in drafts and comparisons (D4, D11). */
+export function MacroCard({ macro, title }: { macro: Macro; title?: string }) {
+  return (
+    <div className="macro macro-card" role="note" data-macro={macro.type}>
+      {macroSummary(macro, title)}
+    </div>
+  );
+}
+
+function MacroFrame({ macro, children }: { macro: Macro; children: ReactNode }) {
+  return (
+    <section className="macro" aria-label={MACRO_NAMES[macro.type]} data-macro={macro.type}>
+      {children}
+    </section>
+  );
+}
+
+const day = (date: Date) => date.toISOString().slice(0, 10);
+
+function ChildList({ pages }: { pages: ChildPage[] }) {
+  return (
+    <ul className="ml-6 list-disc">
+      {pages.map((page) => (
+        <li key={page.id}>
+          <Link href={page.path} className="underline">
+            {page.title}
+          </Link>
+          {page.children.length > 0 && <ChildList pages={page.children} />}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function PageList({ pages, recent }: { pages: ListedPage[]; recent?: boolean }) {
+  if (pages.length === 0) return <p>No pages.</p>;
+  return (
+    <ul className="ml-6 list-disc">
+      {pages.map((page) => (
+        <li key={page.id}>
+          <Link href={page.path} className="underline">
+            {page.title}
+          </Link>{" "}
+          <span>
+            in {page.spaceName}
+            {recent && `, published ${day(page.publishedAt)} by ${page.publishedBy}`}
+          </span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function TableOfContents({ headings, maxLevel }: { headings: readonly Heading[]; maxLevel: number }) {
+  const shown = headings.filter(({ level }) => level <= maxLevel);
+  if (shown.length === 0) return <p>No headings.</p>;
+  return (
+    <nav aria-label="Table of contents">
+      <ul>
+        {shown.map((heading) => (
+          <li key={heading.id} style={{ marginLeft: `${(heading.level - 1) * 1.5}rem` }}>
+            <a href={`#${heading.id}`} className="underline">
+              {heading.text || "Untitled heading"}
+            </a>
+          </li>
+        ))}
+      </ul>
+    </nav>
+  );
+}
+
+/** Another page's published content, for the same reader. */
+function IncludedPage({ page, prefix }: { page: Included; prefix: string }) {
+  return (
+    <div className="included-page">
+      <p>
+        From{" "}
+        <Link href={page.path} className="underline">
+          {page.title}
+        </Link>
+      </p>
+      <ContentBody content={page.content} prefix={prefix} to={page} />
+    </div>
+  );
+}
+
+function MacroBlock({ node, to }: { node: Macro; to: References }) {
+  const number = to.macroNumbers?.get(node);
+  const result = number === undefined ? undefined : to.macros?.[number];
+  if (!result || result.type !== node.type) return <MacroCard macro={node} />;
+  let body: ReactNode;
+  switch (result.type) {
+    case "tableOfContents":
+      body = (
+        <TableOfContents
+          headings={to.headings ?? []}
+          maxLevel={node.type === "tableOfContents" ? node.attrs.maxLevel : 3}
+        />
+      );
+      break;
+    case "childPages":
+      body = result.pages.length === 0 ? <p>No child pages.</p> : <ChildList pages={result.pages} />;
+      break;
+    case "includePage":
+      switch (result.state) {
+        case "shown":
+          body = <IncludedPage page={result.page} prefix={`i${number}-`} />;
+          break;
+        case "link":
+          body = (
+            <p>
+              <Link href={result.path} className="underline">
+                {result.title}
+              </Link>
+            </p>
+          );
+          break;
+        case "self":
+          body = <p role="note">A page can&apos;t include itself.</p>;
+          break;
+        case "none":
+          body = <p role="note">No page chosen.</p>;
+          break;
+        default:
+          // The same for missing, hidden, trashed and never-published pages (D7).
+          body = <p role="note">Not found or no access</p>;
+      }
+      break;
+    case "labelPages":
+      body =
+        node.type === "labelPages" && node.attrs.labels.length === 0 ? (
+          <p>No labels chosen.</p>
+        ) : (
+          <PageList pages={result.pages} />
+        );
+      break;
+    case "recentPages":
+      body = <PageList pages={result.pages} recent />;
+      break;
+    case "fileList":
+      body =
+        result.files.length === 0 ? (
+          <p>No files.</p>
+        ) : (
+          <ul className="ml-6 list-disc">
+            {result.files.map((file) => (
+              <li key={file.fileId}>
+                <a href={`${fileUrl(file)}?download`} className="break-all underline">
+                  {file.name}
+                </a>{" "}
+                <span>
+                  {sizeText(file.size)}, {day(file.uploadedAt)}
+                </span>
+              </li>
+            ))}
+          </ul>
+        );
+      break;
+  }
+  return <MacroFrame macro={node}>{body}</MacroFrame>;
+}
+
+const isMacro = (node: { type: string }): node is Macro =>
+  (MACRO_TYPES as readonly string[]).includes(node.type);
+
+/** Each macro's number in the order of the content, as the server works out their results. */
+function macroNumbers(content: Content): Map<object, number> {
+  const numbers = new Map<object, number>();
+  const step = (nodes: readonly { type: string; content?: unknown }[]) => {
+    for (const node of nodes) {
+      if (isMacro(node)) numbers.set(node, numbers.size);
+      else if (Array.isArray(node.content)) step(node.content as { type: string; content?: unknown }[]);
+    }
+  };
+  step(content.content);
+  return numbers;
+}
+
+/** Content with its own headings and macros. */
+function ContentBody({
+  content,
+  to,
+  prefix = "",
+}: {
+  content: Content;
+  to: References;
+  prefix?: string;
+}) {
+  return (
+    <Blocks
+      nodes={content.content}
+      to={{
+        ...to,
+        macroNumbers: macroNumbers(content),
+        headings: headingsOf(content, prefix),
+      }}
+    />
+  );
 }
 
 function ColumnsNode({ node, to }: { node: Extract<Block, { type: "columns" }>; to: References }) {
@@ -402,13 +613,13 @@ export function PageContent({
   content,
   id,
   ...to
-}: { content: Content; id?: string } & Omit<References, "blockNumbers">) {
+}: { content: Content; id?: string } & Omit<References, "blockNumbers" | "macroNumbers" | "headings">) {
   const blockNumbers = new Map<object, number>(
     textblocks(content).map((block, index) => [block, index]),
   );
   return (
     <article aria-label="Page content" className="page-content" id={id}>
-      <Blocks nodes={content.content} to={{ ...to, blockNumbers }} />
+      <ContentBody content={content} to={{ ...to, blockNumbers }} />
     </article>
   );
 }

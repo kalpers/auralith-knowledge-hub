@@ -88,6 +88,13 @@ const operations: Record<string, { run: (actor: Actor | null) => Promise<unknown
     run: (a) => pageModule.createPage(db(), a, { spaceId, parentId: page.id, title: page.title }),
     result: canEdit,
   },
+  // A starter template: needs edit in the space, as making the page does (Phase 12 D15).
+  "createPage (from a template)": {
+    run: (a) => pageModule.createPage(db(), a, { spaceId, parentId: null, title: page.title, template: { kind: "starter", key: "how-to" } }),
+    result: spaceEdit,
+  },
+  // Names only pages the person can view, so everyone signed in is allowed (checked in template-matrix).
+  getPageTitles: { run: (a) => pageModule.getPageTitles(db(), a, [page.id]), result: () => "allowed" },
   getTree: { run: (a) => pageModule.getTree(db(), a, spaceId), result: spaceView },
   listPossibleParents: {
     run: (a) => pageModule.listPossibleParents(db(), a, spaceId),

@@ -33,6 +33,7 @@ const ALL: SpacePermission[] = [
   "space.export",
   "space.administer",
   "space.remove-access",
+  "space.manage-templates",
 ];
 function expected(granted: GrantablePermission[], archived: boolean): Set<SpacePermission> {
   const result = new Set<SpacePermission>();
@@ -42,7 +43,7 @@ function expected(granted: GrantablePermission[], archived: boolean): Set<SpaceP
     if (permission === "space.administer") ALL.forEach((item) => result.add(item));
   }
   if (archived) {
-    for (const item of ["space.comment", "space.edit", "space.delete", "space.administer"] as const) {
+    for (const item of ["space.comment", "space.edit", "space.delete", "space.administer", "space.manage-templates"] as const) {
       result.delete(item);
     }
   }

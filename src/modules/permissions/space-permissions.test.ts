@@ -20,7 +20,7 @@ it("gives view with every permission, and comment apart from edit", () => {
     expect(IMPLIED_PERMISSIONS[permission]).toContain("space.view");
   }
   expect(IMPLIED_PERMISSIONS["space.edit"]).not.toContain("space.comment");
-  expect(IMPLIED_PERMISSIONS["space.administer"]).toEqual([...all, "space.remove-access"]);
+  expect(IMPLIED_PERMISSIONS["space.administer"]).toEqual([...all, "space.remove-access", "space.manage-templates"]);
   expect(ARCHIVED_PERMISSIONS).not.toContain("space.edit");
 });
 

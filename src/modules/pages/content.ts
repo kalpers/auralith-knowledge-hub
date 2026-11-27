@@ -1,16 +1,25 @@
 import { AppError } from "@/infrastructure/errors/app-error";
 
 import {
+  DEFAULT_MACRO_LIMIT,
   isAlignment,
+  isChildDepth,
   isCodeLanguage,
   isColor,
   isColumnLayout,
   isDate,
   isEmbedUrl,
+  isLabelName,
+  isMacroScope,
   isMediaAlignment,
   isMediaShown,
   isPanelKind,
   isStatusColor,
+  isTocLevel,
+  MAX_INCLUDES,
+  MAX_MACRO_LABELS,
+  MAX_MACRO_LIMIT,
+  MAX_MACROS,
   MAX_DIAGRAM,
   MAX_DIAGRAM_DESCRIPTION,
   MAX_DIAGRAMS,
@@ -24,17 +33,21 @@ import {
   MAX_TABLE_COLUMNS,
   MAX_TABLE_ROWS,
   type Alignment,
+  type ChildDepth,
   type CodeLanguage,
   type Color,
   type ColumnLayout,
+  type MacroScope,
   type MediaAlignment,
   type MediaShown,
   type PanelKind,
   type StatusColor,
+  type TocLevel,
 } from "./content-options";
 import { parseContentV1 } from "./content-v1";
 import { parseContentV2 } from "./content-v2";
 import { parseContentV3 } from "./content-v3";
+import { parseContentV4 } from "./content-v4";
 import { SCHEMA_VERSION } from "./schema-version";
 
 export { SCHEMA_VERSION };
@@ -100,7 +113,18 @@ export type Block =
   | { type: "table"; content: Row[] }
   | { type: "embed"; attrs: { url: string } }
   | { type: "diagram"; attrs: { code: string; description: string } }
-  | { type: "media"; attrs: MediaAttrs };
+  | { type: "media"; attrs: MediaAttrs }
+  | Macro;
+
+/** Worked out for each reader when the page is read, never stored (11.4, Phase 12 D3). */
+export type Macro =
+  | { type: "tableOfContents"; attrs: { maxLevel: TocLevel } }
+  | { type: "childPages"; attrs: { depth: ChildDepth } }
+  /** No page until one is chosen. */
+  | { type: "includePage"; attrs: { pageId?: string } }
+  | { type: "labelPages"; attrs: { labels: string[]; scope: MacroScope; limit: number } }
+  | { type: "recentPages"; attrs: { scope: MacroScope; limit: number } }
+  | { type: "fileList" };
 
 export type ListItem = { type: "listItem"; content: Block[] };
 export type PageContent = { type: "doc"; content: Block[] };
@@ -258,16 +282,24 @@ const SIMPLE = [
   "codeBlock",
   "horizontalRule",
 ] as const;
+const MACROS = [
+  "tableOfContents",
+  "childPages",
+  "includePage",
+  "labelPages",
+  "recentPages",
+  "fileList",
+] as const;
 const PLACES = {
-  top: new Set<unknown>([...SIMPLE, "panel", "expand", "columns", "table", "embed", "diagram", "media"]),
+  top: new Set<unknown>([...SIMPLE, "panel", "expand", "columns", "table", "embed", "diagram", "media", ...MACROS]),
   simple: new Set<unknown>(SIMPLE),
   cell: new Set<unknown>([...SIMPLE, "panel", "media"]),
-  column: new Set<unknown>([...SIMPLE, "panel", "table", "embed", "diagram", "media"]),
-  expand: new Set<unknown>([...SIMPLE, "panel", "columns", "table", "embed", "diagram", "media"]),
+  column: new Set<unknown>([...SIMPLE, "panel", "table", "embed", "diagram", "media", ...MACROS]),
+  expand: new Set<unknown>([...SIMPLE, "panel", "columns", "table", "embed", "diagram", "media", ...MACROS]),
 };
 type Place = keyof typeof PLACES;
 
-type Counts = { embeds: number; diagrams: number; media: number };
+type Counts = { embeds: number; diagrams: number; media: number; macros: number; includes: number };
 
 function parseBlocks(value: unknown, place: Place, depth: number, counts: Counts): Block[] {
   const items = list(value);
@@ -486,8 +518,63 @@ function parseBlock(value: unknown, place: Place, depth: number, counts: Counts)
       counts.media += 1;
       if (counts.media > MAX_MEDIA) refuse();
       return { type: "media", attrs: parseMedia(raw.attrs) };
+    case "tableOfContents":
+    case "childPages":
+    case "includePage":
+    case "labelPages":
+    case "recentPages":
+    case "fileList":
+      noContent();
+      counts.macros += 1;
+      if (counts.macros > MAX_MACROS) refuse();
+      return parseMacro(raw, counts);
     default:
       return refuse();
+  }
+}
+
+/** A macro's settings. Missing ones take their defaults, as the editor sends them all. */
+function parseMacro(raw: Raw, counts: Counts): Macro {
+  const limit = (value: unknown) => whole(value ?? DEFAULT_MACRO_LIMIT, 1, MAX_MACRO_LIMIT);
+  const scope = (value: unknown): MacroScope => {
+    const kept = value ?? "space";
+    return isMacroScope(kept) ? kept : refuse();
+  };
+  switch (raw.type) {
+    case "tableOfContents": {
+      const { maxLevel = 3 } = attributes(raw.attrs, ["maxLevel"]);
+      if (!isTocLevel(maxLevel)) refuse();
+      return { type: "tableOfContents", attrs: { maxLevel } };
+    }
+    case "childPages": {
+      const { depth = 1 } = attributes(raw.attrs, ["depth"]);
+      if (!isChildDepth(depth)) refuse();
+      return { type: "childPages", attrs: { depth } };
+    }
+    case "includePage": {
+      const { pageId } = attributes(raw.attrs, ["pageId"]);
+      counts.includes += 1;
+      if (counts.includes > MAX_INCLUDES) refuse();
+      return { type: "includePage", attrs: present({ pageId: pageId === undefined ? undefined : uuid(pageId) }) };
+    }
+    case "labelPages": {
+      const attrs = attributes(raw.attrs, ["labels", "scope", "limit"]);
+      const labels = list(attrs.labels ?? []);
+      if (labels.length > MAX_MACRO_LABELS || !labels.every(isLabelName)) refuse();
+      if (new Set(labels).size !== labels.length) refuse();
+      return {
+        type: "labelPages",
+        attrs: { labels: labels as string[], scope: scope(attrs.scope), limit: limit(attrs.limit) },
+      };
+    }
+    case "recentPages": {
+      const attrs = attributes(raw.attrs, ["scope", "limit"]);
+      return { type: "recentPages", attrs: { scope: scope(attrs.scope), limit: limit(attrs.limit) } };
+    }
+    default:
+      // A file list has no settings.
+      if (Object.keys(attributes(raw.attrs, [])).length > 0) refuse();
+      return { type: "fileList" };
   }
 }
 
@@ -513,7 +600,7 @@ function parseMedia(value: unknown): MediaAttrs {
 export function parseContent(value: unknown): PageContent {
   const raw = object(value, ["type", "content"]);
   if (raw.type !== "doc") refuse();
-  const counts = { embeds: 0, diagrams: 0, media: 0 };
+  const counts = { embeds: 0, diagrams: 0, media: 0, macros: 0, includes: 0 };
   return { type: "doc", content: parseBlocks(raw.content, "top", 1, counts) };
 }
 
@@ -534,6 +621,7 @@ export function readContent(value: unknown, schemaVersion: number): PageContent 
   if (schemaVersion === 1) return parseContentV1(value);
   if (schemaVersion === 2) return parseContentV2(value);
   if (schemaVersion === 3) return parseContentV3(value);
+  if (schemaVersion === 4) return parseContentV4(value);
   if (schemaVersion !== SCHEMA_VERSION) throw new Error("Unknown content schema version");
   return parseContent(value);
 }

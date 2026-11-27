@@ -69,6 +69,7 @@ it("applies migrations to an empty database, and nothing the second time", async
     "space_grants",
     "spaces",
     "stored_objects",
+    "templates",
     "two_step_credentials",
     "two_step_recovery_codes",
     "user_sessions",

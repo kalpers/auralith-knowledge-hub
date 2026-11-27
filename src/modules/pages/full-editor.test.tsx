@@ -90,17 +90,27 @@ const withMedia = doc(
   columns("1-1", [media({ shown: "file", number: 3 })], [empty]),
   table(row(cell({}, media()))),
 );
+/** Version 5 adds macros (Phase 12). */
+const withMacros = doc(
+  ...withMedia.content,
+  { type: "tableOfContents", attrs: { maxLevel: 2 } },
+  { type: "childPages", attrs: { depth: 3 } },
+  { type: "includePage", attrs: { pageId: ID } },
+  { type: "includePage", attrs: {} },
+  expand({ type: "labelPages", attrs: { labels: ["how-to", "día"], scope: "all", limit: 20 } }),
+  columns("1-1", [{ type: "recentPages", attrs: { scope: "space", limit: 10 } }], [{ type: "fileList" }]),
+);
 
-describe("schema version 4", () => {
+describe("schema version 5", () => {
   it("accepts everything, and the same as the editor", () => {
-    const parsed = parseContent(withMedia);
+    const parsed = parseContent(withMacros);
     expect(readContent(parsed, SCHEMA_VERSION)).toEqual(parsed);
     const schema = getSchema(editorExtensions);
     const node = schema.nodeFromJSON(parsed);
     node.check();
     expect(parseContent(node.toJSON())).toEqual(parsed);
     expect(Object.keys(schema.nodes).sort()).toEqual(
-      "blockquote bulletList codeBlock column columns diagram doc embed expand hardBreak heading horizontalRule listItem media mention orderedList panel paragraph status table tableCell tableHeader tableRow taskItem taskList text".split(" "),
+      "blockquote bulletList childPages codeBlock column columns diagram doc embed expand fileList hardBreak heading horizontalRule includePage labelPages listItem media mention orderedList panel paragraph recentPages status table tableCell tableHeader tableOfContents tableRow taskItem taskList text".split(" "),
     );
     expect(Object.keys(schema.marks).sort()).toEqual(
       "bold code comment highlight italic link pageLink strike textColor underline".split(" "),
@@ -108,7 +118,7 @@ describe("schema version 4", () => {
   });
 
   it("survives the live document exactly", () => {
-    const parsed = parseContent(withMedia);
+    const parsed = parseContent(withMacros);
     const document = new Y.Doc();
     fillDocument(document, "Title", parsed);
     const loaded = new Y.Doc();
@@ -124,6 +134,16 @@ describe("schema version 4", () => {
     }
     const source = readFileSync("src/modules/pages/content-v2.ts", "utf8").replaceAll("\r\n", "\n");
     expect(createHash("sha256").update(source).digest("hex")).toMatchInlineSnapshot(`"aa5125a413398bfc9224d1f0e78af222a108411c9862ff217a8973292fbc7bbb"`);
+  });
+
+  it("reads all of version 4 as it was, and allows none of version 5 in it", () => {
+    expect(readContent(withMedia, 4)).toEqual(parseContent(withMedia));
+    for (const block of withMacros.content.slice(withMedia.content.length)) {
+      expect(() => readContent(doc(block), 4)).toThrow();
+      expect(() => parseContent(doc(block))).not.toThrow();
+    }
+    const source = readFileSync("src/modules/pages/content-v4.ts", "utf8").replaceAll("\r\n", "\n");
+    expect(createHash("sha256").update(source).digest("hex")).toMatchInlineSnapshot(`"27cb453cfce5100557c6d5b8b6c398545a04eb105421ee5f570d3dcae14bd2a2"`);
   });
 
   it("finds files wherever they are, and replaces them", () => {

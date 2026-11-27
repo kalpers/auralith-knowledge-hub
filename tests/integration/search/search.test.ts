@@ -442,7 +442,8 @@ it("reindexing builds the same rows the commands did (D11)", async () => {
   // Safe to run again.
   await reindexAll(db());
   expect(await db().select().from(searchEntries).where(eq(searchEntries.pageId, page.id))).toHaveLength(before.length);
-});
+  // It rebuilds everything the files before it made, twice.
+}, 120_000);
 
 it("nothing about a search reaches the audit log", async () => {
   const term = word();

@@ -24,6 +24,13 @@ import { getPageLabels, listLabelPages } from "@/modules/search/labels";
 import { isFavorite, listFavorites, listRecent, recordVisit, type Target } from "@/modules/search/personal-lists";
 import { authorName, getSearchOptions, search, type SearchInput } from "@/modules/search/search";
 import { getSpace, getSpaceAccess, listSpaces, searchPeople } from "@/modules/spaces/spaces";
+import type { TemplateTarget } from "@/modules/permissions/template-access";
+import {
+  getTemplate,
+  listSaveTargets,
+  listScopeTemplates,
+  listTemplatesForSpace,
+} from "@/modules/templates/templates";
 import { previewRemoval } from "@/modules/versions/removal";
 import { compareVersions, getVersion, listVersions } from "@/modules/versions/versions";
 
@@ -137,6 +144,21 @@ export async function loadSharePage(actor: Actor, spaceId: string, slug: string)
     ...(await getShareOptions(getDatabase(), actor, page.id)),
   }));
 }
+
+export async function loadSaveAsTemplatePage(actor: Actor, spaceId: string, slug: string) {
+  const { page } = await loadPage(actor, spaceId, slug);
+  return loadForPage(() => listSaveTargets(getDatabase(), actor, page.id));
+}
+
+export const loadScopeTemplatesPage = (actor: Actor, target: TemplateTarget) =>
+  loadForPage(() => listScopeTemplates(getDatabase(), actor, target));
+
+export const loadTemplatePage = (actor: Actor, templateId: string) =>
+  loadForPage(() => getTemplate(getDatabase(), actor, templateId));
+
+/** For a New page form, shown only to people who can make pages in the space. */
+export const loadTemplateChoices = (actor: Actor, spaceId: string) =>
+  loadForPage(() => listTemplatesForSpace(getDatabase(), actor, spaceId));
 
 /** A slug from an address, which arrives encoded. */
 export function pageSlug(value: string): string {

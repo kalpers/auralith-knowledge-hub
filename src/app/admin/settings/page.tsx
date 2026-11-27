@@ -88,6 +88,15 @@ export default async function SettingsPage() {
           </label>
         </ActionForm>
       </Section>
+      <Section title="Templates">
+        <p>
+          Organization templates, and which starter templates are offered, are on{" "}
+          <Link href="/admin/templates" className="underline">
+            Organization templates
+          </Link>
+          .
+        </p>
+      </Section>
       <Section title="Email">
         {isEmailEnabled() ? (
           <ActionForm action={sendTestEmailAction} submit="Send me a test email" />

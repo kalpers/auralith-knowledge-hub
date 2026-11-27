@@ -108,7 +108,8 @@ export async function listDiscardedDrafts(
         id: row.id,
         title: row.title,
         content,
-        ...(await resolveReferences(tx, user, { id: page.id, permissions }, content)),
+        // A draft shows its macros by their settings (D4).
+        ...(await resolveReferences(tx, user, { ...page, permissions }, content, { macros: false })),
       };
     }
     return {

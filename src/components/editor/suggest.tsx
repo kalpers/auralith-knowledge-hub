@@ -96,11 +96,14 @@ function plugin(editor: Editor, menu: SuggestMenuState, trigger: Trigger) {
   return Suggestion(options);
 }
 
-/** The slash menu, mentions and emoji. Comments have no slash menu, and find people who can comment. */
+/**
+ * The slash menu, mentions and emoji. Comments have no slash menu, and find people who can comment.
+ * A template has no page, so no people to mention.
+ */
 export const Suggest = Extension.create<{
   menu: SuggestMenuState;
-  names: PeopleNames;
-  pageId: string;
+  names?: PeopleNames;
+  pageId?: string;
   for?: "editing" | "commenting";
 }>({
   name: "suggest",
@@ -128,6 +131,7 @@ export const Suggest = Extension.create<{
         debounce: 200,
         items: async (_, query) => {
           if (query.trim() === "") return [];
+          if (!pageId) return [];
           const result = await findPeopleAction({ pageId, query, for: purpose }).catch(
             () => undefined,
           );
@@ -135,7 +139,7 @@ export const Suggest = Extension.create<{
           return people.map(({ id, name }) => ({
             label: name,
             choose: (target, range) => {
-              names.add(id, name);
+              names?.add(id, name);
               target
                 .chain()
                 .focus()
@@ -164,6 +168,7 @@ export const Suggest = Extension.create<{
     ];
     return triggers
       .filter((trigger) => purpose === "editing" || trigger.name !== "insert")
+      .filter((trigger) => (pageId && names) || trigger.name !== "mention")
       .map((trigger) => plugin(this.editor, menu, trigger));
   },
 });

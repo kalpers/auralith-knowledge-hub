@@ -4,17 +4,26 @@ import { TaskItem, TaskList } from "@tiptap/extension-list";
 import { Table, TableCell, TableHeader, TableRow } from "@tiptap/extension-table";
 import StarterKit from "@tiptap/starter-kit";
 
+import type { Macro } from "./content";
 import {
+  DEFAULT_MACRO_LIMIT,
   isAlignment,
+  isChildDepth,
   isCodeLanguage,
   isColor,
   isColumnLayout,
   isDate,
   isEmbedUrl,
+  isLabelName,
+  isMacroScope,
   isMediaAlignment,
   isMediaShown,
   isPanelKind,
   isStatusColor,
+  isTocLevel,
+  MAX_MACRO_LABELS,
+  MAX_MACRO_LIMIT,
+  type MacroType,
   MAX_DIAGRAM,
   MAX_DIAGRAM_DESCRIPTION,
   MAX_EXPAND_TITLE,
@@ -23,6 +32,7 @@ import {
   MAX_STATUS,
   MIN_MEDIA_WIDTH,
 } from "./content-options";
+import { macroSummary } from "./macro-rules";
 
 /** Kept in HTML as data, so copying and pasting inside the editor keeps it. */
 function data<T>(
@@ -140,7 +150,7 @@ const Alignment = Extension.create({
 });
 
 /** Wide blocks are those not allowed everywhere. See PLACES in content.ts. */
-const Document = Node.create({ name: "doc", topNode: true, content: "(block | wide)+" });
+const Document = Node.create({ name: "doc", topNode: true, content: "(block | wide | macro)+" });
 
 export const Mention = Node.create({
   name: "mention",
@@ -184,7 +194,7 @@ const Panel = Node.create({
 const Expand = Node.create({
   name: "expand",
   group: "wide",
-  content: "(block | panel | columns | table | embed | diagram | media)+",
+  content: "(block | panel | columns | table | embed | diagram | media | macro)+",
   defining: true,
   isolating: true,
   addAttributes: () => ({ title: data("title", "expand", "", upTo(MAX_EXPAND_TITLE)) }),
@@ -204,7 +214,7 @@ const Columns = Node.create({
 
 const Column = Node.create({
   name: "column",
-  content: "(block | panel | table | embed | diagram | media)+",
+  content: "(block | panel | table | embed | diagram | media | macro)+",
   isolating: true,
   parseHTML: () => [{ tag: "div[data-column]" }],
   renderHTML: () => ["div", { "data-column": "" }, 0],
@@ -268,6 +278,55 @@ const Media = Node.create({
   ],
   renderHTML: ({ HTMLAttributes }) => ["div", HTMLAttributes, "File"],
 });
+
+const scope = () => data("scope", "scope", "space", only(isMacroScope));
+const limit = () => data("limit", "limit", DEFAULT_MACRO_LIMIT, between(1, MAX_MACRO_LIMIT));
+
+/** Macros show their settings while editing. Readers see results after publishing (D4). */
+const macro = (name: MacroType, attributes: () => Record<string, Attribute>) =>
+  Node.create({
+    name,
+    group: "macro",
+    atom: true,
+    draggable: true,
+    addAttributes: attributes,
+    parseHTML: () => [{ tag: `div[data-macro="${name}"]` }],
+    renderHTML: ({ node, HTMLAttributes }) => [
+      "div",
+      { ...HTMLAttributes, "data-macro": name, class: "macro macro-card" },
+      macroSummary({ type: name, attrs: node.attrs } as Macro),
+    ],
+  });
+
+const labelList: Attribute = {
+  default: [],
+  parseHTML: (element) =>
+    (element.getAttribute("data-labels") ?? "")
+      .split(",")
+      .filter(isLabelName)
+      .slice(0, MAX_MACRO_LABELS),
+  renderHTML: ({ labels }: Record<string, unknown>) =>
+    Array.isArray(labels) && labels.length > 0 ? { "data-labels": labels.join(",") } : {},
+};
+
+const Macros = [
+  macro("tableOfContents", () => ({
+    maxLevel: data("maxLevel", "max-level", 3, (value) => {
+      const level = Number(value);
+      return isTocLevel(level) ? level : undefined;
+    }),
+  })),
+  macro("childPages", () => ({
+    depth: data("depth", "depth", 1, (value) => {
+      const depth = Number(value);
+      return isChildDepth(depth) ? depth : undefined;
+    }),
+  })),
+  macro("includePage", () => ({ pageId: data("pageId", "include-id", null as string | null, uuid) })),
+  macro("labelPages", () => ({ labels: labelList, scope: scope(), limit: limit() })),
+  macro("recentPages", () => ({ scope: scope(), limit: limit() })),
+  macro("fileList", () => ({})),
+];
 
 const PageTaskItem = TaskItem.extend({
   content: "paragraph block*",
@@ -354,6 +413,7 @@ export const editorExtensions = [
   Embed,
   Diagram,
   Media,
+  ...Macros,
   Table.extend({ group: "wide" }).configure({ resizable: true, cellMinWidth: 40 }),
   TableRow,
   TableHeader.extend({ content: cellContent, addAttributes: cellAttributes }),

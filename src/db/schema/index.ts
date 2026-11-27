@@ -14,6 +14,7 @@ export * from "./outbox-events";
 export * from "./pages";
 export * from "./sbus";
 export * from "./spaces";
+export * from "./templates";
 export * from "./two-step";
 export * from "./user-sessions";
 export * from "./users";

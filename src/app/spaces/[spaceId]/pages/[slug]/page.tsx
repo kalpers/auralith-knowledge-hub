@@ -10,6 +10,7 @@ import { Page } from "@/components/signed-in-page";
 import { PageFiles } from "@/components/page-files";
 import { PageComments } from "@/components/page-comments";
 import { PageContent } from "@/components/page-content";
+import { TemplateField } from "@/components/template-field";
 import { requirePageAccount } from "@/http/current-actor";
 import { withAnchors } from "@/modules/comments/anchors";
 import {
@@ -19,6 +20,7 @@ import {
   loadPageFiles,
   loadPageRequests,
   loadPageWatch,
+  loadTemplateChoices,
   markVisited,
   pageId,
   pageSlug,
@@ -64,6 +66,7 @@ export default async function PagePage({
         <Link href={`${path}/organize`}>Move, copy or delete</Link>
         {mayEdit && <Link href={`${path}/drafts`}>Discarded drafts</Link>}
         {mayEdit && <Link href={`${path}/restrictions`}>Restrictions</Link>}
+        {page.published && <Link href={`${path}/template`}>Save as template</Link>}
       </p>
       <PageLabels pageId={page.id} labels={extras.labels.labels} mayChange={extras.labels.mayChange} />
       <ActionForm
@@ -110,6 +113,7 @@ export default async function PagePage({
           people={people}
           embeds={embeds}
           files={files}
+          macros={result.macros}
           threads={highlighted}
         />
       )}
@@ -140,6 +144,7 @@ export default async function PagePage({
             <input type="hidden" name="spaceId" value={page.spaceId} />
             <input type="hidden" name="parentId" value={page.id} />
             <Field label="Page title" name="title" maxLength={200} />
+            <TemplateField options={await loadTemplateChoices(actor, page.spaceId)} />
           </ActionForm>
         </Section>
       )}

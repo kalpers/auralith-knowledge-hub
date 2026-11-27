@@ -9,8 +9,11 @@ export const GRANTABLE_PERMISSIONS = [
 
 export type GrantablePermission = (typeof GRANTABLE_PERMISSIONS)[number];
 
-/** Comes with administer. Stays in an archived space, so access can still be taken away. */
-export type SpacePermission = GrantablePermission | "space.remove-access";
+/**
+ * Come with administer. Removing access stays in an archived space, so access can still be taken
+ * away. Managing templates (11.1) doesn't, as an archived space is read only.
+ */
+export type SpacePermission = GrantablePermission | "space.remove-access" | "space.manage-templates";
 
 /** What each grant gives. Comment and edit are separate (6.2). */
 export const IMPLIED_PERMISSIONS: Record<GrantablePermission, readonly SpacePermission[]> = {
@@ -19,7 +22,7 @@ export const IMPLIED_PERMISSIONS: Record<GrantablePermission, readonly SpacePerm
   "space.edit": ["space.view", "space.edit"],
   "space.delete": ["space.view", "space.delete"],
   "space.export": ["space.view", "space.export"],
-  "space.administer": [...GRANTABLE_PERMISSIONS, "space.remove-access"],
+  "space.administer": [...GRANTABLE_PERMISSIONS, "space.remove-access", "space.manage-templates"],
 };
 
 export const ARCHIVED_PERMISSIONS: readonly SpacePermission[] = [

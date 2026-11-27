@@ -8,7 +8,8 @@ import { Field, Section } from "@/components/fields";
 import { Page } from "@/components/signed-in-page";
 import { PageTree } from "@/components/page-tree";
 import { requirePageAccount } from "@/http/current-actor";
-import { loadSpacePage, markVisited, pageId } from "@/http/page-data";
+import { TemplateField } from "@/components/template-field";
+import { loadSpacePage, loadTemplateChoices, markVisited, pageId } from "@/http/page-data";
 
 export default async function SpacePage({ params }: { params: Promise<{ spaceId: string }> }) {
   const { actor } = await requirePageAccount();
@@ -42,12 +43,16 @@ export default async function SpacePage({ params }: { params: Promise<{ spaceId:
           <ActionForm action={createPageAction} submit="Create page">
             <input type="hidden" name="spaceId" value={space.id} />
             <Field label="Page title" name="title" maxLength={200} />
+            <TemplateField options={await loadTemplateChoices(actor, space.id)} />
           </ActionForm>
         </Section>
       )}
       <p className="mt-4 flex gap-3 underline">
         {may.has("space.remove-access") && (
           <Link href={`/spaces/${space.id}/settings`}>Settings and access</Link>
+        )}
+        {may.has("space.manage-templates") && (
+          <Link href={`/spaces/${space.id}/templates`}>Templates</Link>
         )}
         {may.has("space.administer") && (
           <>

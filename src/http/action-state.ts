@@ -23,6 +23,10 @@ export type ActionState =
       comments?: CommentListing;
       /** A page's labels, or labels to suggest. */
       labels?: string[];
+      /** The version just saved, for saving again. */
+      version?: number;
+      /** Pages named, such as an included page. */
+      pages?: { id: string; title: string; path: string }[];
       /** What quick find found. */
       quick?: QuickFound;
       /** The thread just started. */

@@ -12,7 +12,8 @@ export type SbuPermission =
   | "sbu.manage-groups"
   | "sbu.manage-settings"
   | "sbu.create-space"
-  | "sbu.review-access";
+  | "sbu.review-access"
+  | "sbu.manage-templates";
 
 const ADMIN_PERMISSIONS: readonly SbuPermission[] = [
   "sbu.view-members",
@@ -21,6 +22,7 @@ const ADMIN_PERMISSIONS: readonly SbuPermission[] = [
   "sbu.manage-settings",
   "sbu.create-space",
   "sbu.review-access",
+  "sbu.manage-templates",
 ];
 
 /** Organization admins manage people and names, but see no spaces or SBU groups. */

@@ -8,7 +8,7 @@ import { withTransaction, type Transaction } from "@/infrastructure/transactions
 import { liveDocumentName } from "@/modules/collaboration/live-protocol";
 import { withoutCommentMarks } from "@/modules/comments/anchors";
 import { fileKey } from "@/modules/files/file-views";
-import { copyFiles, maxFileMegabytes, publishFiles, resolveFiles } from "@/modules/files/page-files";
+import { copyFiles, maxFileMegabytes, publishFiles } from "@/modules/files/page-files";
 import { embedSiteNames, resolveEmbeds } from "@/modules/organization/embed-sites";
 import { autoWatch } from "@/modules/notifications/auto-watch";
 import { requireUser, type Actor } from "@/modules/permissions/authorize";
@@ -21,23 +21,24 @@ import {
 } from "@/modules/permissions/page-access";
 import { requireSpacePermission } from "@/modules/permissions/space-access";
 import { copyLabels } from "@/modules/search/labels";
+import { templateContentFor, type TemplateChoice } from "@/modules/templates/templates";
 
 import { addVersion } from "./add-version";
 import {
   embedUrls,
   EMPTY_CONTENT,
   fileReferences,
-  linkedPageIds,
-  namedUserIds,
   readContent,
   SCHEMA_VERSION,
   withFiles,
+  withoutEmbeds,
   withTaskIds,
   type PageContent,
 } from "./content";
 import { auditPage } from "./page-audit";
-import { resolvePeople } from "./page-people";
+import { resolveMacros, type MacroResult } from "./macros";
 import { pagePath } from "./page-path";
+import { resolveContentReferences, resolveLinks } from "./references";
 import { keepViewSets, loadViewSets, type RestrictionSet } from "./restriction-sets";
 import { assertSlugFree, keepOldSlug, slugify, takeSlug, titleInput } from "./titles";
 import { ancestorIds, buildTree, nextPosition, placePage, type TreeNode } from "./tree";
@@ -63,10 +64,19 @@ async function requireParent(
 export async function createPage(
   database: Database,
   actor: Actor | null,
-  input: { spaceId: string; parentId: string | null; title: string },
+  input: { spaceId: string; parentId: string | null; title: string; template?: TemplateChoice },
 ): Promise<{ id: string; slug: string }> {
   return withTransaction(database, async (tx) => {
     const user = await requireParent(tx, actor, input.spaceId, input.parentId);
+    // A copy of the template, which changing the template later won't touch (11.3, D19).
+    let content = EMPTY_CONTENT;
+    if (input.template) {
+      const chosen = await templateContentFor(tx, actor, input.spaceId, input.template);
+      const urls = embedUrls(chosen);
+      const allowed = await resolveEmbeds(tx, user.organizationId, urls);
+      const refused = new Set(urls.filter((url) => !allowed[url]));
+      content = withTaskIds(withoutEmbeds(chosen, refused), { all: true });
+    }
     const slug = slugify(input.title);
     await assertSlugFree(tx, input.spaceId, slug);
     await takeSlug(tx, input.spaceId, slug);
@@ -86,12 +96,22 @@ export async function createPage(
       organizationId: user.organizationId,
       pageId: page.id,
       title: input.title,
-      content: EMPTY_CONTENT,
+      content,
       schemaVersion: SCHEMA_VERSION,
       editorUserIds: [user.id],
     });
     await autoWatch(tx, page, [user.id]);
-    await auditPage(tx, actor!, page, "pages.created", {});
+    await auditPage(
+      tx,
+      actor!,
+      page,
+      "pages.created",
+      input.template?.kind === "template"
+        ? { templateId: input.template.id }
+        : input.template
+          ? { starter: input.template.key }
+          : {},
+    );
     return { id: page.id, slug };
   });
 }
@@ -127,35 +147,52 @@ async function loadTree(tx: Transaction, userId: string, spaceId: string): Promi
   return buildTree(all, visible);
 }
 
-/** Where a link to each page leads, for pages the user can view. */
-export async function resolveLinks(
-  tx: Transaction,
-  userId: string,
+export { resolveLinks };
+
+/** Titles of pages the user can view, as the include page macro's settings show them (D4). */
+export async function getPageTitles(
+  database: Database,
+  actor: Actor | null,
   pageIds: string[],
-): Promise<Record<string, string>> {
-  if (pageIds.length === 0) return {};
-  const rows = await tx
-    .select({ id: pages.id, spaceId: pages.spaceId, slug: pages.slug })
-    .from(pages)
-    .where(and(inArray(pages.id, pageIds), pageFilter(userId, "page.view")));
-  return Object.fromEntries(rows.map((row) => [row.id, pagePath(row)]));
+): Promise<{ id: string; title: string; path: string }[]> {
+  return withTransaction(database, async (tx) => {
+    const user = await requireUser(tx, actor);
+    if (pageIds.length === 0) return [];
+    const rows = await tx
+      .select({ id: pages.id, title: pages.title, slug: pages.slug, spaceId: pages.spaceId })
+      .from(pages)
+      .where(
+        and(
+          inArray(pages.id, pageIds),
+          eq(pages.organizationId, user.organizationId),
+          pageFilter(user.id, "page.view"),
+        ),
+      );
+    return rows.map((row) => ({ id: row.id, title: row.title, path: pagePath(row) }));
+  });
 }
 
-/** What content refers to, as far as the user may see it. */
+/**
+ * What content refers to, and its macros' results, as far as the user may see them. Comparing
+ * versions shows macros by their settings, so it leaves results out (D11).
+ */
 export async function resolveReferences(
   tx: Transaction,
   user: { id: string; organizationId: string },
-  page: { id: string; permissions: Set<PagePermission> },
+  page: { id: string; spaceId: string; permissions: Set<PagePermission> },
   content: PageContent | undefined,
-) {
+  options: { macros?: boolean } = {},
+): Promise<ContentReferences> {
   if (!content) return { links: {}, people: {}, embeds: {}, files: {} };
   return {
-    files: await resolveFiles(tx, page.id, page.permissions, fileReferences(content)),
-    links: await resolveLinks(tx, user.id, linkedPageIds(content)),
-    people: await resolvePeople(tx, user.organizationId, namedUserIds(content)),
-    embeds: await resolveEmbeds(tx, user.organizationId, embedUrls(content)),
+    ...(await resolveContentReferences(tx, user, page, content)),
+    ...(options.macros !== false && { macros: await resolveMacros(tx, user, page, content) }),
   };
 }
+
+export type ContentReferences = Awaited<ReturnType<typeof resolveContentReferences>> & {
+  macros?: MacroResult[];
+};
 
 /** Finds a page by its slug or an old one, without saying whether the actor may view it. */
 async function findBySlug(
@@ -254,7 +291,7 @@ export async function getPage(
       },
       permissions: [...permissions],
       content,
-      ...(await resolveReferences(tx, user, { id: page.id, permissions }, content)),
+      ...(await resolveReferences(tx, user, { ...page, permissions }, content)),
       breadcrumbs: [...ancestors]
         .reverse()
         .map((id) => byId.get(id))

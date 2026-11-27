@@ -1,6 +1,6 @@
 # Phase 11 Completion Report
 
-**Status: built, awaiting owner review.** The owner approved the changes and reported that CI passed on `28faae8`. This report adds the work done since then: two tests and a faster search query.
+**Status: accepted by the owner, 2026-11-26. Committed and pushed to GitHub (`c2efea3`).**
 
 ## Summary
 
@@ -54,7 +54,7 @@ Node 26.13.0, PostgreSQL 17 (`postgres:17-alpine`), Versity S3 Gateway 1.11.0 fo
 | Measured: 10,000 pages (1,000 restricted), 50,000 comments, 5,000 files, 20 spaces, on this computer | Searching a rare word 90 ms, a word in every row 227 ms (screen 5: 233 ms), with filters 201 ms, quick find 73 ms, recent items 14 ms (medians of 5). Under the 500 ms of D24. `search:reindex` took 573 s for the 65,000 rows |
 | No search words, page content or address in audit, outbox or logs | Pass, tested for audit. The app's logger has no field that could hold them |
 | `POSTGRES_PASSWORD` and `APP_SECRET` in any file git would add | Not found |
-| CI | Pass on `28faae8`, as reported by the owner. The faster query and two tests since then aren't pushed |
+| CI | Pass on `28faae8` and on `c2efea3` (the faster query and two tests), as reported by the owner |
 
 ## Tests executed
 
@@ -98,4 +98,4 @@ The browser logged one `Cannot read properties of null (reading 'commands')` fro
 
 ## Next-phase readiness
 
-Phase 12 (templates and macros) can list pages by label from `page_labels` through the page engine, as `listLabelPages` does. Phase 13 adds the verified filter and changes `ranking` in `search.ts`, and shows favorites and recent items on home. Stopping here for owner review.
+Phase 12 (templates and macros) can list pages by label from `page_labels` through the page engine, as `listLabelPages` does. Phase 13 adds the verified filter and changes `ranking` in `search.ts`, and shows favorites and recent items on home. The owner accepted the phase. Ready to plan Phase 12.

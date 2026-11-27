@@ -11,6 +11,7 @@ import type {
   Row,
   Task,
 } from "@/modules/pages/content";
+import { MACRO_TYPES } from "@/modules/pages/content-options";
 
 /** "formatted" means the same words with other formatting. */
 export type InlineChange =
@@ -146,11 +147,13 @@ export function mergeText(nodes: readonly Inline[]): Inline[] {
 
 const isText = (node: Node): node is Extract<Node, { type: "paragraph" | "heading" }> =>
   node.type === "paragraph" || node.type === "heading";
+/** Macros too, which are compared by their settings (D11). */
 const isWhole = (node: Node) =>
   node.type === "horizontalRule" ||
   node.type === "media" ||
   node.type === "embed" ||
-  node.type === "diagram";
+  node.type === "diagram" ||
+  (MACRO_TYPES as readonly string[]).includes(node.type);
 
 function childrenOf(node: Node): Node[] {
   if (isText(node) || isWhole(node) || node.type === "codeBlock") return [];

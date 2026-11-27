@@ -4,6 +4,7 @@ import { Comparison } from "@/components/comparison";
 import { Page } from "@/components/signed-in-page";
 import { requirePageAccount } from "@/http/current-actor";
 import { loadComparisonPage, pageId, pageNumber, pageSlug } from "@/http/page-data";
+import { hasMacros } from "@/modules/pages/macro-rules";
 
 export default async function ComparePage({
   params,
@@ -38,6 +39,9 @@ export default async function ComparePage({
         {result.from.publishedAt.toISOString().slice(0, 10)}) to version {result.to.number} (
         {result.to.publishedAt.toISOString().slice(0, 10)}).
       </p>
+      {(hasMacros(result.from.content) || hasMacros(result.to.content)) && (
+        <p role="note">Macros are compared by their settings. They show current content on the page.</p>
+      )}
       <Comparison result={result.comparison} references={result.references} />
     </Page>
   );

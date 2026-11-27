@@ -51,6 +51,11 @@ export default async function HomePage() {
               <Link href="/admin/groups">Organization groups</Link>
             </li>
           )}
+          {can.has("templates.manage") && (
+            <li>
+              <Link href="/admin/templates">Organization templates</Link>
+            </li>
+          )}
           {can.has("organization.manage-settings") && (
             <li>
               <Link href="/admin/settings">Organization settings</Link>

@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import { STARTER_KEYS, TEMPLATE_SCOPES } from "@/modules/templates/starter-keys";
 import { REMOVAL_REASONS } from "@/modules/versions/removal-reasons";
 
 const none = z.strictObject({});
@@ -68,7 +69,19 @@ export const auditEventDefinitions = {
   "spaces.updated": none,
   "spaces.archived": none,
   "spaces.reactivated": none,
-  "pages.created": none,
+  // The template a page was made from, if any (Phase 12 D19). Never its name.
+  "pages.created": z.strictObject({
+    templateId: z.uuid().optional(),
+    starter: z.enum(STARTER_KEYS).optional(),
+  }),
+  "templates.created": z.strictObject({
+    scope: z.enum(TEMPLATE_SCOPES),
+    from: z.enum(["blank", "starter", "page"]),
+  }),
+  "templates.updated": z.strictObject({ scope: z.enum(TEMPLATE_SCOPES) }),
+  "templates.deleted": z.strictObject({ scope: z.enum(TEMPLATE_SCOPES) }),
+  "templates.starter-hidden": z.strictObject({ starter: z.enum(STARTER_KEYS) }),
+  "templates.starter-shown": z.strictObject({ starter: z.enum(STARTER_KEYS) }),
   "pages.published": z.strictObject({ number: z.int() }),
   "pages.draft-discarded": z.strictObject({ generation: z.int() }),
   "pages.draft-recovered": z.strictObject({ generation: z.int() }),

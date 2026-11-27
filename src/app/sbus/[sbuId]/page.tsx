@@ -26,6 +26,11 @@ export default async function SbuPage({ params }: { params: Promise<{ sbuId: str
   return (
     <Page title={sbu.name}>
       <Link href="/sbus">SBUs</Link>
+      {may.has("sbu.manage-templates") && (
+        <p className="underline">
+          <Link href={`/sbus/${sbu.id}/templates`}>Templates for this SBU</Link>
+        </p>
+      )}
       <Section title="Spaces">
         <ul className="underline">
           {spaces.map((space) => (

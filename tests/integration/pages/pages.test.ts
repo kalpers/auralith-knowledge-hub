@@ -156,7 +156,7 @@ describe("writing and publishing", () => {
       .where(eq(pageVersions.pageId, id))
       .orderBy(pageVersions.number);
     expect(versions.map(({ number }) => number)).toEqual([1, 2]);
-    expect(versions[1]).toMatchObject({ note: "Why", publishedByUserId: adminUser.id, schemaVersion: 4 });
+    expect(versions[1]).toMatchObject({ note: "Why", publishedByUserId: adminUser.id, schemaVersion: 5 });
     expect([...versions[1].contributorUserIds].sort()).toEqual([editorUser.id, adminUser.id].sort());
     expect(await auditOf(id)).toEqual(["pages.created", "pages.published", "pages.published"]);
     const events = await db().select().from(auditEvents).where(eq(auditEvents.targetId, id));

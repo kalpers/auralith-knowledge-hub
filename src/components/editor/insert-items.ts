@@ -1,6 +1,12 @@
 import type { Editor } from "@tiptap/core";
 
-import { PANEL_KINDS, PANELS } from "@/modules/pages/content-options";
+import {
+  MACRO_NAMES,
+  MACRO_TYPES,
+  PANEL_KINDS,
+  PANELS,
+  type MacroType,
+} from "@/modules/pages/content-options";
 
 import { columnsContent, insertBlock, mayInsert } from "./commands";
 import { CHOOSE_FILES } from "./media";
@@ -16,6 +22,16 @@ export type InsertItem = {
 };
 
 const paragraph = { type: "paragraph" };
+
+/** Declared before the list, which reads it as the module loads. */
+const MACRO_KEYWORDS: Record<MacroType, string> = {
+  tableOfContents: "toc headings contents outline",
+  childPages: "children below subpages tree",
+  includePage: "embed reuse another page excerpt",
+  labelPages: "tags labelled list",
+  recentPages: "recent latest changes updated",
+  fileList: "attachments files downloads",
+};
 
 /** Everything the slash menu and the Insert list hold. Only what works today. */
 export const INSERT_ITEMS: InsertItem[] = [
@@ -139,15 +155,26 @@ export const INSERT_ITEMS: InsertItem[] = [
         attrs: { code: "flowchart LR\n  Start --> Finish", description: "" },
       }),
   },
+  ...MACRO_TYPES.map(
+    (type): InsertItem => ({
+      label: MACRO_NAMES[type],
+      keywords: `macro ${MACRO_KEYWORDS[type]}`,
+      node: type,
+      run: (editor) => insertBlock(editor, { type }),
+    }),
+  ),
 ];
 
 export function insertItemsFor(editor: Editor, query = ""): InsertItem[] {
   const small = window.matchMedia("(max-width: 639px)").matches;
   const words = query.toLowerCase().split(/\s+/).filter(Boolean);
+  // Files belong to a page, so a template's editor has no media (D16).
+  const files = editor.extensionManager.extensions.some(({ name }) => name === "mediaBlocks");
   return INSERT_ITEMS.filter(
     (item) =>
       (item.basic || !small) &&
       (!item.node || mayInsert(editor, item.node)) &&
+      (item.node !== "media" || files) &&
       words.every((word) => `${item.label} ${item.keywords}`.toLowerCase().includes(word)),
   );
 }

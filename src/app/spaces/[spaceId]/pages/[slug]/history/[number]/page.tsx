@@ -52,6 +52,9 @@ export default async function VersionPage({
       {page.mayRestore && !version.current && (
         <RestoreVersion pageId={page.id} number={version.number} />
       )}
+      {(result.references.macros?.length ?? 0) > 0 && (
+        <p role="note">Macros show current content, not what they showed when this version was published.</p>
+      )}
       <PageContent content={result.content} {...result.references} />
     </Page>
   );

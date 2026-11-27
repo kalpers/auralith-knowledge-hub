@@ -15,6 +15,11 @@ export const organizations = pgTable(
     searchLanguage: text("search_language", { enum: ["english", "simple"] })
       .notNull()
       .default("english"),
+    // Starter templates organization admins have hidden (11.2, Phase 12 D18).
+    hiddenStarterTemplates: text("hidden_starter_templates")
+      .array()
+      .notNull()
+      .default(sql`'{}'::text[]`),
     version: integer("version").notNull().default(1),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true })

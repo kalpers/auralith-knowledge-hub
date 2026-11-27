@@ -16,6 +16,7 @@ import { discardDraft, previewDiscard, recoverDraft } from "@/modules/pages/disc
 import {
   copyPage,
   createPage,
+  getPageTitles,
   MoveNeedsConfirmationError,
   movePage,
   publishPage,
@@ -25,6 +26,7 @@ import { findPeopleForPage, getPeopleNames } from "@/modules/pages/page-people";
 import { removeRestriction, setRestriction } from "@/modules/pages/restrictions";
 import { titleInput } from "@/modules/pages/titles";
 import { purgePage, restorePage, trashPage } from "@/modules/pages/trash";
+import { parseTemplateChoice } from "@/modules/templates/templates";
 
 const id = (form: FormData, name: string) => z.uuid().parse(text(form, name));
 const optionalId = (form: FormData, name: string) => (text(form, name) ? id(form, name) : null);
@@ -40,6 +42,7 @@ const noteInput = z
 const titleTaken = {
   conflict: "This title can't be used. Choose another.",
   validation_failed: "Use a title of up to 200 characters, with at least one letter or digit.",
+  not_found: "Not found or no access. The template may have been deleted.",
 };
 const changed = { conflict: "This was changed elsewhere. Reload and try again." };
 
@@ -54,6 +57,7 @@ export async function createPageAction(_previous: ActionState, form: FormData) {
       spaceId,
       parentId: optionalId(form, "parentId"),
       title: titleInput.parse(text(form, "title")),
+      template: parseTemplateChoice(text(form, "template")),
     });
     refresh();
     return { message: "Page created.", path: `${pagePath({ spaceId, slug })}/edit` };
@@ -89,6 +93,14 @@ const peopleInput = z.object({
   query: z.string().max(100),
   for: z.enum(["editing", "commenting"]).optional(),
 });
+
+/** For the include page macro's settings. Pages the actor can't view aren't named. */
+export async function pageTitlesAction(input: unknown) {
+  return runAction(async (actor) => ({
+    message: "",
+    pages: await getPageTitles(getDatabase(), actor, z.array(z.uuid()).max(20).parse(input)),
+  }));
+}
 
 /** For mentions and tasks. */
 export async function findPeopleAction(input: unknown) {

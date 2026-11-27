@@ -76,7 +76,7 @@ describe("content", () => {
     expect(readContent(parseContent(everything), 1)).toEqual(parseContent(everything));
     expect(parseContent(EMPTY_CONTENT)).toEqual(EMPTY_CONTENT);
     expect(readContent(parseContent(everything), 2)).toEqual(parseContent(everything));
-    expect(() => readContent(EMPTY_CONTENT, 5)).toThrow("schema version");
+    expect(() => readContent(EMPTY_CONTENT, 6)).toThrow("schema version");
   });
 
   it.each<[string, unknown]>([

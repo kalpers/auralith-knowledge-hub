@@ -33,14 +33,17 @@ import {
   type Found,
 } from "./commands";
 import type { FileInfos } from "./file-infos";
+import { MacroControls } from "./macro-controls";
 import type { PeopleNames } from "./people-names";
 import { Choice, named, ToolButton } from "./toolbar";
 
 type Props = {
   editor: Editor;
-  pageId: string;
-  names: PeopleNames;
-  infos: FileInfos;
+  /** None for a template, which has no people to give tasks to. */
+  pageId?: string;
+  names?: PeopleNames;
+  /** None for a template, which holds no files (D16). */
+  infos?: FileInfos;
   embedSites: string[];
 };
 
@@ -83,7 +86,7 @@ export function ContextBar({ editor, pageId, names, infos, embedSites }: Props) 
           {remove("status", found)}
         </>
       ))}
-      {part("taskItem", "Task", (found) => (
+      {pageId && names && part("taskItem", "Task", (found) => (
         <TaskControls
           key={String(found.node.attrs.id)}
           pageId={pageId}
@@ -139,7 +142,7 @@ export function ContextBar({ editor, pageId, names, infos, embedSites }: Props) 
           <Diagram code={String(found.node.attrs.code)} description={String(found.node.attrs.description)} />
         </div>
       ))}
-      {part("media", "File", (found) => (
+      {infos && part("media", "File", (found) => (
         <>
           <MediaControls
             key={`${found.position}:${String(found.node.attrs.fileId)}`}
@@ -191,6 +194,7 @@ export function ContextBar({ editor, pageId, names, infos, embedSites }: Props) 
           {remove("expand", found)}
         </>
       ))}
+      <MacroControls editor={editor} />
     </div>
   );
 }

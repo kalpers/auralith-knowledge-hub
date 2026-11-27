@@ -17,6 +17,7 @@ const PAGES: Record<string, "public" | "signed in" | "admin"> = {
   "/account/notifications": "signed in",
   "/admin/groups": "admin",
   "/admin/settings": "admin",
+  "/admin/templates": "admin",
   "/admin/users": "admin",
   "/admin/users/[userId]": "admin",
   "/favorites": "signed in",
@@ -30,6 +31,7 @@ const PAGES: Record<string, "public" | "signed in" | "admin"> = {
   "/sbus": "signed in",
   "/sbus/[sbuId]": "signed in",
   "/sbus/[sbuId]/people/[userId]": "admin",
+  "/sbus/[sbuId]/templates": "admin",
   "/search": "signed in",
   "/sign-in": "public",
   "/spaces": "signed in",
@@ -44,9 +46,12 @@ const PAGES: Record<string, "public" | "signed in" | "admin"> = {
   "/spaces/[spaceId]/pages/[slug]/organize": "signed in",
   "/spaces/[spaceId]/pages/[slug]/restrictions": "signed in",
   "/spaces/[spaceId]/pages/[slug]/share": "signed in",
+  "/spaces/[spaceId]/pages/[slug]/template": "signed in",
   "/spaces/[spaceId]/requests": "signed in",
   "/spaces/[spaceId]/settings": "signed in",
+  "/spaces/[spaceId]/templates": "signed in",
   "/spaces/[spaceId]/trash": "signed in",
+  "/templates/[templateId]": "signed in",
   "/two-step-setup": "signed in",
 };
 const address = (page: string) => page.replace(/\[\w+\]/g, () => crypto.randomUUID());
