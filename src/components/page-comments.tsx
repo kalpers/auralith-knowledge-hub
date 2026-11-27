@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { createContext, useContext, useEffect, useState } from "react";
 
@@ -159,7 +160,9 @@ function CommentItem(props: { listing: Listing; comment: ShownComment; first: bo
   return (
     <li id={`comment-${comment.id}`} className="my-2 border-l-2 pl-2" aria-label={`Comment by ${comment.author}`}>
       <p className="text-sm">
-        <strong>{comment.author}</strong> <time dateTime={new Date(comment.createdAt).toISOString()}>{when(comment.createdAt)}</time>
+        <strong>
+          <Link href={`/people/${comment.authorId}`}>{comment.author}</Link>
+        </strong> <time dateTime={new Date(comment.createdAt).toISOString()}>{when(comment.createdAt)}</time>
         {comment.editedAt && <span> (edited {when(comment.editedAt)})</span>}
       </p>
       {editing ? (

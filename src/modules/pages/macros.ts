@@ -21,6 +21,7 @@ import { MACRO_TYPES } from "./content-options";
 import { readContent, visitContent, type Macro, type PageContent } from "./content";
 import { pagePath } from "./page-path";
 import { resolveContentReferences } from "./references";
+import { utcToday, verificationState, type VerificationState } from "./verification-rules";
 
 // Macro results, worked out for one reader each time a page is read and never stored (11.4, D3).
 // Every list goes through the page engine (pageAccess, getPagePermissions) or the file rule.
@@ -28,10 +29,17 @@ import { resolveContentReferences } from "./references";
 const MAX_CHILD_PAGES = 200;
 const MAX_LISTED_FILES = 100;
 
-export type ChildPage = { id: string; title: string; path: string; children: ChildPage[] };
+export type ChildPage = {
+  id: string;
+  title: string;
+  path: string;
+  verification: VerificationState | null;
+  children: ChildPage[];
+};
 export type ListedPage = {
   id: string;
   title: string;
+  verification: VerificationState | null;
   path: string;
   spaceName: string;
   publishedAt: Date;
@@ -172,6 +180,8 @@ async function childPages(tx: Transaction, viewing: Viewing, page: Host, depth: 
     title: string;
     slug: string;
     space_id: string;
+    verification_status: "verified" | "outdated" | null;
+    valid_until: string | null;
   }>(sql`
     with recursive
       tree as (
@@ -184,17 +194,23 @@ async function childPages(tx: Transaction, viewing: Viewing, page: Host, depth: 
         join tree t on c.parent_id = t.id
         where t.depth < ${depth} and c.current_version is not null and ${shownBelow}
       )
-    select id, parent_id, title, slug, space_id from tree
-    order by depth, position, id
+    select t.id, t.parent_id, t.title, t.slug, t.space_id, p.verification_status, p.valid_until::text as valid_until
+    from tree t join pages p on p.id = t.id
+    order by t.depth, t.position, t.id
     limit ${MAX_CHILD_PAGES}
   `);
   const byId = new Map<string, ChildPage>();
   const top: ChildPage[] = [];
+  const today = utcToday();
   for (const row of rows) {
     const child: ChildPage = {
       id: row.id,
       title: row.title,
       path: pagePath({ spaceId: row.space_id, slug: row.slug }),
+      verification: verificationState(
+        { verificationStatus: row.verification_status, validUntil: row.valid_until },
+        today,
+      ),
       children: [],
     };
     byId.set(row.id, child);
@@ -296,6 +312,8 @@ async function listPages(
       spaceName,
       publishedAt: pageVersions.createdAt,
       publishedBy: publisher,
+      verificationStatus: pages.verificationStatus,
+      validUntil: pages.validUntil,
     })
     .from(pages)
     .innerJoin(spaces, eq(spaces.id, pages.spaceId))
@@ -315,7 +333,12 @@ async function listPages(
     )
     .orderBy(desc(pageVersions.createdAt), desc(pages.id))
     .limit(settings.limit);
-  return rows.map(({ slug, spaceId, ...row }) => ({ ...row, path: pagePath({ spaceId, slug }) }));
+  const today = utcToday();
+  return rows.map(({ slug, spaceId, verificationStatus, validUntil, ...row }) => ({
+    ...row,
+    verification: verificationState({ verificationStatus, validUntil }, today),
+    path: pagePath({ spaceId, slug }),
+  }));
 }
 
 /**

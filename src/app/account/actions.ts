@@ -18,6 +18,7 @@ import {
   renewRecoveryCodes,
   startTwoStep,
 } from "@/modules/auth/account";
+import { removeMyPhoto, setMyTitle, titleInput } from "@/modules/organization/profiles";
 import { nameInput } from "@/modules/organization/user-input";
 
 const password = z.string().min(1).max(1000);
@@ -115,5 +116,24 @@ export async function dismissNoticeAction(_previous: ActionState, form: FormData
     await dismissNotice(getDatabase(), actor, z.uuid().parse(text(form, "noticeId")));
     revalidatePath("/", "layout");
     return { message: "Dismissed." };
+  });
+}
+
+export async function changeTitleAction(_previous: ActionState, form: FormData) {
+  return runAction(
+    async (actor) => {
+      await setMyTitle(getDatabase(), actor, titleInput.parse(text(form, "title")));
+      revalidatePath("/", "layout");
+      return { message: "Title saved." };
+    },
+    { validation_failed: "Use a title of up to 100 characters." },
+  );
+}
+
+export async function removePhotoAction() {
+  return runAction(async (actor) => {
+    await removeMyPhoto(getDatabase(), actor);
+    revalidatePath("/", "layout");
+    return { message: "Photo removed." };
   });
 }

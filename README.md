@@ -118,4 +118,4 @@ An SBU admin creates a space. Two editors write a page together and see each oth
 
 Needs Node 26 and Docker. Copy `.env.example` to `.env`, replace each `change_me`, then run `npm ci`, `docker compose up -d --wait`, `npm run db:migrate`, `npm run db:seed` and `npm run dev`. Create the first administrator with `npm run admin:create -- --email you@example.com --name "Your Name"` and open the link it prints, on http://127.0.0.1:3100.
 
-After upgrading an installation that has content from before Phase 11, run `npm run search:reindex` once after `npm run db:migrate`, so search finds what is already there. It is safe to run again.
+After upgrading an installation that has content from before Phase 11 or Phase 13, run `npm run search:reindex` once after `npm run db:migrate`, so search finds what is already there and My tasks lists tasks on pages already published. It is safe to run again.

@@ -3,6 +3,7 @@ import Link from "next/link";
 import { AuthorPicker } from "@/components/author-picker";
 import { Excerpt } from "@/components/excerpt";
 import { Page } from "@/components/signed-in-page";
+import { VerificationTag } from "@/components/verification-tag";
 import { requirePageAccount } from "@/http/current-actor";
 import { loadSearchPage, optionalId, pageText } from "@/http/page-data";
 import {
@@ -11,8 +12,10 @@ import {
   MAX_QUERY,
   rangeStart,
   SEARCH_KINDS,
+  VERIFICATION_FILTERS,
   type DateRange,
   type SearchKind,
+  type VerificationFilter,
 } from "@/modules/search/search-rules";
 
 type Params = Record<string, string | string[] | undefined>;
@@ -24,6 +27,12 @@ const RANGE_LABELS: Record<DateRange, string> = {
   week: "Past week",
   month: "Past month",
   year: "Past year",
+};
+const VERIFICATION_FILTER_LABELS: Record<VerificationFilter, string> = {
+  verified: "Verified",
+  needs_review: "Needs review",
+  outdated: "Outdated",
+  none: "Not verified",
 };
 
 const all = (value: string | string[] | undefined) => (Array.isArray(value) ? value : value ? [value] : []);
@@ -61,6 +70,7 @@ function read(params: Params) {
     // The whole of the last day.
     until: to && new Date(to.getTime() + 24 * 60 * 60 * 1000),
     includeArchived: pageText(params.archived) === "on",
+    verification: VERIFICATION_FILTERS.find((value) => value === pageText(params.verified)),
     screen: Math.max(1, Math.min(50, Number.parseInt(pageText(params.screen), 10) || 1)),
   };
 }
@@ -144,6 +154,17 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
           </label>
         </div>
         <label>
+          Verification{" "}
+          <select name="verified" defaultValue={input.verification ?? ""} className="border p-1">
+            <option value="">Any</option>
+            {VERIFICATION_FILTERS.map((value) => (
+              <option key={value} value={value}>
+                {VERIFICATION_FILTER_LABELS[value]}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label>
           <input type="checkbox" name="archived" defaultChecked={input.includeArchived} /> Include archived spaces
         </label>
         <button className="border px-4 py-2">Search</button>
@@ -161,6 +182,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
                 <Link href={result.path} className="font-semibold underline">
                   {result.kind === "file" ? result.fileName : result.title}
                 </Link>
+                <VerificationTag state={result.verification} />
                 <p className="text-sm">
                   {result.kind === "page" ? "Page" : result.kind === "comment" ? `Comment on ${result.title}` : `File on ${result.title}`}
                   {" in "}

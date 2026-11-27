@@ -83,6 +83,13 @@ export function pageFilter(userId: string, permission: PagePermission, spaceId?:
   return sql`${pages.id} in (select a.page_id from ${pageAccess(userId, spaceId)} a where a.permission = ${permission})`;
 }
 
+/** The same filter, worked out in these spaces only, for lists that already know where to look. */
+export function pageFilterIn(userId: string, permission: PagePermission, spaceIds: string[]): SQL {
+  if (spaceIds.length === 0) return sql`false`;
+  const inSpaces = sql`any(${sql.param(`{${spaceIds.join(",")}}`)}::uuid[])`;
+  return sql`${pages.id} in (select a.page_id from ${pageAccess(userId, inSpaces)} a where a.permission = ${permission})`;
+}
+
 export async function getPagePermissions(
   tx: Transaction,
   userId: string,

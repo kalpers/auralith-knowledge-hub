@@ -11,6 +11,8 @@ import type { NotificationKind } from "./notification-kinds";
 export const notificationEventDefinitions = {
   "notifications.version-published": z.strictObject({ pageId: z.uuid(), number: z.int().positive() }),
   "notifications.email-due": z.strictObject({ notificationId: z.uuid() }),
+  // The valid-to date it was due for, so a later verification makes it stale (D6).
+  "notifications.verification-due": z.strictObject({ pageId: z.uuid(), validUntil: z.iso.date() }),
   // Mentioned: people newly mentioned in the comment. Edited: only they are told.
   "notifications.comment-added": z.strictObject({
     commentId: z.uuid(),

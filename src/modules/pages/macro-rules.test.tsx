@@ -156,11 +156,11 @@ describe("drawing macros", () => {
     const html = render(doc(children(), recent(), files), [
       {
         type: "childPages",
-        pages: [{ id: ID, title: "<b>Child</b>", path: "/spaces/s/pages/c", children: [] }],
+        pages: [{ id: ID, title: "<b>Child</b>", path: "/spaces/s/pages/c", verification: "verified", children: [] }],
       },
       {
         type: "recentPages",
-        pages: [{ id: ID, title: "Plan", path: "/p", spaceName: "Team", publishedAt: at, publishedBy: "Ann" }],
+        pages: [{ id: ID, title: "Plan", path: "/p", spaceName: "Team", publishedAt: at, publishedBy: "Ann", verification: null }],
       },
       { type: "fileList", files: [{ fileId: ID, number: 2, name: "a.pdf", size: 2048, uploadedAt: at }] },
     ]);

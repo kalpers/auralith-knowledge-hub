@@ -37,6 +37,8 @@ export function notificationText(notice: Described): string {
       return `${actor} replied to a comment thread on ${title}`;
     case "comment":
       return `${actor} commented on ${title}`;
+    case "verification_due":
+      return `${title}, which you own, is due for review. Verify it again or mark it Outdated`;
   }
 }
 

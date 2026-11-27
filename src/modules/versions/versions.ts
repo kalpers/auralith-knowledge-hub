@@ -8,6 +8,7 @@ import { withoutCommentMarks } from "@/modules/comments/anchors";
 import { readContent, type PageContent } from "@/modules/pages/content";
 import { resolvePeople } from "@/modules/pages/page-people";
 import { pagePath } from "@/modules/pages/page-path";
+import { utcToday, verificationState } from "@/modules/pages/verification-rules";
 import { findPageId, resolveReferences } from "@/modules/pages/pages";
 import { requireUser, type Actor } from "@/modules/permissions/authorize";
 import { requirePagePermission, type AuthorizedPage } from "@/modules/permissions/page-access";
@@ -40,12 +41,14 @@ const describePage = ({ page, permissions }: AuthorizedPage) => ({
   path: pagePath(page),
   currentVersion: page.currentVersion,
   mayRestore: permissions.has("page.edit"),
+  verification: verificationState(page, utcToday()),
 });
 
 export type ListedVersion = {
   number: number;
   publishedAt: Date;
   publishedBy: string;
+  publishedById: string;
 } & (
   | {
       removed: false;
@@ -114,6 +117,7 @@ export async function listVersions(
         ...row,
         removed: false as const,
         publishedBy: names[publishedByUserId],
+        publishedById: publishedByUserId,
         contributors: contributorUserIds.map((id) => names[id]),
       })),
       ...removed.map((row) => ({
@@ -121,6 +125,7 @@ export async function listVersions(
         removed: true as const,
         publishedAt: row.publishedAt,
         publishedBy: names[row.publishedByUserId],
+        publishedById: row.publishedByUserId,
         removedAt: row.removedAt,
         removedBy: names[row.removedByUserId],
         ...(mayRemove && { why: { reason: row.reason, note: row.note } }),

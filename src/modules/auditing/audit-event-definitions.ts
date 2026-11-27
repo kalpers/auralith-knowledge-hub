@@ -52,6 +52,11 @@ export const auditEventDefinitions = {
   "users.deactivated": none,
   "users.reactivated": none,
   "users.anonymized": none,
+  // Never the title or the photo itself (D21).
+  "users.title-changed": none,
+  "users.photo-changed": none,
+  "users.title-removed": none,
+  "users.photo-removed": none,
   "sbus.created": none,
   "sbus.renamed": none,
   "sbus.member-added": person,
@@ -93,6 +98,11 @@ export const auditEventDefinitions = {
   }),
   "pages.moved": z.strictObject({ fromParentId: z.uuid().nullable(), toParentId: z.uuid().nullable() }),
   "pages.copied": z.strictObject({ fromPageId: z.uuid() }),
+  // Never the Outdated reason (D21).
+  "pages.verified": z.strictObject({ validUntil: z.iso.date() }),
+  "pages.marked-outdated": none,
+  "pages.verification-cleared": none,
+  "pages.owner-changed": z.strictObject({ fromUserId: z.uuid(), toUserId: z.uuid() }),
   "pages.trashed": none,
   "pages.restored": none,
   "pages.purged": none,

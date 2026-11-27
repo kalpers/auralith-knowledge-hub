@@ -16,11 +16,13 @@ import { purgeOldFiles } from "@/modules/files/file-trash";
 import { removeLeftoverUploads } from "@/modules/files/uploads";
 import { deleteOldDiscardedDrafts } from "@/modules/pages/discarded-drafts";
 import { purgeOldTrash } from "@/modules/pages/trash";
+import { queueVerificationReminders } from "@/modules/pages/verification";
 
 import { deleteOldDeliveredEvents, dispatchOutbox, type OutboxHandlers } from "./dispatch-outbox";
 
 const POLL_MS = 5_000;
 const CLEANUP_MS = 60 * 60 * 1000;
+const REMINDERS_MS = 60 * 60 * 1000;
 
 // Stored on globalThis so dev-server reloads don't start a second worker.
 const store = globalThis as typeof globalThis & { scribehallOutboxWorker?: true };
@@ -87,4 +89,7 @@ export function startOutboxWorker(): void {
   repeat("account-email", runAccountEmail, POLL_MS);
   repeat("notification-email", runNotificationEmail, POLL_MS);
   repeat("cleanup", cleanUp, CLEANUP_MS);
+  repeat("verification-reminders", async () => {
+    await queueVerificationReminders(getDatabase());
+  }, REMINDERS_MS);
 }

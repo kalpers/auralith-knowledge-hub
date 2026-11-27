@@ -42,6 +42,7 @@ import { resolveContentReferences, resolveLinks } from "./references";
 import { keepViewSets, loadViewSets, type RestrictionSet } from "./restriction-sets";
 import { assertSlugFree, keepOldSlug, slugify, takeSlug, titleInput } from "./titles";
 import { ancestorIds, buildTree, nextPosition, placePage, type TreeNode } from "./tree";
+import { loadVerification } from "./verification";
 
 const MAX_COPIED_PAGES = 500;
 
@@ -287,8 +288,11 @@ export async function getPage(
         publishedAt: version?.version.createdAt,
         publishedBy: version?.publishedBy,
         isOwner: page.ownerUserId === user.id,
+        ownerUserId: page.ownerUserId,
+        owner: (await tx.select({ name: users.name }).from(users).where(eq(users.id, page.ownerUserId)))[0].name,
         hasUnpublishedChanges: (draft?.editorUserIds.length ?? 0) > 0,
       },
+      verification: await loadVerification(tx, page),
       permissions: [...permissions],
       content,
       ...(await resolveReferences(tx, user, { ...page, permissions }, content)),

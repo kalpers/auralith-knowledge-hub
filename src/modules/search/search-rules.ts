@@ -134,3 +134,10 @@ export function rangeStart(range: DateRange, now = new Date()): Date | undefined
   if (range === "any") return undefined;
   return new Date(now.getTime() - DAYS[range] * 24 * 60 * 60 * 1000);
 }
+
+/** How much relevance Verified and Outdated pages get, within title matches or the rest (Phase 13 D19). */
+export const VERIFIED_WEIGHT = 1.5;
+export const OUTDATED_WEIGHT = 0.5;
+
+export const VERIFICATION_FILTERS = ["verified", "needs_review", "outdated", "none"] as const;
+export type VerificationFilter = (typeof VERIFICATION_FILTERS)[number];

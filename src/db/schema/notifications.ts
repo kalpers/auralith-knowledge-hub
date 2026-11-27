@@ -64,7 +64,7 @@ export const notifications = pgTable(
   (table) => [
     check(
       "notifications_kind_check",
-      sql`${table.kind} in ('mention', 'task', 'share', 'published', 'access_requested', 'restriction_removed', 'reply', 'comment')`,
+      sql`${table.kind} in ('mention', 'task', 'share', 'published', 'access_requested', 'restriction_removed', 'reply', 'comment', 'verification_due')`,
     ),
     check(
       "notifications_request_check",
@@ -133,6 +133,9 @@ export const notificationPreferences = pgTable(
       .default(DEFAULT_EMAIL.restriction_removed),
     emailReply: boolean("email_reply").notNull().default(DEFAULT_EMAIL.reply),
     emailComment: boolean("email_comment").notNull().default(DEFAULT_EMAIL.comment),
+    emailVerificationDue: boolean("email_verification_due")
+      .notNull()
+      .default(DEFAULT_EMAIL.verification_due),
     updatedAt: timestamp("updated_at", { withTimezone: true })
       .notNull()
       .defaultNow()

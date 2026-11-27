@@ -21,6 +21,12 @@ export const users = pgTable(
     // Locks since the last successful sign-in or reset. Each one lasts longer.
     lockCount: integer("lock_count").notNull().default(0),
     lockedUntil: timestamp("locked_until", { withTimezone: true }),
+    // Shown on the profile (12.2, D16).
+    title: text("title"),
+    // A storage key and the detected image type (D17).
+    photoKey: uuid("photo_key"),
+    photoKind: text("photo_kind"),
+    photoChangedAt: timestamp("photo_changed_at", { withTimezone: true }),
     version: integer("version").notNull().default(1),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true })
@@ -43,6 +49,14 @@ export const users = pgTable(
     check(
       "users_password_check",
       sql`${table.status} <> 'active' or ${table.passwordHash} is not null`,
+    ),
+    check(
+      "users_title_check",
+      sql`${table.title} is null or char_length(${table.title}) between 1 and 100`,
+    ),
+    check(
+      "users_photo_check",
+      sql`(${table.photoKey} is null) = (${table.photoKind} is null) and (${table.photoKey} is null) = (${table.photoChangedAt} is null) and (${table.photoKind} is null or ${table.photoKind} in ('image/png', 'image/jpeg', 'image/webp'))`,
     ),
     check(
       "users_attempts_check",

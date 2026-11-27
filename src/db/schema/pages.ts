@@ -1,7 +1,9 @@
 import { sql } from "drizzle-orm";
 import {
+  boolean,
   check,
   customType,
+  date,
   foreignKey,
   index,
   integer,
@@ -55,6 +57,16 @@ export const pages = pgTable(
     // Null until first published.
     currentVersion: integer("current_version"),
     copiedFromPageId: uuid("copied_from_page_id").references((): AnyPgColumn => pages.id),
+    // Page information, not content: it changes without publishing (C2, D1).
+    verificationStatus: text("verification_status", { enum: ["verified", "outdated"] }),
+    verifiedByUserId: uuid("verified_by_user_id").references(() => users.id),
+    verificationChangedAt: timestamp("verification_changed_at", { withTimezone: true }),
+    // A UTC calendar date. The page needs review from the day after it (D4).
+    validUntil: date("valid_until", { mode: "string" }),
+    // Shown on the page, never audited (D3).
+    outdatedReason: text("outdated_reason"),
+    // The valid-to date its owner was already reminded of (D6).
+    remindedFor: date("reminded_for", { mode: "string" }),
     trashedAt: timestamp("trashed_at", { withTimezone: true }),
     trashedByUserId: uuid("trashed_by_user_id").references(() => users.id),
     version: integer("version").notNull().default(1),
@@ -83,6 +95,49 @@ export const pages = pgTable(
     ),
     index("pages_tree_index").on(table.spaceId, table.parentId, table.position),
     index("pages_trash_index").on(table.trashedAt),
+    check(
+      "pages_verification_check",
+      sql`case when ${table.verificationStatus} = 'verified' then ${table.validUntil} is not null and ${table.outdatedReason} is null when ${table.verificationStatus} = 'outdated' then ${table.validUntil} is null when ${table.verificationStatus} is null then num_nonnulls(${table.validUntil}, ${table.outdatedReason}) = 0 else false end`,
+    ),
+    check(
+      "pages_verifier_check",
+      sql`(${table.verificationStatus} is null) = (${table.verifiedByUserId} is null) and (${table.verificationStatus} is null) = (${table.verificationChangedAt} is null)`,
+    ),
+    check(
+      "pages_outdated_reason_check",
+      sql`${table.outdatedReason} is null or char_length(${table.outdatedReason}) between 1 and 300`,
+    ),
+    index("pages_valid_until_index")
+      .on(table.validUntil)
+      .where(sql`${table.verificationStatus} = 'verified'`),
+  ],
+);
+
+/**
+ * The tasks of each page's current published version, for My tasks (D8). Rebuilt on every publish
+ * and restore, and by `search:reindex`. Who may see each is decided when listing.
+ */
+export const pageTasks = pgTable(
+  "page_tasks",
+  {
+    id: id(),
+    organizationId: organizationId(),
+    pageId: uuid("page_id")
+      .notNull()
+      .references(() => pages.id),
+    taskId: text("task_id").notNull(),
+    assigneeUserId: uuid("assignee_user_id").references(() => users.id),
+    due: date("due", { mode: "string" }),
+    checked: boolean("checked").notNull(),
+    // Plain text, cut to 300 characters. Never audited or logged.
+    text: text("text").notNull(),
+    // When the version it came from was published.
+    publishedAt: timestamp("published_at", { withTimezone: true }).notNull(),
+  },
+  (table) => [
+    unique("page_tasks_task_unique").on(table.pageId, table.taskId),
+    check("page_tasks_text_check", sql`char_length(${table.text}) <= 300`),
+    index("page_tasks_assignee_index").on(table.assigneeUserId, table.checked),
   ],
 );
 

@@ -5,6 +5,7 @@ import type { Database } from "@/db";
 import { labels, pageLabels, sbus, spaces, users } from "@/db/schema";
 import { withTransaction, type Transaction } from "@/infrastructure/transactions/with-transaction";
 import { pagePath } from "@/modules/pages/page-path";
+import type { VerificationState } from "@/modules/pages/verification-rules";
 import { requireUser, type Actor } from "@/modules/permissions/authorize";
 import { pageAccess } from "@/modules/permissions/page-access";
 import { spaceFilter } from "@/modules/permissions/space-access";
@@ -13,6 +14,9 @@ import { searchLanguage } from "./entries";
 import { listRecent, type ListedItem } from "./personal-lists";
 import {
   MATCH_END,
+  OUTDATED_WEIGHT,
+  VERIFIED_WEIGHT,
+  type VerificationFilter,
   MATCH_START,
   PER_SCREEN,
   prefixQuery,
@@ -43,7 +47,8 @@ function visibleEntries(userId: string, includeArchived: boolean, matching: SQL 
       group by a.page_id
       having bool_or(a.permission = 'page.view')
     )
-    select e.*, x.can_edit, p.space_id, p.title as page_title, p.slug, s.sbu_id, s.status = 'archived' as archived
+    select e.*, x.can_edit, p.space_id, p.title as page_title, p.slug, s.sbu_id, s.status = 'archived' as archived,
+      ${verificationOf(sql`p`)} as verification
     from search_entries e
     join access x on x.page_id = e.page_id
     join pages p on p.id = e.page_id
@@ -63,15 +68,25 @@ function visibleEntries(userId: string, includeArchived: boolean, matching: SQL 
   )`;
 }
 
+/** A page's state as readers see it (Phase 13 D1, D4): needs review from the day after its date. */
+function verificationOf(page: SQL): SQL {
+  return sql`case
+    when ${page}.verification_status = 'outdated' then 'outdated'
+    when ${page}.verification_status = 'verified' and ${page}.valid_until < (now() at time zone 'utc')::date then 'needs_review'
+    when ${page}.verification_status = 'verified' then 'verified'
+  end`;
+}
+
 /**
- * Title matches first, then relevance, then the newest (D6). Phase 13 adds Verified and Outdated
- * here (C1).
+ * Title matches first, then relevance, then the newest (D6). Within each, Verified pages rise and
+ * Outdated ones sink (8.3, Phase 13 D19).
  */
 function ranking(query: SQL): SQL {
   // A title match is a match among the title's words, which alone have weight A (D1). ts_rank,
   // because ts_rank_cd took 2 seconds for a word on 65,000 rows, and ts_rank 33 ms.
+  const weight = sql`case e.verification when 'verified' then ${VERIFIED_WEIGHT}::real when 'outdated' then ${OUTDATED_WEIGHT}::real else 1 end`;
   return sql`(ts_rank('{0, 0, 0, 1}', e.vector, ${query}) > 0) desc,
-    ts_rank(e.vector, ${query}) desc, e.changed_at desc, e.id`;
+    ts_rank(e.vector, ${query}) * ${weight} desc, e.changed_at desc, e.id`;
 }
 
 export type SearchInput = {
@@ -84,6 +99,8 @@ export type SearchInput = {
   since?: Date;
   until?: Date;
   includeArchived?: boolean;
+  /** The page's state, for its page, comment and file results (Phase 13 D18). */
+  verification?: VerificationFilter;
   /** From 1. */
   screen?: number;
 };
@@ -99,6 +116,7 @@ export type SearchResult = {
   changedAt: Date;
   fileName: string | null;
   labels: string[];
+  verification: VerificationState | null;
   excerpt: ExcerptPart[];
 };
 
@@ -114,6 +132,7 @@ type Row = {
   space_name: string;
   archived: boolean;
   changed_at: Date | string;
+  verification: VerificationState | null;
   excerpt: string;
 };
 
@@ -123,6 +142,8 @@ function filters(input: SearchInput): SQL {
     parts.push(sql`e.kind in (${sql.join(input.kinds.map((kind) => sql`${kind}`), sql`, `)})`);
   }
   if (input.sbuId) parts.push(sql`e.sbu_id = ${input.sbuId}`);
+  if (input.verification === "none") parts.push(sql`e.verification is null`);
+  else if (input.verification) parts.push(sql`e.verification = ${input.verification}`);
   if (input.spaceId) parts.push(sql`e.space_id = ${input.spaceId}`);
   if (input.since) parts.push(sql`e.changed_at >= ${input.since.toISOString()}::timestamptz`);
   if (input.until) parts.push(sql`e.changed_at < ${input.until.toISOString()}::timestamptz`);
@@ -169,7 +190,7 @@ export async function search(
         offset ${(screen - 1) * PER_SCREEN}
         limit ${PER_SCREEN + 1}
       )
-      select e.kind, e.page_id, e.comment_id, e.file_id, e.title, e.page_title, e.slug, e.space_id, e.archived, e.changed_at,
+      select e.kind, e.page_id, e.comment_id, e.file_id, e.title, e.page_title, e.slug, e.space_id, e.archived, e.changed_at, e.verification,
         coalesce(s.name, o.name || ' (personal space)') as space_name,
         ts_headline(${language}::regconfig, case when e.body = '' then e.title else e.body end, ${query}, ${headline}) as excerpt
       from found e
@@ -201,6 +222,7 @@ export async function search(
         changedAt: new Date(row.changed_at),
         fileName: row.kind === "file" ? row.title : null,
         labels: labelRows.filter(({ pageId }) => pageId === row.page_id).map(({ name }) => name),
+        verification: row.verification,
         excerpt: splitExcerpt(row.excerpt),
       };
     });

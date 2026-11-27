@@ -8,12 +8,18 @@ import { listAccessRequests, listMyPageRequests } from "@/modules/pages/access-r
 import { listDiscardedDrafts } from "@/modules/pages/discarded-drafts";
 import { getDraft, getPage, getTree, listPossibleParents } from "@/modules/pages/pages";
 import { getRestrictions, listHiddenRestrictions } from "@/modules/pages/restrictions";
+import { findPeopleForPage } from "@/modules/pages/page-people";
+import { pagePath } from "@/modules/pages/page-path";
+import { getVerification } from "@/modules/pages/verification";
 import { listFileTrash } from "@/modules/files/file-trash";
 import { listPageFiles } from "@/modules/files/files";
 import { listTrash } from "@/modules/pages/trash";
 import { listEmbedSites } from "@/modules/organization/embed-sites";
 import { getSettings } from "@/modules/organization/settings";
 import { getUser, listUsers } from "@/modules/organization/users";
+import { getProfile } from "@/modules/organization/profiles";
+import { getHome, type HomeSection } from "@/modules/home/home";
+import { listMyTasks } from "@/modules/pages/tasks";
 import { getMyPreferences } from "@/modules/notifications/preferences";
 import { getShareOptions } from "@/modules/notifications/sharing";
 import { listNotifications } from "@/modules/notifications/notifications";
@@ -60,6 +66,15 @@ export function pageText(value: string | string[] | undefined, max = 100): strin
 export function optionalId(value: string | string[] | undefined): string | undefined {
   return typeof value === "string" && z.uuid().safeParse(value).success ? value : undefined;
 }
+
+export const loadProfilePage = (actor: Actor, userId: string) =>
+  loadForPage(() => getProfile(getDatabase(), actor, userId));
+
+export const loadTasksPage = (actor: Actor, done: boolean) =>
+  loadForPage(() => listMyTasks(getDatabase(), actor, { done }));
+
+export const loadHomePage = (actor: Actor, more?: HomeSection) =>
+  loadForPage(() => getHome(getDatabase(), actor, { more }));
 
 export const loadUsersPage = (actor: Actor) => loadForPage(() => listUsers(getDatabase(), actor));
 
@@ -142,6 +157,18 @@ export async function loadSharePage(actor: Actor, spaceId: string, slug: string)
   return loadForPage(async () => ({
     pageId: page.id,
     ...(await getShareOptions(getDatabase(), actor, page.id)),
+  }));
+}
+
+export async function loadVerifyPage(actor: Actor, spaceId: string, slug: string, find: string) {
+  const { page } = await loadPage(actor, spaceId, slug);
+  return loadForPage(async () => ({
+    page: { id: page.id, title: page.title, path: pagePath(page), published: page.published },
+    ...(await getVerification(getDatabase(), actor, page.id)),
+    candidates:
+      find.trim().length >= 2
+        ? await findPeopleForPage(getDatabase(), actor, { pageId: page.id, query: find, for: "owning" })
+        : [],
   }));
 }
 

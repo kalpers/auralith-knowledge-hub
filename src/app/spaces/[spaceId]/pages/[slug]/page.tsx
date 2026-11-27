@@ -11,6 +11,7 @@ import { PageFiles } from "@/components/page-files";
 import { PageComments } from "@/components/page-comments";
 import { PageContent } from "@/components/page-content";
 import { TemplateField } from "@/components/template-field";
+import { VerificationTag } from "@/components/verification-tag";
 import { requirePageAccount } from "@/http/current-actor";
 import { withAnchors } from "@/modules/comments/anchors";
 import {
@@ -34,7 +35,7 @@ export default async function PagePage({
   const { actor } = await requirePageAccount();
   const { spaceId, slug } = await params;
   const result = await loadPage(actor, pageId(spaceId), pageSlug(slug));
-  const { page, content, links, people, embeds, files, breadcrumbs, children, copiedFrom } = result;
+  const { page, content, links, people, embeds, files, breadcrumbs, children, copiedFrom, verification } = result;
   const mayEdit = result.permissions.includes("page.edit");
   const requests = page.isOwner ? await loadPageRequests(actor, page.id) : [];
   const watch = await loadPageWatch(actor, page.id);
@@ -66,6 +67,7 @@ export default async function PagePage({
         <Link href={`${path}/organize`}>Move, copy or delete</Link>
         {mayEdit && <Link href={`${path}/drafts`}>Discarded drafts</Link>}
         {mayEdit && <Link href={`${path}/restrictions`}>Restrictions</Link>}
+        {mayEdit && page.published && <Link href={`${path}/verify`}>Verify</Link>}
         {page.published && <Link href={`${path}/template`}>Save as template</Link>}
       </p>
       <PageLabels pageId={page.id} labels={extras.labels.labels} mayChange={extras.labels.mayChange} />
@@ -81,6 +83,24 @@ export default async function PagePage({
         <input type="hidden" name="watching" value={watch.watching ? "" : "on"} />
         {watch.throughSpace && <p>You watch this page because you watch its space.</p>}
       </ActionForm>
+      {verification.state && (
+        <p>
+          <VerificationTag state={verification.state} />{" "}
+          {verification.state === "outdated"
+            ? `Marked Outdated by ${verification.by} on ${verification.at?.toISOString().slice(0, 10)}.`
+            : `Verified by ${verification.by} on ${verification.at?.toISOString().slice(0, 10)}, valid until ${verification.validUntil} (UTC).`}
+          {verification.state === "needs_review" && " The date has passed, so it may no longer be current."}
+        </p>
+      )}
+      {verification.state === "outdated" && verification.reason && (
+        <p className="whitespace-pre-wrap">Why: {verification.reason}</p>
+      )}
+      <p>
+        Owner:{" "}
+        <Link href={`/people/${page.ownerUserId}`} className="underline">
+          {page.owner}
+        </Link>
+      </p>
       {page.published ? (
         <p>
           Published {page.publishedAt?.toISOString().slice(0, 10)} by {page.publishedBy}.

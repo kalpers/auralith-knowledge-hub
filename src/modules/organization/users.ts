@@ -32,6 +32,8 @@ import { requirePermission, type Actor } from "@/modules/permissions/authorize";
 import { refreshNamed } from "@/modules/search/entries";
 import { forgetPerson } from "@/modules/search/personal-lists";
 
+import { forgetProfile } from "./profiles";
+
 export const FORMER_USER_NAME = "Former user";
 
 type User = typeof users.$inferSelect;
@@ -399,6 +401,7 @@ export async function anonymizeUser(
     const { organizationId } = await requirePermission(tx, actor, "users.manage");
     const user = await loadUser(tx, organizationId, userId);
     if (user.status !== "deactivated") throw new AppError("conflict");
+    await forgetProfile(tx, user);
     await tx
       .update(users)
       .set({

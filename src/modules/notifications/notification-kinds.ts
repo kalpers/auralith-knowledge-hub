@@ -7,6 +7,7 @@ export const NOTIFICATION_KINDS = [
   "restriction_removed",
   "reply",
   "comment",
+  "verification_due",
 ] as const;
 export type NotificationKind = (typeof NOTIFICATION_KINDS)[number];
 
@@ -20,6 +21,7 @@ export const DEFAULT_EMAIL: Record<NotificationKind, boolean> = {
   restriction_removed: true,
   reply: true,
   comment: false,
+  verification_due: true,
 };
 
 export const NOTIFICATION_KIND_LABELS: Record<NotificationKind, string> = {
@@ -31,4 +33,5 @@ export const NOTIFICATION_KIND_LABELS: Record<NotificationKind, string> = {
   restriction_removed: "An administrator removes a restriction from my page",
   reply: "Someone replies to a comment thread I wrote in",
   comment: "Someone comments on what I watch",
+  verification_due: "A page I own is due for review",
 };

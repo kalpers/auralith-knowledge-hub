@@ -10,6 +10,7 @@ import { refreshPageEntry } from "@/modules/search/entries";
 import { recordOpened } from "@/modules/search/personal-lists";
 
 import type { PageContent } from "./content";
+import { refreshPageTasks } from "./tasks";
 
 /** Makes the page's next version, shows it to readers and tells its watchers after commit. The page is authorized and locked. */
 export async function addVersion(
@@ -43,6 +44,7 @@ export async function addVersion(
     .where(eq(pages.id, page.id));
   await recordMarks(tx, page.id, number, values.content);
   await refreshPageEntry(tx, page.id);
+  await refreshPageTasks(tx, page.id);
   await recordOpened(tx, { id: values.publishedByUserId, organizationId: page.organizationId }, { pageId: page.id });
   await autoWatch(tx, page, values.contributorUserIds);
   await announceVersion(tx, page, number);

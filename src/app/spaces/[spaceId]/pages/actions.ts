@@ -26,6 +26,8 @@ import { findPeopleForPage, getPeopleNames } from "@/modules/pages/page-people";
 import { removeRestriction, setRestriction } from "@/modules/pages/restrictions";
 import { titleInput } from "@/modules/pages/titles";
 import { purgePage, restorePage, trashPage } from "@/modules/pages/trash";
+import { clearVerification, markPageOutdated, verifyPage } from "@/modules/pages/verification";
+import { outdatedReasonInput } from "@/modules/pages/verification-rules";
 import { parseTemplateChoice } from "@/modules/templates/templates";
 
 const id = (form: FormData, name: string) => z.uuid().parse(text(form, name));
@@ -389,5 +391,45 @@ export async function dismissRequestAction(_previous: ActionState, form: FormDat
     await dismissAccessRequest(getDatabase(), actor, id(form, "requestId"));
     refresh();
     return { message: "Dismissed." };
+  });
+}
+
+const verifyMessages = {
+  validation_failed: "Choose a date from tomorrow to 3 years ahead, and an owner who can edit the page.",
+  conflict: "Publish the page before verifying it.",
+};
+
+export async function verifyPageAction(_previous: ActionState, form: FormData) {
+  return runAction(async (actor) => {
+    const owner = text(form, "ownerUserId");
+    await verifyPage(getDatabase(), actor, {
+      pageId: id(form, "pageId"),
+      validUntil: z.iso.date().parse(text(form, "validUntil")),
+      ownerUserId: owner ? z.uuid().parse(owner) : undefined,
+    });
+    refresh();
+    return { message: "Verified." };
+  }, verifyMessages);
+}
+
+export async function markOutdatedAction(_previous: ActionState, form: FormData) {
+  return runAction(
+    async (actor) => {
+      await markPageOutdated(getDatabase(), actor, {
+        pageId: id(form, "pageId"),
+        reason: outdatedReasonInput.parse(text(form, "reason")),
+      });
+      refresh();
+      return { message: "Marked Outdated." };
+    },
+    { ...verifyMessages, validation_failed: "Use a reason of up to 300 characters." },
+  );
+}
+
+export async function clearVerificationAction(_previous: ActionState, form: FormData) {
+  return runAction(async (actor) => {
+    await clearVerification(getDatabase(), actor, { pageId: id(form, "pageId") });
+    refresh();
+    return { message: "The tag was removed." };
   });
 }

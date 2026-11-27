@@ -28,6 +28,7 @@ import { forgetPage } from "@/modules/search/personal-lists";
 
 import { auditPage } from "./page-audit";
 import { deleteRestrictions, keepViewSets, loadViewSets } from "./restriction-sets";
+import { deletePageTasks } from "./tasks";
 import { assertSlugFree, slugify, takeSlug } from "./titles";
 import { ancestorIds, nextPosition } from "./tree";
 
@@ -170,6 +171,7 @@ export async function restorePage(
 async function purge(tx: Transaction, actor: Actor | "system", page: PageRow): Promise<void> {
   await auditPage(tx, actor, page, "pages.purged", {});
   await deletePageEntries(tx, [page.id]);
+  await deletePageTasks(tx, page.id);
   await tx.delete(pageLabels).where(eq(pageLabels.pageId, page.id));
   await forgetPage(tx, page.id);
   await purgeFilesOfPage(tx, actor, page);

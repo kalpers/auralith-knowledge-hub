@@ -26,6 +26,7 @@ export type ShownReaction = { emoji: string; count: number; mine: boolean; names
 export type ShownComment = {
   id: string;
   author: string;
+  authorId: string;
   body: CommentBody | null;
   createdAt: Date;
   editedAt: Date | null;
@@ -204,6 +205,7 @@ export async function listComments(
           return {
             id: comment.id,
             author,
+            authorId: comment.authorUserId,
             body: bodies.get(comment.id) ?? null,
             createdAt: comment.createdAt,
             editedAt: comment.editedAt,

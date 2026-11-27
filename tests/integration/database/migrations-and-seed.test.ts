@@ -58,6 +58,7 @@ it("applies migrations to an empty database, and nothing the second time", async
     "page_restriction_members",
     "page_restrictions",
     "page_slugs",
+    "page_tasks",
     "page_versions",
     "pages",
     "reactions",

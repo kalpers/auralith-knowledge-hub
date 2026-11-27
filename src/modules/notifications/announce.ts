@@ -6,6 +6,7 @@ import type { OutboxHandlers } from "@/infrastructure/outbox/dispatch-outbox";
 import { withTransaction, type Transaction } from "@/infrastructure/transactions/with-transaction";
 import { readContent } from "@/modules/pages/content";
 import { getPagePermissions } from "@/modules/permissions/page-access";
+import { announceVerificationDue } from "@/modules/pages/verification";
 
 import {
   addNotification,
@@ -170,6 +171,12 @@ export function createAnnouncementHandlers(
       const event = notificationEventDefinitions["notifications.comment-added"].parse(payload);
       await withTransaction(database, (tx) =>
         announceCommentEvent(tx, { id: eventId, ...event }, emailEnabled),
+      );
+    },
+    "notifications.verification-due": async ({ eventId, payload }) => {
+      const event = notificationEventDefinitions["notifications.verification-due"].parse(payload);
+      await withTransaction(database, (tx) =>
+        announceVerificationDue(tx, { id: eventId, ...event }, emailEnabled),
       );
     },
     "notifications.version-published": async ({ eventId, payload }) => {

@@ -21,6 +21,7 @@ import { Diagram } from "./diagram";
 import { EmbedFrame } from "./embed-frame";
 import { Media } from "./media";
 import { SortableTable, type SortableRow } from "./sortable-table";
+import { VerificationTag } from "./verification-tag";
 
 export type References = {
   links: Record<string, string>;
@@ -415,6 +416,7 @@ function ChildList({ pages }: { pages: ChildPage[] }) {
           <Link href={page.path} className="underline">
             {page.title}
           </Link>
+          <VerificationTag state={page.verification} />
           {page.children.length > 0 && <ChildList pages={page.children} />}
         </li>
       ))}
@@ -430,7 +432,8 @@ function PageList({ pages, recent }: { pages: ListedPage[]; recent?: boolean }) 
         <li key={page.id}>
           <Link href={page.path} className="underline">
             {page.title}
-          </Link>{" "}
+          </Link>
+          <VerificationTag state={page.verification} />{" "}
           <span>
             in {page.spaceName}
             {recent && `, published ${day(page.publishedAt)} by ${page.publishedBy}`}

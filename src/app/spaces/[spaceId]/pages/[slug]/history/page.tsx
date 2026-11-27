@@ -2,6 +2,7 @@ import Link from "next/link";
 
 import { Button } from "@/components/fields";
 import { Page } from "@/components/signed-in-page";
+import { VerificationTag } from "@/components/verification-tag";
 import { requirePageAccount } from "@/http/current-actor";
 import { loadHistoryPage, optionalNumber, pageId, pageSlug } from "@/http/page-data";
 import { REMOVAL_REASON_LABELS } from "@/modules/versions/removal-reasons";
@@ -29,6 +30,7 @@ export default async function HistoryPage({
         <Link href={page.path} className="underline">
           {page.title}
         </Link>
+        <VerificationTag state={page.verification} />
       </p>
       {versions.length === 0 && <p>Nothing here has been published.</p>}
       <form method="get" action={`${history}/compare`}>
@@ -57,7 +59,11 @@ export default async function HistoryPage({
                     Version {version.number}
                   </Link>
                   {version.number === page.currentVersion && " (current)"}: {version.title}.
-                  Published {day(version.publishedAt)} UTC by {version.publishedBy}. Contributors:{" "}
+                  Published {day(version.publishedAt)} UTC by{" "}
+                  <Link href={`/people/${version.publishedById}`} className="underline">
+                    {version.publishedBy}
+                  </Link>
+                  . Contributors:{" "}
                   {version.contributors.join(", ")}.
                   {version.restoredFrom && ` Restored from version ${version.restoredFrom}.`}
                   {version.note && <p className="whitespace-pre-wrap">{version.note}</p>}

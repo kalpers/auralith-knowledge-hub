@@ -3,12 +3,16 @@ import Link from "next/link";
 import { ActionForm } from "@/components/action-form";
 import { Field, Section } from "@/components/fields";
 import { Page } from "@/components/signed-in-page";
+import { PhotoUpload } from "@/components/photo-upload";
 import { TwoStepSetup } from "@/components/two-step-setup";
 import { requirePageAccount } from "@/http/current-actor";
+import { loadProfilePage } from "@/http/page-data";
 
 import {
   changeNameAction,
   changePasswordAction,
+  changeTitleAction,
+  removePhotoAction,
   endOtherSessionsAction,
   endSessionAction,
   removeTwoStepAction,
@@ -29,19 +33,37 @@ function CurrentPassword() {
 }
 
 export default async function AccountPage() {
-  const { account } = await requirePageAccount();
+  const { actor, account } = await requirePageAccount();
+  const profile = await loadProfilePage(actor, account.id);
+  const title = profile.anonymized ? null : profile.title;
+  const photo = profile.anonymized ? null : profile.photo;
 
   return (
     <Page title="My account">
       <p className="flex gap-3 underline">
         <Link href="/">Home</Link>
         <Link href="/account/notifications">Watching and email</Link>
+        <Link href={`/people/${account.id}`}>My profile</Link>
       </p>
       <Section title="Name">
         <p>Email: {account.email}</p>
         <ActionForm action={changeNameAction} submit="Save name">
           <Field label="Name" name="name" defaultValue={account.name} maxLength={100} />
         </ActionForm>
+      </Section>
+      <Section title="Profile">
+        <p>Everyone who can sign in can see your name, title and photo on your profile.</p>
+        <ActionForm action={changeTitleAction} submit="Save title">
+          <Field label="Title, such as your role (optional)" name="title" defaultValue={title ?? ""} maxLength={100} required={false} />
+        </ActionForm>
+        {photo && (
+          <>
+            {/* eslint-disable-next-line @next/next/no-img-element -- an authorized download, not a static image */}
+            <img src={photo} alt="Your photo" width={96} height={96} className="my-2 h-24 w-24 object-cover" />
+            <ActionForm action={removePhotoAction} submit="Remove photo" />
+          </>
+        )}
+        <PhotoUpload />
       </Section>
       <Section title="Password">
         <ActionForm action={changePasswordAction} submit="Change password">

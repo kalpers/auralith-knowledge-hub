@@ -27,6 +27,7 @@ export async function loadPreferences(tx: Transaction, userId: string): Promise<
       restriction_removed: row.emailRestrictionRemoved,
       reply: row.emailReply,
       comment: row.emailComment,
+      verification_due: row.emailVerificationDue,
     },
   };
 }
@@ -58,6 +59,7 @@ export async function setMyPreferences(
       emailRestrictionRemoved: input.email.restriction_removed,
       emailReply: input.email.reply,
       emailComment: input.email.comment,
+      emailVerificationDue: input.email.verification_due,
     };
     await tx
       .insert(notificationPreferences)

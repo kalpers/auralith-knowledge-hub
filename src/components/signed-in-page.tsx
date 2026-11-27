@@ -29,6 +29,8 @@ export async function Page({ title, children }: { title: string; children: React
           </form>
           <QuickFind />
           <nav aria-label="Your places" className="flex gap-3 underline">
+            <Link href="/">Home</Link>
+            <Link href="/tasks">My tasks</Link>
             <Link href="/favorites">Favorites</Link>
             <Link href="/recent">Recent</Link>
           </nav>

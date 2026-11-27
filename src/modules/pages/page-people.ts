@@ -13,13 +13,13 @@ const CHECKED = 50;
 export type Person = { id: string; name: string };
 
 /**
- * Active people who can view a page, for someone editing it, or commenting on it. No email
- * addresses.
+ * Active people who can view a page, for someone editing it, or commenting on it. For choosing its
+ * owner, people who can edit it (Phase 13 C1). No email addresses.
  */
 export async function findPeopleForPage(
   database: Database,
   actor: Actor | null,
-  input: { pageId: string; query: string; for?: "editing" | "commenting" },
+  input: { pageId: string; query: string; for?: "editing" | "commenting" | "owning" },
 ): Promise<Person[]> {
   return withTransaction(database, async (tx) => {
     const permission = input.for === "commenting" ? "page.comment" : "page.edit";
@@ -44,7 +44,7 @@ export async function findPeopleForPage(
     for (const person of candidates) {
       if (found.length === FOUND) break;
       const permissions = await getPagePermissions(tx, person.id, page.id);
-      if (permissions.has("page.view")) found.push(person);
+      if (permissions.has(input.for === "owning" ? "page.edit" : "page.view")) found.push(person);
     }
     return found;
   });
