@@ -1,6 +1,6 @@
 # Phase 13 Completion Report
 
-**Status: waiting for owner review. Not committed.**
+**Status: approved by the owner, 2026-11-27. Committed in `b124c6f`; GitHub Actions passed.**
 
 ## Summary
 
@@ -65,7 +65,7 @@ No custom SQL. It was generated once, then removed before being applied and gene
 | Measured: home on 10,000 pages in 20 spaces, 1,000 restricted, with 500 tasks, 200 verified pages owned by the measured person, 333 drafts and 20 watched spaces | Home, median of 5: 336 ms, under the 500 ms of D13. Home showing 50 watched updates: 321 ms. My tasks: 127 ms. A profile of the author of all 10,000 pages: 65 ms. Rebuilding tasks for every page in the test database (about 11,000): 47 s |
 | No page content, task text or photo in audit, outbox or logs | Pass, tested for the Outdated reason and title in audit. Outbox payloads hold IDs, keys and dates only |
 | `POSTGRES_PASSWORD` and `APP_SECRET` in any file git would add | Not found |
-| CI | Not run: nothing was pushed |
+| CI | GitHub Actions passed on `b124c6f`, as reported by the owner |
 
 ## Tests executed
 
