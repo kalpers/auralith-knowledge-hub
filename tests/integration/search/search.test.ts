@@ -402,18 +402,22 @@ describe("favorites and recent", () => {
 
 describe("language", () => {
   it("rebuilds every row in the new language, and is audited (D10)", async () => {
-    const stem = word();
+    // A real word, so English stemming is predictable: "lanterns" stems to "lantern", "simple" keeps it whole.
+    // A random word sometimes stemmed differently. Results are narrowed to this page, since the word isn't unique.
+    const stem = "lantern";
     const page = await makePage(editor, spaceId, { published: false });
     await edit(editor, page.id, `${stem}s`);
     await publish(editor, page.id);
-    expect(await find(reader, stem)).toHaveLength(1);
+    const found = async (query: string) =>
+      (await find(reader, query)).filter(({ pageId }) => pageId === page.id);
+    expect(await found(stem)).toHaveLength(1);
 
     const admin = await actorFor(await createUser({ admin: true }));
     await expect(setSearchLanguage(db(), editor, "simple")).rejects.toMatchObject({ code: "forbidden" });
     await setSearchLanguage(db(), admin, "simple");
     try {
-      expect(await find(reader, stem)).toEqual([]);
-      expect(await find(reader, `${stem}s`)).toHaveLength(1);
+      expect(await found(stem)).toEqual([]);
+      expect(await found(`${stem}s`)).toHaveLength(1);
       const [audited] = await db()
         .select()
         .from(auditEvents)
@@ -423,7 +427,7 @@ describe("language", () => {
     } finally {
       await setSearchLanguage(db(), admin, "english");
     }
-    expect(await find(reader, stem)).toHaveLength(1);
+    expect(await found(stem)).toHaveLength(1);
     const [organization] = await db().select().from(organizations);
     expect(organization.searchLanguage).toBe("english");
   });

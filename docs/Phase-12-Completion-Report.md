@@ -1,6 +1,6 @@
 # Phase 12 Completion Report
 
-**Status: built, awaiting owner review. Not committed or pushed.**
+**Status: approved by the owner, 2026-11-26. Committed in `0e2388e`; GitHub Actions passed.**
 
 ## Summary
 
@@ -62,7 +62,7 @@ Content schema version 5 adds the six macro nodes. Version 4's parser is frozen 
 | Measured: a page with 20 different macros (5 includes, 3 child pages, 4 pages by label and 4 recently updated across all spaces, 2 tables of contents, 2 file lists) on 10,000 pages in 20 spaces, 1,000 of them restricted | Median of 5: 446, 459 and 485 ms in three runs, under the 500 ms of D12. One timing in one run reached 514 ms. A plain page: 65 to 78 ms. Alone: 5 includes 154 ms, 3 child pages 107 ms, 1 list across all spaces about 130 ms, 4 such lists about 240 ms, 2 file lists 68 ms |
 | No page or template content in audit, outbox or logs | Pass, tested for audit (D20). Macro results aren't written anywhere |
 | `POSTGRES_PASSWORD` and `APP_SECRET` in any file git would add | Not found |
-| CI | Not run. Nothing is committed or pushed |
+| CI | GitHub Actions passed on `0e2388e`, as reported by the owner |
 
 ## Tests executed
 
@@ -97,10 +97,10 @@ Under `next dev`, `versions.spec.ts` failed once: `Change 1 of 3` didn't appear 
 
 ## Remaining issues
 
-- The Phase 11 search test that fails at random (see Incidents).
+- The Phase 11 search test that failed at random (see Incidents) was fixed after approval, on 2026-11-27, with the owner's agreement. It now uses the real word "lanterns" and checks only its own page. It passed 10 of 10 runs alone, and in a full integration run: 3,913 passed, 1 skipped.
 - Saving a template reloads its editor, which clears undo.
 - Mentions in the template editor show as "@" without names.
 
 ## Next-phase readiness
 
-Phase 13 (verification, tasks, home and profiles) can show favorites, recent items and drafts on home, and add the verified filter and ranking to search, as planned in Phase 11. Phase 14 must handle templates when deleting spaces and SBUs, and carry macros when moving pages, which needs no change since macros refer to pages by ID. Stopping here for owner review.
+Phase 13 (verification, tasks, home and profiles) can show favorites, recent items and drafts on home, and add the verified filter and ranking to search, as planned in Phase 11. Phase 14 must handle templates when deleting spaces and SBUs, and carry macros when moving pages, which needs no change since macros refer to pages by ID.
