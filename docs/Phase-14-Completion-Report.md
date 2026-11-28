@@ -1,6 +1,6 @@
 # Phase 14 Completion Report
 
-**Status: built, awaiting owner review. Not committed. CI has not run.**
+**Status: approved by the owner, 2026-11-27. Committed in `12855d0`; GitHub Actions passed.**
 
 ## Summary
 
@@ -68,7 +68,7 @@ No custom SQL. It was applied to the test database from empty, and over the deve
 | Measured (D28), on the Phase 11 data set plus the spaces measured | Moving a 500-page tree to another SBU's space: 0.76 s (goal 3 s). **Copying a 2,000-page space: 135 s (goal 60 s, missed).** Deleting a 10,000-page space: 10.2 minutes of worker time in 201 batches (goal 30 minutes) |
 | No page content, titles or space names in audit, outbox or logs | Pass, tested for space events, `pages.moved` and moved and copied page titles |
 | `POSTGRES_PASSWORD` and `APP_SECRET` in any file git would add | Not found |
-| CI | Not run. Nothing was pushed |
+| CI | GitHub Actions passed on `12855d0`, as reported by the owner |
 
 ## Tests executed
 
