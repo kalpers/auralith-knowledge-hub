@@ -125,6 +125,20 @@ export const auditEventDefinitions = {
     toSpaceId: z.uuid().optional(),
   }),
   "pages.copied": z.strictObject({ fromPageId: z.uuid() }),
+  // Counts only, never titles or file names (Phase 15 D10, D19).
+  "pages.exported": z.strictObject({
+    format: z.enum(["markdown", "pdf"]),
+    tree: z.boolean(),
+    pages: z.int(),
+    files: z.int(),
+  }),
+  // On the page imported under, or the space for its top level.
+  "pages.imported": z.strictObject({
+    spaceId: z.uuid(),
+    pages: z.int(),
+    files: z.int(),
+    published: z.boolean(),
+  }),
   // Never the Outdated reason (D21).
   "pages.verified": z.strictObject({ validUntil: z.iso.date() }),
   "pages.marked-outdated": none,

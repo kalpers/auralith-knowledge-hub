@@ -75,6 +75,44 @@ export async function resolveFiles(
   );
 }
 
+/**
+ * Where the files that readers of a page's published version see are stored, for an export. Files
+ * of other pages, trashed files and versions only editors see are never found.
+ */
+export async function readerFileObjects(
+  tx: Transaction,
+  pageId: string,
+  references: FileReference[],
+): Promise<{ fileId: string; number: number; name: string; kind: string; size: number; width: number | null; height: number | null; objectKey: string }[]> {
+  if (references.length === 0) return [];
+  const rows = await tx
+    .select({
+      fileId: files.id,
+      number: fileVersions.number,
+      name: files.name,
+      kind: storedObjects.kind,
+      size: storedObjects.size,
+      width: storedObjects.width,
+      height: storedObjects.height,
+      objectKey: storedObjects.key,
+    })
+    .from(fileVersions)
+    .innerJoin(files, eq(files.id, fileVersions.fileId))
+    .innerJoin(storedObjects, eq(storedObjects.id, fileVersions.storedObjectId))
+    .where(
+      and(
+        eq(files.pageId, pageId),
+        isNull(files.trashedAt),
+        inArray(files.id, [...new Set(references.map(({ fileId }) => fileId))]),
+        readableVersions(new Set(["page.view"])),
+      ),
+    );
+  const wanted = new Set(references.map(fileKey));
+  return rows
+    .filter((row) => wanted.has(fileKey(row)) && row.kind !== null && row.size !== null)
+    .map((row) => ({ ...row, kind: row.kind!, size: row.size! }));
+}
+
 /** Publishing lets readers see what it uses. Content may use only its own page's files. */
 export async function publishFiles(
   tx: Transaction,

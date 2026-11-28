@@ -106,6 +106,43 @@ export async function createPage(
   });
 }
 
+/**
+ * Makes an imported page under a parent already authorized and in the space (Phase 15 D12), with
+ * its draft as the content. The caller has locked the space and checked the title is free.
+ */
+export async function insertImportedPage(
+  tx: Transaction,
+  actor: Actor,
+  input: { id: string; organizationId: string; spaceId: string; parentId: string | null; title: string; content: PageContent },
+): Promise<PageRow> {
+  const slug = slugify(input.title);
+  await takeSlug(tx, input.spaceId, slug);
+  const [page] = await tx
+    .insert(pages)
+    .values({
+      id: input.id,
+      organizationId: input.organizationId,
+      spaceId: input.spaceId,
+      parentId: input.parentId,
+      position: await nextPosition(tx, input.spaceId, input.parentId),
+      title: input.title,
+      slug,
+      ownerUserId: actor.userId,
+    })
+    .returning();
+  await tx.insert(pageDrafts).values({
+    organizationId: input.organizationId,
+    pageId: page.id,
+    title: input.title,
+    content: withTaskIds(input.content, { all: true }),
+    schemaVersion: SCHEMA_VERSION,
+    editorUserIds: [actor.userId],
+  });
+  await autoWatch(tx, page, [actor.userId]);
+  await auditPage(tx, actor, page, "pages.created", {});
+  return page;
+}
+
 /** Every page in a space that the actor can view. */
 export async function getTree(
   database: Database,

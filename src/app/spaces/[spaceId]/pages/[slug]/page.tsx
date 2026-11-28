@@ -5,6 +5,7 @@ import { setPageWatchAction } from "@/app/notifications/actions";
 import { setFavoriteAction } from "@/app/search/actions";
 import { PageLabels } from "@/components/page-labels";
 import { ActionForm } from "@/components/action-form";
+import { ExportMenu } from "@/components/export-menu";
 import { Field, Section } from "@/components/fields";
 import { Page } from "@/components/signed-in-page";
 import { PageFiles } from "@/components/page-files";
@@ -69,7 +70,11 @@ export default async function PagePage({
         {mayEdit && <Link href={`${path}/restrictions`}>Restrictions</Link>}
         {mayEdit && page.published && <Link href={`${path}/verify`}>Verify</Link>}
         {page.published && <Link href={`${path}/template`}>Save as template</Link>}
+        {mayEdit && <Link href={`/spaces/${page.spaceId}/import?parent=${page.id}`}>Import Markdown below</Link>}
       </p>
+      {page.published && result.permissions.includes("page.export") && (
+        <ExportMenu pageId={page.id} hasChildren={children.length > 0} />
+      )}
       <PageLabels pageId={page.id} labels={extras.labels.labels} mayChange={extras.labels.mayChange} />
       <ActionForm
         action={setFavoriteAction}

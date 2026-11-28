@@ -182,6 +182,7 @@ describe("drawing macros", () => {
         type: "includePage",
         state: "shown",
         page: {
+          id: ID,
           title: "Other",
           path: "/other",
           content: included,
@@ -190,7 +191,7 @@ describe("drawing macros", () => {
           embeds: {},
           files: {},
           macros: [
-            { type: "includePage", state: "link", title: "Third", path: "/third" },
+            { type: "includePage", state: "link", pageId: ID, title: "Third", path: "/third" },
             { type: "tableOfContents" },
           ],
         },

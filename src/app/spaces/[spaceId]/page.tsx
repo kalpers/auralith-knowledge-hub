@@ -52,6 +52,7 @@ export default async function SpacePage({ params }: { params: Promise<{ spaceId:
           <Link href={`/spaces/${space.id}/settings`}>Settings and access</Link>
         )}
         {may.has("space.export") && <Link href={`/spaces/${space.id}/copy`}>Copy this space</Link>}
+        {may.has("space.edit") && <Link href={`/spaces/${space.id}/import`}>Import Markdown</Link>}
         {may.has("space.manage-templates") && (
           <Link href={`/spaces/${space.id}/templates`}>Templates</Link>
         )}

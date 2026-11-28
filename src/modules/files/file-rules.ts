@@ -88,7 +88,7 @@ export function readRange(
 }
 
 /** A filename that can't add another header or escape its quotes. */
-function dispositionName(name: string): string {
+export function dispositionName(name: string): string {
   const plain = name.replace(/[^\x20-\x7e]|["\\%]/g, "_");
   const encoded = encodeURIComponent(name).replace(
     /['()*]/g,

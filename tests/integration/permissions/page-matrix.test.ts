@@ -260,6 +260,8 @@ const notProtected = [
   "copyPageRow",
   "publishCopy",
   "purgePageRow",
+  // A part of importing, covered in import-export-matrix.test.ts.
+  "insertImportedPage",
 ];
 
 beforeAll(async () => {

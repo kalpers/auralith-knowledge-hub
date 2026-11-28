@@ -15,10 +15,10 @@ Each entry needs owner approval and records an ID, scope, decision, controls and
 
 | | |
 |---|---|
-| Scope | Phase 4, C2. Titles are unique in a space (2.6, 2.12), so refusing one tells the person that a page has it, even a page they can't view. |
-| Decision | Accepted by the owner, 2026-11-24. |
-| Controls | Only people who can create or rename pages in the space can see a refusal, one guess at a time. The message says only that the title can't be used. |
-| Review triggers | A change to 2.6 or 2.12, or a need to keep page titles secret from other editors of a space. |
+| Scope | Phase 4, C2. Titles are unique in a space (2.6, 2.12), so refusing one tells the person that a page has it, even a page they can't view. Phase 15: the import preview (14.2, D15) marks every clashing title in an upload, up to 500 at once. |
+| Decision | Accepted by the owner, 2026-11-24. Import preview accepted by the owner, 2026-11-28. |
+| Controls | Only people who can create or rename pages in the space can see a refusal or a clash. They can test one title at a time when creating or renaming, or up to 500 at once through the import preview. Messages say only that a title can't be used, never which page has it. |
+| Review triggers | A change to 2.6, 2.12 or import (14.2), or a need to keep page titles secret from other editors of a space. |
 
 ## LIVE-001: A short gap before a disconnection
 

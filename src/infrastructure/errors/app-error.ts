@@ -7,6 +7,7 @@ export const ERROR_CODES = {
   too_large: { status: 413, message: "This file is too large." },
   too_many: { status: 429, message: "Too many uploads at once. Wait for one to finish." },
   too_many_files: { status: 409, message: "This page has as many files as it can hold." },
+  busy: { status: 429, message: "Too many exports or imports are running. Try again shortly." },
   infected: { status: 422, message: "This file was refused, because it may hold a virus." },
   scanner_unavailable: { status: 503, message: "Files can't be checked for viruses now. Try again later." },
   storage_unavailable: { status: 503, message: "Files can't be reached now. Try again later." },

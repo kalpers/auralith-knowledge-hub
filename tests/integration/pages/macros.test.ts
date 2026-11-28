@@ -62,7 +62,7 @@ describe("include page (D7)", () => {
     const [shown] = await macrosOn(reader, host);
     expect(shown).toMatchObject({ type: "includePage", state: "shown", page: { title: second.title } });
     if (shown.type !== "includePage" || shown.state !== "shown") throw new Error("Not shown");
-    expect(shown.page.macros[0]).toEqual({ type: "includePage", state: "link", title: third.title, path: `/spaces/${spaceId}/pages/${encodeURIComponent(third.slug)}` });
+    expect(shown.page.macros[0]).toEqual({ type: "includePage", state: "link", pageId: third.id, title: third.title, path: `/spaces/${spaceId}/pages/${encodeURIComponent(third.slug)}` });
     expect(shown.page.macros[1]).toMatchObject({ type: "childPages", pages: [{ title: expect.stringMatching(/^Macros /) }] });
 
     // The host's search row holds its own words only (C3).

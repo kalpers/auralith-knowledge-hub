@@ -14,6 +14,7 @@ import { getVerification } from "@/modules/pages/verification";
 import { listFileTrash } from "@/modules/files/file-trash";
 import { listPageFiles } from "@/modules/files/files";
 import { listTrash } from "@/modules/pages/trash";
+import { getImportPlace } from "@/modules/import-export/imports";
 import { listEmbedSites } from "@/modules/organization/embed-sites";
 import { getSettings } from "@/modules/organization/settings";
 import { getUser, listUsers } from "@/modules/organization/users";
@@ -293,6 +294,10 @@ export const loadSpaceCopyPage = (actor: Actor, spaceId: string) =>
     if (!space.permissions.includes("space.export")) notFound();
     return { space, sbus: await listSbus(getDatabase(), actor) };
   });
+
+/** For someone who may create pages there (Phase 15 D12). */
+export const loadImportPage = (actor: Actor, spaceId: string, parentId: string | null) =>
+  loadForPage(() => getImportPlace(getDatabase(), actor, { spaceId, parentId }));
 
 export async function loadRestrictionsPage(
   actor: Actor,

@@ -49,6 +49,7 @@ export type MacroFile = { fileId: string; number: number; name: string; size: nu
 
 /** What an included page shows: its content and what that refers to, for the same reader. */
 export type Included = {
+  id: string;
   title: string;
   path: string;
   content: PageContent;
@@ -64,7 +65,7 @@ export type MacroResult =
   | { type: "childPages"; pages: ChildPage[] }
   /** "none": no page chosen. "missing": missing, hidden, trashed or never published, alike (D7). */
   | { type: "includePage"; state: "none" | "missing" | "self" }
-  | { type: "includePage"; state: "link"; title: string; path: string }
+  | { type: "includePage"; state: "link"; pageId: string; title: string; path: string }
   | { type: "includePage"; state: "shown"; page: Included }
   | { type: "labelPages"; pages: ListedPage[] }
   | { type: "recentPages"; pages: ListedPage[] }
@@ -260,7 +261,7 @@ async function includePage(
     );
   if (!found) return { type: "includePage", state: "missing" };
   const path = pagePath(found);
-  if (nested) return { type: "includePage", state: "link", title: found.title, path };
+  if (nested) return { type: "includePage", state: "link", pageId: found.id, title: found.title, path };
 
   const content = readContent(found.content, found.schemaVersion);
   const included = { id: found.id, spaceId: found.spaceId };
@@ -268,6 +269,7 @@ async function includePage(
     type: "includePage",
     state: "shown",
     page: {
+      id: found.id,
       title: found.title,
       path,
       content,
