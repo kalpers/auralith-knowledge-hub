@@ -19,7 +19,14 @@ export const spaces = pgTable(
     // Null for a personal space, which is named after its owner.
     name: text("name"),
     description: text("description").notNull().default(""),
-    status: text("status", { enum: ["active", "archived"] }).notNull().default("active"),
+    // A deleting space gives nobody anything while the worker removes it (Phase 14 D4).
+    status: text("status", { enum: ["active", "archived", "deleting"] }).notNull().default("active"),
+    // When and by whom it was last archived, kept while it is deleted. Null for a space archived
+    // before Phase 14, or by the system.
+    archivedAt: timestamp("archived_at", { withTimezone: true }),
+    archivedByUserId: uuid("archived_by_user_id").references(() => users.id),
+    deletionRequestedAt: timestamp("deletion_requested_at", { withTimezone: true }),
+    deletionRequestedByUserId: uuid("deletion_requested_by_user_id").references(() => users.id),
     version: integer("version").notNull().default(1),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true })
@@ -31,7 +38,15 @@ export const spaces = pgTable(
     unique("spaces_owner_unique").on(table.ownerUserId),
     uniqueIndex("spaces_sbu_name_unique").on(table.sbuId, sql`lower(${table.name})`),
     check("spaces_type_check", sql`${table.type} in ('sbu', 'personal')`),
-    check("spaces_status_check", sql`${table.status} in ('active', 'archived')`),
+    check("spaces_status_check", sql`${table.status} in ('active', 'archived', 'deleting')`),
+    check(
+      "spaces_archived_check",
+      sql`(${table.status} <> 'active' or ${table.archivedAt} is null) and (${table.archivedAt} is not null or ${table.archivedByUserId} is null)`,
+    ),
+    check(
+      "spaces_deletion_check",
+      sql`(${table.status} = 'deleting') = (${table.deletionRequestedAt} is not null) and (${table.deletionRequestedAt} is null) = (${table.deletionRequestedByUserId} is null)`,
+    ),
     check(
       "spaces_owner_check",
       sql`(${table.type} = 'sbu') = (${table.sbuId} is not null) and (${table.type} = 'sbu') = (${table.name} is not null) and (${table.type} = 'personal') = (${table.ownerUserId} is not null)`,

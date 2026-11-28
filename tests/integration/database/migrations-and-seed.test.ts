@@ -68,6 +68,7 @@ it("applies migrations to an empty database, and nothing the second time", async
     "sbus",
     "search_entries",
     "space_grants",
+    "space_requests",
     "spaces",
     "stored_objects",
     "templates",

@@ -135,6 +135,14 @@ export default async function HomePage({
           <li>
             <Link href="/account">My account</Link>
           </li>
+          <li>
+            <Link href="/space-requests">Space moves and copies</Link>
+          </li>
+          {can.has("spaces.manage") && (
+            <li>
+              <Link href="/admin/spaces">Archived spaces</Link>
+            </li>
+          )}
           {can.has("users.view") && (
             <li>
               <Link href="/admin/users">Users</Link>

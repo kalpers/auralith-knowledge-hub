@@ -1,7 +1,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 
-import { loadUnread } from "@/http/unread";
+import { loadUnread, loadWaitingSpaceRequests } from "@/http/unread";
 import { COUNTED } from "@/modules/notifications/notifications";
 
 import { Page as PlainPage } from "./fields";
@@ -13,6 +13,7 @@ import { QuickFind } from "./quick-find";
  */
 export async function Page({ title, children }: { title: string; children: ReactNode }) {
   const count = await loadUnread();
+  const waiting = count === undefined ? 0 : await loadWaitingSpaceRequests();
   return (
     <PlainPage title={title}>
       {count !== undefined && (
@@ -41,6 +42,11 @@ export async function Page({ title, children }: { title: string; children: React
                 : `Notifications (${count >= COUNTED ? `${COUNTED - 1}+` : count} unread)`}
             </Link>
           </nav>
+          {waiting > 0 && (
+            <nav aria-label="Space requests" className="underline">
+              <Link href="/space-requests">{`Space requests (${waiting} waiting)`}</Link>
+            </nav>
+          )}
         </header>
       )}
       {children}

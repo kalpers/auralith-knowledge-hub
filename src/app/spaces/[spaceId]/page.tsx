@@ -48,9 +48,10 @@ export default async function SpacePage({ params }: { params: Promise<{ spaceId:
         </Section>
       )}
       <p className="mt-4 flex gap-3 underline">
-        {may.has("space.remove-access") && (
+        {(may.has("space.remove-access") || space.mayManage) && (
           <Link href={`/spaces/${space.id}/settings`}>Settings and access</Link>
         )}
+        {may.has("space.export") && <Link href={`/spaces/${space.id}/copy`}>Copy this space</Link>}
         {may.has("space.manage-templates") && (
           <Link href={`/spaces/${space.id}/templates`}>Templates</Link>
         )}

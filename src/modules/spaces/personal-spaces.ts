@@ -50,7 +50,12 @@ async function setStatus(
 ): Promise<void> {
   const [changed] = await tx
     .update(spaces)
-    .set({ status, version: sql`${spaces.version} + 1` })
+    .set({
+      status,
+      archivedAt: status === "archived" ? sql`now()` : null,
+      archivedByUserId: status === "archived" ? actor.userId : null,
+      version: sql`${spaces.version} + 1`,
+    })
     .where(
       and(
         eq(spaces.ownerUserId, owner.id),

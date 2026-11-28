@@ -1,7 +1,13 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 
-import { setSpaceAccessAction, updateSpaceAction } from "@/app/spaces/actions";
+import {
+  archiveSpaceAction,
+  reactivateSpaceAction,
+  requestSpaceMoveAction,
+  setSpaceAccessAction,
+  updateSpaceAction,
+} from "@/app/spaces/actions";
 import { ActionForm } from "@/components/action-form";
 import { Field, Section } from "@/components/fields";
 import { Page } from "@/components/signed-in-page";
@@ -27,7 +33,7 @@ export default async function SpaceSettingsPage({
 }) {
   const { actor } = await requirePageAccount();
   const find = pageText((await searchParams).find);
-  const { space, access, people } = await loadSpaceSettingsPage(
+  const { space, access, people, sbus } = await loadSpaceSettingsPage(
     actor,
     pageId((await params).spaceId),
     find,
@@ -123,6 +129,61 @@ export default async function SpaceSettingsPage({
               add({ type: "group", id: group.id }, `${group.name} (group)`),
             )}
           </ul>
+        </Section>
+      )}
+      {space.mayManage && (
+        <Section title="Archive">
+          {space.status === "active" ? (
+            <>
+              <p>
+                An archived space is read only for everyone. People keep reading what they could,
+                and it is left out of search unless asked for. Only an organization administrator
+                can delete it.
+              </p>
+              <ActionForm action={archiveSpaceAction} submit="Archive this space">
+                <input type="hidden" name="spaceId" value={space.id} />
+                <input type="hidden" name="version" value={space.version} />
+              </ActionForm>
+            </>
+          ) : (
+            <ActionForm action={reactivateSpaceAction} submit="Reactivate this space">
+              <p>This space is archived, so it is read only.</p>
+              <input type="hidden" name="spaceId" value={space.id} />
+              <input type="hidden" name="version" value={space.version} />
+            </ActionForm>
+          )}
+        </Section>
+      )}
+      {space.mayManage && space.status === "active" && (
+        <Section title="Move to another SBU">
+          <p>
+            Often there is no need to move it. You can give another SBU access above, or{" "}
+            <Link href={`/spaces/${space.id}/copy`} className="underline">
+              copy this space
+            </Link>{" "}
+            into it.
+          </p>
+          <p>
+            A move needs an administrator of the other SBU to approve it, then an organization
+            administrator to carry it out. Access given to this SBU and its groups then ends, and
+            the other SBU&apos;s members get view, comment and edit.
+          </p>
+          <ActionForm action={requestSpaceMoveAction} submit="Ask to move">
+            <input type="hidden" name="spaceId" value={space.id} />
+            <label className="block">
+              SBU
+              <select name="toSbuId" className="mt-1 block border p-2">
+                {sbus
+                  .filter((sbu) => sbu.id !== space.sbuId)
+                  .map((sbu) => (
+                    <option key={sbu.id} value={sbu.id}>
+                      {sbu.name}
+                    </option>
+                  ))}
+              </select>
+            </label>
+            <Field label="Name there" name="name" defaultValue={space.name} maxLength={100} />
+          </ActionForm>
         </Section>
       )}
     </Page>

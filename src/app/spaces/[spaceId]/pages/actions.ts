@@ -29,6 +29,7 @@ import { purgePage, restorePage, trashPage } from "@/modules/pages/trash";
 import { clearVerification, markPageOutdated, verifyPage } from "@/modules/pages/verification";
 import { outdatedReasonInput } from "@/modules/pages/verification-rules";
 import { parseTemplateChoice } from "@/modules/templates/templates";
+import { MoveBlockedError, movePageToSpace, TitleClashError } from "@/workflows/move-page";
 
 const id = (form: FormData, name: string) => z.uuid().parse(text(form, name));
 const optionalId = (form: FormData, name: string) => (text(form, name) ? id(form, name) : null);
@@ -281,10 +282,53 @@ export async function movePageFormAction(_previous: ActionState, form: FormData)
   });
 }
 
+/** Moves a page and the pages below it to another space (2.4, 2.10). */
+export async function movePageToSpaceAction(
+  _previous: ActionState,
+  form: FormData,
+): Promise<ActionState> {
+  // Said in full, as they name only pages the mover can view (D10, C4).
+  let refusal: string | undefined;
+  const state = await runAction(
+    async (actor) => {
+      // New titles arrive as title:<page ID>. Empty ones keep the title.
+      const titles: Record<string, string> = {};
+      for (const [name, value] of form.entries()) {
+        if (!name.startsWith("title:") || typeof value !== "string" || !value.trim()) continue;
+        titles[z.uuid().parse(name.slice("title:".length))] = titleInput.parse(value);
+      }
+      try {
+        const { path } = await movePageToSpace(getDatabase(), actor, {
+          pageId: id(form, "pageId"),
+          spaceId: id(form, "spaceId"),
+          parentId: optionalId(form, "parentId"),
+          titles,
+          key: keyInput.parse(text(form, "key")),
+        });
+        refresh();
+        return { message: "Moved.", path };
+      } catch (error) {
+        if (error instanceof TitleClashError) {
+          refusal = `These titles are used there. Give them new ones: ${error.clashes.map(({ title }) => title).join(", ")}`;
+        }
+        if (error instanceof MoveBlockedError) refusal = "Some pages below this one can't be moved by you.";
+        throw error;
+      }
+    },
+    {
+      not_found: "That place can't be used.",
+      forbidden: "You can't move this page there.",
+      validation_failed: "Use titles of up to 200 characters, with at least one letter or digit.",
+    },
+  );
+  return state.status === "failed" && refusal ? { status: "failed", message: refusal } : state;
+}
+
 export async function copyPageAction(_previous: ActionState, form: FormData) {
   return runAction(async (actor) => {
     const { path } = await copyPage(getDatabase(), actor, {
       pageId: id(form, "pageId"),
+      spaceId: text(form, "spaceId") ? id(form, "spaceId") : undefined,
       parentId: optionalId(form, "parentId"),
       withChildren: text(form, "withChildren") === "on",
       key: keyInput.parse(text(form, "key")),

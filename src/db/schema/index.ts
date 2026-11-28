@@ -13,6 +13,7 @@ export * from "./organizations";
 export * from "./outbox-events";
 export * from "./pages";
 export * from "./sbus";
+export * from "./space-requests";
 export * from "./spaces";
 export * from "./templates";
 export * from "./two-step";

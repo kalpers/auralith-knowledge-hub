@@ -24,6 +24,7 @@ import {
   updateUser,
 } from "@/modules/organization/users";
 import type { Actor } from "@/modules/permissions/authorize";
+import { deleteSpace } from "@/modules/spaces/space-admin";
 
 const version = z.coerce.number().int().positive();
 const delivery = z.enum(["email", "shown"]);
@@ -186,5 +187,25 @@ export async function sendTestEmailAction() {
       return { message: "The email will be sent shortly." };
     },
     { conflict: "Email is off." },
+  );
+}
+
+/** Starts deleting an archived space for good (1.5, D3). */
+export async function deleteSpaceAction(_previous: ActionState, form: FormData) {
+  return runAction(
+    async (actor) => {
+      await deleteSpace(getDatabase(), actor, {
+        spaceId: z.uuid().parse(text(form, "spaceId")),
+        confirmName: z.string().max(200).parse(text(form, "confirmName")),
+        expectedVersion: version.parse(text(form, "version")),
+      });
+      refresh();
+      return { message: "Deleting. It is gone for everyone now, and is removed within a few minutes." };
+    },
+    {
+      validation_failed: "Type the space's name exactly to confirm.",
+      not_found: "Not found. It may have been reactivated or deleted already.",
+      conflict: "The space was changed elsewhere. Reload and try again.",
+    },
   );
 }

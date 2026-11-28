@@ -74,6 +74,27 @@ export const auditEventDefinitions = {
   "spaces.updated": none,
   "spaces.archived": none,
   "spaces.reactivated": none,
+  // Never a space's name (Phase 14 D27).
+  "spaces.move-requested": z.strictObject({ spaceRequestId: z.uuid(), toSbuId: z.uuid() }),
+  "spaces.move-approved": z.strictObject({ spaceRequestId: z.uuid() }),
+  "spaces.move-declined": z.strictObject({ spaceRequestId: z.uuid() }),
+  "spaces.move-cancelled": z.strictObject({ spaceRequestId: z.uuid() }),
+  "spaces.moved": z.strictObject({
+    spaceRequestId: z.uuid(),
+    fromSbuId: z.uuid(),
+    toSbuId: z.uuid(),
+  }),
+  "spaces.copy-requested": z.strictObject({ spaceRequestId: z.uuid(), toSbuId: z.uuid() }),
+  "spaces.copy-accepted": z.strictObject({ spaceRequestId: z.uuid(), copySpaceId: z.uuid() }),
+  "spaces.copy-declined": z.strictObject({ spaceRequestId: z.uuid() }),
+  "spaces.copy-cancelled": z.strictObject({ spaceRequestId: z.uuid() }),
+  "spaces.copied": z.strictObject({
+    spaceRequestId: z.uuid(),
+    fromSpaceId: z.uuid(),
+    pages: z.int(),
+  }),
+  "spaces.deletion-started": z.strictObject({ type: z.enum(["sbu", "personal"]), pages: z.int() }),
+  "spaces.deleted": none,
   // The template a page was made from, if any (Phase 12 D19). Never its name.
   "pages.created": z.strictObject({
     templateId: z.uuid().optional(),
@@ -96,7 +117,13 @@ export const auditEventDefinitions = {
     reason: z.enum(REMOVAL_REASONS),
     discardedDraftsDeleted: z.boolean(),
   }),
-  "pages.moved": z.strictObject({ fromParentId: z.uuid().nullable(), toParentId: z.uuid().nullable() }),
+  "pages.moved": z.strictObject({
+    fromParentId: z.uuid().nullable(),
+    toParentId: z.uuid().nullable(),
+    // Only for a move to another space (Phase 14 D14).
+    fromSpaceId: z.uuid().optional(),
+    toSpaceId: z.uuid().optional(),
+  }),
   "pages.copied": z.strictObject({ fromPageId: z.uuid() }),
   // Never the Outdated reason (D21).
   "pages.verified": z.strictObject({ validUntil: z.iso.date() }),

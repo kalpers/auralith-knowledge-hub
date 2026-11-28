@@ -16,6 +16,8 @@ import {
   type SpacePrincipal,
 } from "@/modules/permissions/space-permissions";
 
+import { assertNameFree, insertSbuSpace } from "./space-rows";
+
 type SpaceRow = typeof spaces.$inferSelect;
 
 /** A personal space is named after its owner, so the name changes with theirs. */
@@ -74,21 +76,24 @@ export async function getSpace(database: Database, actor: Actor | null, spaceId:
       ...row,
       permissions: [...permissions],
       mayRename: Boolean(sbuPermissions?.has("sbu.create-space")) && space.status === "active",
+      // Archive, reactivate and ask to move it (D1, D16).
+      mayManage: Boolean(sbuPermissions?.has("sbu.manage-spaces")),
     };
   });
 }
 
-async function assertNameFree(
-  tx: Transaction,
-  sbuId: string,
-  name: string,
-  exceptSpaceId?: string,
-): Promise<void> {
-  const [taken] = await tx
-    .select({ id: spaces.id })
-    .from(spaces)
-    .where(and(eq(spaces.sbuId, sbuId), sql`lower(${spaces.name}) = lower(${name})`));
-  if (taken && taken.id !== exceptSpaceId) throw new AppError("conflict");
+/** Spaces where the actor can make pages, for moving and copying a page into (D7, D15). */
+export async function listPlacementSpaces(database: Database, actor: Actor | null) {
+  return withTransaction(database, async (tx) => {
+    const user = await requireUser(tx, actor);
+    return tx
+      .select({ id: spaces.id, name: displayName, sbuName: sbus.name })
+      .from(spaces)
+      .leftJoin(sbus, eq(sbus.id, spaces.sbuId))
+      .leftJoin(users, eq(users.id, spaces.ownerUserId))
+      .where(spaceFilter(user.id, "space.edit"))
+      .orderBy(asc(sql`lower(${displayName})`), asc(spaces.id));
+  });
 }
 
 /** Only SBU admins create SBU spaces (1.1). Members start with view, comment and edit (10.3). */
@@ -101,35 +106,7 @@ export async function createSpace(
     const { sbu } = await requireSbuPermission(tx, actor, input.sbuId, "sbu.create-space", {
       lock: true,
     });
-    await assertNameFree(tx, sbu.id, input.name);
-    const [space] = await tx
-      .insert(spaces)
-      .values({
-        organizationId: sbu.organizationId,
-        type: "sbu",
-        sbuId: sbu.id,
-        name: input.name,
-        description: input.description,
-      })
-      .returning();
-    await tx.insert(spaceGrants).values(
-      (["space.view", "space.comment", "space.edit"] as const).map((permission) => ({
-        organizationId: sbu.organizationId,
-        spaceId: space.id,
-        sbuId: sbu.id,
-        permission,
-      })),
-    );
-    await writeAuditEvent(tx, {
-      organizationId: sbu.organizationId,
-      event: "spaces.created",
-      actor: { type: "user", userId: actor!.userId },
-      target: { type: "space", id: space.id },
-      sbuId: sbu.id,
-      details: { type: "sbu" },
-      requestId: actor!.requestId,
-    });
-    return space.id;
+    return (await insertSbuSpace(tx, actor!, sbu, input)).id;
   });
 }
 

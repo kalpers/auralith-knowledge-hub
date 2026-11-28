@@ -17,6 +17,7 @@ const PAGES: Record<string, "public" | "signed in" | "admin"> = {
   "/account/notifications": "signed in",
   "/admin/groups": "admin",
   "/admin/settings": "admin",
+  "/admin/spaces": "admin",
   "/admin/templates": "admin",
   "/admin/users": "admin",
   "/admin/users/[userId]": "admin",
@@ -35,8 +36,10 @@ const PAGES: Record<string, "public" | "signed in" | "admin"> = {
   "/sbus/[sbuId]/templates": "admin",
   "/search": "signed in",
   "/sign-in": "public",
+  "/space-requests": "signed in",
   "/spaces": "signed in",
   "/spaces/[spaceId]": "signed in",
+  "/spaces/[spaceId]/copy": "signed in",
   "/spaces/[spaceId]/pages/[slug]": "signed in",
   "/spaces/[spaceId]/pages/[slug]/drafts": "signed in",
   "/spaces/[spaceId]/pages/[slug]/edit": "signed in",
@@ -113,6 +116,8 @@ test("health endpoint exposes only status", async ({ request }) => {
 });
 
 test("the page list is complete, and pages need sign-in", async ({ page }) => {
+  // Under `next dev`, each of these pages compiles the first time it opens.
+  test.setTimeout(240_000);
   const found = globSync("src/app/**/page.tsx").map(
     (file) =>
       file.replaceAll("\\", "/").replace(/^src\/app/, "").replace(/\/page\.tsx$/, "") || "/",

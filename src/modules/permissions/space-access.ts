@@ -65,7 +65,7 @@ export function spaceAccess(userId: string | SQL): SQL {
       )
     ) granted
     join (values ${implied}) as i (granted, gives) on i.granted = granted.permission
-    where s.status = 'active' or i.gives in (${whenArchived})
+    where s.status = 'active' or (s.status = 'archived' and i.gives in (${whenArchived}))
   )`;
 }
 

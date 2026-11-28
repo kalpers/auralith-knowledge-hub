@@ -29,6 +29,15 @@ Each entry needs owner approval and records an ID, scope, decision, controls and
 | Controls | From the moment the notice arrives, edits wait until their author is rechecked. Every connection is also rechecked every 15 seconds and whenever listening reconnects. A failed check closes the connection. |
 | Review triggers | A delay found to be longer than a second, more than one collaboration process, or a change to how notices are sent. |
 
+## MOVE-001: A refused move can reveal a hidden child page
+
+| | |
+|---|---|
+| Scope | Phase 14, C4. A move to another space is refused if the mover can't view and edit every page below the one moved (2.10), so the refusal tells them such a page exists. |
+| Decision | Accepted by the owner, 2026-11-27. |
+| Controls | Only people who can edit and delete the top page see the refusal. It says "Some pages below this one can't be moved by you", with no count, title or position. |
+| Review triggers | A change to 2.10, or a need to keep the existence of restricted pages secret from editors of their parent. |
+
 ## DEV-001: esbuild advisory in development tools
 
 | | |

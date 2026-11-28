@@ -18,7 +18,7 @@ Self-hosted, open source team documentation with Confluence-like features. `READ
 - Hidden and missing pages give the same response.
 - Organization admins get no automatic content access.
 - The collaboration process uses the same permission rules as the web process.
-- Readers see published versions, never the draft. Versions and audit rows are append-only (exceptions: 5.5, with the file versions only that version used, and purging a trashed page, 2.13).
+- Readers see published versions, never the draft. Versions and audit rows are append-only (exceptions: 5.5, with the file versions only that version used, purging a trashed page, 2.13, and purging every page of a permanently deleted space, 1.5).
 - No raw HTML or scripts in content. Validate content on the server.
 - Multi-step changes run in one transaction, with no network calls inside. Notifications and email go through the outbox.
 - React components never touch Drizzle. Route handlers stay thin. `process.env` is read only in `src/config/`.

@@ -17,12 +17,15 @@ import { removeLeftoverUploads } from "@/modules/files/uploads";
 import { deleteOldDiscardedDrafts } from "@/modules/pages/discarded-drafts";
 import { purgeOldTrash } from "@/modules/pages/trash";
 import { queueVerificationReminders } from "@/modules/pages/verification";
+import { purgeDeletingSpaces } from "@/workflows/delete-space";
 
 import { deleteOldDeliveredEvents, dispatchOutbox, type OutboxHandlers } from "./dispatch-outbox";
 
 const POLL_MS = 5_000;
 const CLEANUP_MS = 60 * 60 * 1000;
 const REMINDERS_MS = 60 * 60 * 1000;
+// Deleted spaces are removed in batches, a minute apart, so other work isn't held up (D4).
+const SPACE_DELETION_MS = 60 * 1000;
 
 // Stored on globalThis so dev-server reloads don't start a second worker.
 const store = globalThis as typeof globalThis & { scribehallOutboxWorker?: true };
@@ -92,4 +95,7 @@ export function startOutboxWorker(): void {
   repeat("verification-reminders", async () => {
     await queueVerificationReminders(getDatabase());
   }, REMINDERS_MS);
+  repeat("space-deletion", async () => {
+    await purgeDeletingSpaces(getDatabase());
+  }, SPACE_DELETION_MS);
 }

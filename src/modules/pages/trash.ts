@@ -167,6 +167,14 @@ export async function restorePage(
   });
 }
 
+/**
+ * Deletes a page and everything stored with it, for deleting a whole space (1.5, C1). Pages below
+ * it lose their parent. The caller has locked the space, which nobody can use any more.
+ */
+export async function purgePageRow(tx: Transaction, page: PageRow): Promise<void> {
+  await purge(tx, "system", page);
+}
+
 /** Deletes a trashed page and everything stored with it. Can't be undone. */
 async function purge(tx: Transaction, actor: Actor | "system", page: PageRow): Promise<void> {
   await auditPage(tx, actor, page, "pages.purged", {});

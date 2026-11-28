@@ -14,8 +14,10 @@ import { autoWatch } from "@/modules/notifications/auto-watch";
 import { requireUser, type Actor } from "@/modules/permissions/authorize";
 import {
   lockSpaceOfPage,
+  lockSpaces,
   pageFilter,
   requirePagePermission,
+  requirePlacement,
   type PagePermission,
   type PageRow,
 } from "@/modules/permissions/page-access";
@@ -47,20 +49,7 @@ import { loadVerification } from "./verification";
 const MAX_COPIED_PAGES = 500;
 
 /** A page's place under a parent needs edit there, or in the space at the top level. */
-async function requireParent(
-  tx: Transaction,
-  actor: Actor | null,
-  spaceId: string,
-  parentId: string | null,
-) {
-  if (!parentId) {
-    return (await requireSpacePermission(tx, actor, spaceId, "space.edit", { lock: true })).user;
-  }
-  await requireSpacePermission(tx, actor, spaceId, "space.view", { lock: true });
-  const { user, page } = await requirePagePermission(tx, actor, parentId, "page.edit");
-  if (page.spaceId !== spaceId) throw new AppError("not_found");
-  return user;
-}
+const requireParent = requirePlacement;
 
 export async function createPage(
   database: Database,
@@ -361,10 +350,24 @@ export async function publishPage(
   });
 }
 
+/**
+ * Publishes a page just copied into a new space (Phase 14 D22). Embeds from sites no longer allowed
+ * are left out of the draft and the version, as making a page from a template does. The copy is
+ * the caller's own, made in this transaction.
+ */
+export async function publishCopy(
+  tx: Transaction,
+  actor: Actor,
+  input: { pageId: string; note: string },
+): Promise<void> {
+  await publishDraft(tx, actor, input, { dropRefusedEmbeds: true });
+}
+
 async function publishDraft(
   tx: Transaction,
   actor: Actor,
   input: { pageId: string; note: string | null },
+  options: { dropRefusedEmbeds?: boolean } = {},
 ): Promise<string> {
   const [page] = await tx.select().from(pages).where(eq(pages.id, input.pageId));
   const [draft] = await tx.select().from(pageDrafts).where(eq(pageDrafts.pageId, page.id));
@@ -372,10 +375,15 @@ async function publishDraft(
   // The live document isn't valid.
   if (draft.content === null) throw new AppError("validation_failed");
   // Checked again, so nothing is published that the schema no longer allows.
-  const content = withTaskIds(readContent(draft.content, draft.schemaVersion));
+  let content = withTaskIds(readContent(draft.content, draft.schemaVersion));
   const urls = embedUrls(content);
   const allowed = await resolveEmbeds(tx, page.organizationId, urls);
-  if (urls.some((url) => !allowed[url])) throw new AppError("validation_failed");
+  const refused = new Set(urls.filter((url) => !allowed[url]));
+  if (refused.size > 0 && !options.dropRefusedEmbeds) throw new AppError("validation_failed");
+  if (refused.size > 0) {
+    content = withoutEmbeds(content, refused);
+    await tx.update(pageDrafts).set({ content }).where(eq(pageDrafts.id, draft.id));
+  }
   await publishFiles(tx, page.id, fileReferences(content));
   const title = titleInput.parse(draft.title);
   const slug = slugify(title);
@@ -473,8 +481,25 @@ export async function movePage(
   });
 }
 
-/** "Copy of" with a number when needed, short enough to be a title. */
-async function copyTitle(tx: Transaction, spaceId: string, title: string): Promise<string> {
+async function slugTaken(tx: Transaction, spaceId: string, slug: string): Promise<boolean> {
+  const [taken] = await tx
+    .select({ id: pages.id })
+    .from(pages)
+    .where(and(eq(pages.spaceId, spaceId), eq(pages.slug, slug), isNull(pages.trashedAt)));
+  return Boolean(taken);
+}
+
+/**
+ * The same title in another space when it is free there. Otherwise "Copy of" with a number when
+ * needed, short enough to be a title.
+ */
+async function copyTitle(
+  tx: Transaction,
+  spaceId: string,
+  title: string,
+  keepIfFree: boolean,
+): Promise<string> {
+  if (keepIfFree && !(await slugTaken(tx, spaceId, slugify(title)))) return title;
   const base = title.normalize("NFKC");
   for (let number = 1; number <= 1000; number += 1) {
     const suffix = number === 1 ? "" : ` ${number}`;
@@ -482,44 +507,51 @@ async function copyTitle(tx: Transaction, spaceId: string, title: string): Promi
     // Short enough that a slug never loses the number.
     const room = 60 - prefix.length - suffix.length;
     const candidate = `${prefix}${[...base].slice(0, room).join("").trim()}${suffix}`;
-    const [taken] = await tx
-      .select({ id: pages.id })
-      .from(pages)
-      .where(
-        and(
-          eq(pages.spaceId, spaceId),
-          eq(pages.slug, slugify(candidate)),
-          isNull(pages.trashedAt),
-        ),
-      );
-    if (!taken) return candidate;
+    if (!(await slugTaken(tx, spaceId, slugify(candidate)))) return candidate;
   }
   throw new AppError("conflict");
 }
 
 /**
- * Copies a page, and optionally the pages below it that the copier can view. Copies are unpublished
- * and keep the original's view restrictions.
+ * Copies a page, and optionally the pages below it that the copier can view, into its own space or
+ * another one they can create in (D15). Copies are unpublished and keep the original's view
+ * restrictions (C5).
  */
 export async function copyPage(
   database: Database,
   actor: Actor | null,
-  input: { pageId: string; parentId: string | null; withChildren: boolean; key: string },
+  input: {
+    pageId: string;
+    spaceId?: string;
+    parentId: string | null;
+    withChildren: boolean;
+    key: string;
+  },
 ): Promise<{ id: string; path: string }> {
   return withTransaction(database, async (tx) => {
-    await lockSpaceOfPage(tx, input.pageId);
+    const [found] = await tx
+      .select({ spaceId: pages.spaceId })
+      .from(pages)
+      .where(eq(pages.id, input.pageId));
+    await lockSpaces(tx, [found?.spaceId, input.spaceId].filter((id) => id !== undefined));
     const authorize = async () => {
       const { page } = await requirePagePermission(tx, actor, input.pageId, "page.view");
-      const user = await requireParent(tx, actor, page.spaceId, input.parentId);
+      const user = await requireParent(tx, actor, input.spaceId ?? page.spaceId, input.parentId);
       return { user, page };
     };
     const { user, page } = await authorize();
+    const targetSpaceId = input.spaceId ?? page.spaceId;
     const { id } = await runIdempotent(tx, {
       organizationId: user.organizationId,
       actorUserId: user.id,
       operation: "pages.copy",
       key: input.key,
-      input: { pageId: input.pageId, parentId: input.parentId, withChildren: input.withChildren },
+      input: {
+        pageId: input.pageId,
+        spaceId: targetSpaceId,
+        parentId: input.parentId,
+        withChildren: input.withChildren,
+      },
       authorize: async () => void (await authorize()),
       execute: async () => {
         // Chosen first, so a copy placed below the original isn't copied again.
@@ -529,7 +561,7 @@ export async function copyPage(
         for (const source of plan) {
           const parentId =
             source.id === page.id ? input.parentId : copies.get(source.parentId!)!;
-          const copy = await copyOne(tx, actor!, source, parentId);
+          const copy = await copyOne(tx, actor!, source, targetSpaceId, parentId);
           copies.set(source.id, copy);
           if (source.id === page.id) {
             await autoWatch(tx, { id: copy, organizationId: page.organizationId }, [user.id]);
@@ -567,22 +599,37 @@ async function planCopy(
   return plan;
 }
 
+/**
+ * Copies one page under a parent that is already in the target space: its content, the files it
+ * uses, its labels, and audit. Not its restrictions, which the caller decides. Returns the copy.
+ */
+export async function copyPageRow(
+  tx: Transaction,
+  actor: Actor,
+  source: PageRow,
+  spaceId: string,
+  parentId: string | null,
+): Promise<string> {
+  return copyOne(tx, actor, source, spaceId, parentId);
+}
+
 async function copyOne(
   tx: Transaction,
   actor: Actor,
   source: PageRow,
+  spaceId: string,
   parentId: string | null,
 ): Promise<string> {
-  const title = await copyTitle(tx, source.spaceId, source.title);
+  const title = await copyTitle(tx, spaceId, source.title, spaceId !== source.spaceId);
   const slug = slugify(title);
-  await takeSlug(tx, source.spaceId, slug);
+  await takeSlug(tx, spaceId, slug);
   const [copy] = await tx
     .insert(pages)
     .values({
       organizationId: source.organizationId,
-      spaceId: source.spaceId,
+      spaceId,
       parentId,
-      position: await nextPosition(tx, source.spaceId, parentId),
+      position: await nextPosition(tx, spaceId, parentId),
       title,
       slug,
       ownerUserId: actor.userId,

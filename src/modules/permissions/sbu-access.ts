@@ -1,4 +1,4 @@
-import { and, eq } from "drizzle-orm";
+import { and, eq, sql, type SQL } from "drizzle-orm";
 
 import { groups, sbuMemberships, sbus } from "@/db/schema";
 import { AppError } from "@/infrastructure/errors/app-error";
@@ -13,7 +13,8 @@ export type SbuPermission =
   | "sbu.manage-settings"
   | "sbu.create-space"
   | "sbu.review-access"
-  | "sbu.manage-templates";
+  | "sbu.manage-templates"
+  | "sbu.manage-spaces";
 
 const ADMIN_PERMISSIONS: readonly SbuPermission[] = [
   "sbu.view-members",
@@ -23,6 +24,7 @@ const ADMIN_PERMISSIONS: readonly SbuPermission[] = [
   "sbu.create-space",
   "sbu.review-access",
   "sbu.manage-templates",
+  "sbu.manage-spaces",
 ];
 
 /** Organization admins manage people and names, but see no spaces or SBU groups. */
@@ -45,6 +47,21 @@ export async function getSbuPermissions(
     ...(membership?.role === "admin" ? ADMIN_PERMISSIONS : []),
     ...(user.permissions.has("sbus.manage") ? ORGANIZATION_PERMISSIONS : []),
   ]);
+}
+
+/**
+ * The SBUs where a user holds a permission, as a subquery of SBU IDs for list filters. The same
+ * rule as getSbuPermissions.
+ */
+export function sbusWith(user: AuthorizedUser, permission: SbuPermission): SQL {
+  const asAdmin = ADMIN_PERMISSIONS.includes(permission);
+  const asOrganization =
+    user.permissions.has("sbus.manage") && ORGANIZATION_PERMISSIONS.includes(permission);
+  if (asOrganization) {
+    return sql`(select s.id from sbus s where s.organization_id = ${user.organizationId})`;
+  }
+  if (!asAdmin) return sql`(select null::uuid where false)`;
+  return sql`(select m.sbu_id from sbu_memberships m where m.user_id = ${user.id} and m.role = 'admin')`;
 }
 
 export type AuthorizedSbu = {

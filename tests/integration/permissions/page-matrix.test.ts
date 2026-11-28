@@ -256,6 +256,10 @@ const notProtected = [
   "resolvePeople",
   "purgeOldTrash",
   "deleteOldDiscardedDrafts",
+  // Parts of copying a space and deleting one, covered in space-move-matrix.test.ts.
+  "copyPageRow",
+  "publishCopy",
+  "purgePageRow",
 ];
 
 beforeAll(async () => {

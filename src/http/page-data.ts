@@ -29,7 +29,16 @@ import { getSbu, listSbuMembers, listSbus, reviewSbuAccess } from "@/modules/sbu
 import { getPageLabels, listLabelPages } from "@/modules/search/labels";
 import { isFavorite, listFavorites, listRecent, recordVisit, type Target } from "@/modules/search/personal-lists";
 import { authorName, getSearchOptions, search, type SearchInput } from "@/modules/search/search";
-import { getSpace, getSpaceAccess, listSpaces, searchPeople } from "@/modules/spaces/spaces";
+import { listArchivedSpaces } from "@/modules/spaces/space-admin";
+import { listSpaceRequests } from "@/modules/spaces/space-requests";
+import {
+  getSpace,
+  getSpaceAccess,
+  listPlacementSpaces,
+  listSpaces,
+  searchPeople,
+} from "@/modules/spaces/spaces";
+import { previewMoveToSpace } from "@/workflows/move-page";
 import type { TemplateTarget } from "@/modules/permissions/template-access";
 import {
   getTemplate,
@@ -247,11 +256,43 @@ export const loadDraftsPage = (actor: Actor, spaceId: string, slug: string, show
     }),
   );
 
-export async function loadOrganizePage(actor: Actor, spaceId: string, slug: string) {
+/** With `to`, also where the page could go in that space, and what a move there would meet. */
+export async function loadOrganizePage(actor: Actor, spaceId: string, slug: string, to?: string) {
   const result = await loadPage(actor, spaceId, slug);
-  const parents = await loadForPage(() => listPossibleParents(getDatabase(), actor, spaceId));
-  return { ...result, parents };
+  return loadForPage(async () => {
+    const parents = await listPossibleParents(getDatabase(), actor, spaceId);
+    const spaces = (await listPlacementSpaces(getDatabase(), actor)).filter(
+      (space) => space.id !== spaceId,
+    );
+    const target = spaces.find((space) => space.id === to);
+    return {
+      ...result,
+      parents,
+      spaces,
+      target: target && {
+        ...target,
+        parents: await listPossibleParents(getDatabase(), actor, target.id),
+        move: result.permissions.includes("page.delete")
+          ? await previewMoveToSpace(getDatabase(), actor, { pageId: result.page.id, spaceId: target.id })
+          : undefined,
+      },
+    };
+  });
 }
+
+export const loadSpaceRequestsPage = (actor: Actor) =>
+  loadForPage(() => listSpaceRequests(getDatabase(), actor));
+
+export const loadArchivedSpacesPage = (actor: Actor) =>
+  loadForPage(() => listArchivedSpaces(getDatabase(), actor));
+
+/** For someone who can export the space (D21). */
+export const loadSpaceCopyPage = (actor: Actor, spaceId: string) =>
+  loadForPage(async () => {
+    const space = await getSpace(getDatabase(), actor, spaceId);
+    if (!space.permissions.includes("space.export")) notFound();
+    return { space, sbus: await listSbus(getDatabase(), actor) };
+  });
 
 export async function loadRestrictionsPage(
   actor: Actor,
@@ -283,11 +324,16 @@ export const loadRequestsPage = (actor: Actor, spaceId: string) =>
   }));
 
 export const loadSpaceSettingsPage = (actor: Actor, spaceId: string, find: string) =>
-  loadForPage(async () => ({
-    space: await getSpace(getDatabase(), actor, spaceId),
-    access: await getSpaceAccess(getDatabase(), actor, spaceId),
-    people: find ? await searchPeople(getDatabase(), actor, find) : [],
-  }));
+  loadForPage(async () => {
+    const space = await getSpace(getDatabase(), actor, spaceId);
+    return {
+      space,
+      access: await getSpaceAccess(getDatabase(), actor, spaceId),
+      people: find ? await searchPeople(getDatabase(), actor, find) : [],
+      // For asking to move it (D16).
+      sbus: space.mayManage ? await listSbus(getDatabase(), actor) : [],
+    };
+  });
 
 /** Follows old addresses, for someone who may view the page. */
 function followOld(page: { slug: string; path: string }, slug: string, rest: string): void {

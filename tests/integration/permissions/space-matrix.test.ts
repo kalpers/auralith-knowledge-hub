@@ -205,6 +205,8 @@ const operations: Record<string, { run: Run; result: (person: Who) => Result }> 
     result: hiddenUnless("SBU admin"),
   },
   listSpaces: { run: (a) => spaceModule.listSpaces(db(), a), result: () => "allowed" },
+  // Lists only spaces the actor can make pages in, checked in moves-copies.test.ts.
+  listPlacementSpaces: { run: (a) => spaceModule.listPlacementSpaces(db(), a), result: () => "allowed" },
   getSpace: { run: (a) => spaceModule.getSpace(db(), a, spaceId), result: viewers },
   "getSpace (hidden)": {
     run: (a) => spaceModule.getSpace(db(), a, hiddenSpaceId),

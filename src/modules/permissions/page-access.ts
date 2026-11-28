@@ -5,7 +5,7 @@ import { AppError } from "@/infrastructure/errors/app-error";
 import type { Transaction } from "@/infrastructure/transactions/with-transaction";
 
 import { requireUser, type Actor, type AuthorizedUser } from "./authorize";
-import { inGroup, spaceAccess } from "./space-access";
+import { inGroup, requireSpacePermission, spaceAccess } from "./space-access";
 
 export type PagePermission =
   | "page.view"
@@ -129,6 +129,35 @@ export async function requirePagePermission(
   if (!permissions.has("page.view")) throw new AppError("not_found");
   if (!permissions.has(permission)) throw new AppError("forbidden");
   return { user, page, permissions };
+}
+
+/**
+ * Locks spaces in ID order, so two commands that touch the same spaces never wait on each other in
+ * a circle. Spaces are always locked before their pages.
+ */
+export async function lockSpaces(tx: Transaction, spaceIds: string[]): Promise<void> {
+  for (const id of [...new Set(spaceIds)].sort()) {
+    await tx.select({ id: spaces.id }).from(spaces).where(eq(spaces.id, id)).for("no key update");
+  }
+}
+
+/**
+ * Whether the actor may put a page at a place in a space: under a parent they can edit there, or
+ * at the top level with edit permission in the space. Returns the actor. The space is locked.
+ */
+export async function requirePlacement(
+  tx: Transaction,
+  actor: Actor | null,
+  spaceId: string,
+  parentId: string | null,
+): Promise<AuthorizedUser> {
+  if (!parentId) {
+    return (await requireSpacePermission(tx, actor, spaceId, "space.edit", { lock: true })).user;
+  }
+  await requireSpacePermission(tx, actor, spaceId, "space.view", { lock: true });
+  const { user, page } = await requirePagePermission(tx, actor, parentId, "page.edit");
+  if (page.spaceId !== spaceId) throw new AppError("not_found");
+  return user;
 }
 
 export async function lockSpaceOfPage(tx: Transaction, pageId: string): Promise<void> {
