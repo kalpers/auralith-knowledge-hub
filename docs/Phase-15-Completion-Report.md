@@ -1,6 +1,6 @@
 # Phase 15 Completion Report
 
-**Status: waiting for owner review.**
+**Status: approved by the owner, 2026-11-29. Committed in `f5241ce` and `6513f67` (D25); GitHub Actions passed.**
 
 ## Summary
 
@@ -66,7 +66,7 @@ None. `db:generate` reports no changes.
 | Worker memory (D25) | Two warm threads add 230 to 260 MB to the web process, about 120 MB each, measured twice. More than the 50 to 100 MB I estimated. It is given back when they end after 5 minutes idle |
 | No page content, titles or file names in audit, outbox or logs | Pass, tested for `pages.exported`, `pages.imported`, the events of imported pages, and the outbox rows an import writes |
 | Secrets in any file git would add | Not found (`POSTGRES_PASSWORD` and `APP_SECRET` checked) |
-| CI | Not run. Nothing has been pushed |
+| CI | GitHub Actions passed on `6513f67`, as reported by the owner |
 
 ## Tests executed
 
