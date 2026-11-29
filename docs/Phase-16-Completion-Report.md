@@ -31,7 +31,7 @@ Node 26.13.0, PostgreSQL 17 (`postgres:17-alpine`), Windows 11, Chromium. New pa
 - **The export panel became a dialog,** opened by an Export button in the action bar. A dialog can't open from inside the More menu.
 - **Search's filters are in a "Filters" section that starts open when one is in use.**
 - **The editor shows no sidebar,** to leave room to write.
-- **D22 was not met, and its fallback was not built.** See Validation results. Measured, the sidebar of a 500-page space costs about 85 ms and 89 KB; the page screen without it already takes about 420 ms. Loading branches when opened would save at most those 85 ms, so it couldn't reach 300 ms. Instead, closed branches are no longer drawn, which brought the HTML under the 200 KB goal without a new read path. Your decision is needed (Remaining issues).
+- **D22 was not met, and its fallback was not built.** See Validation results. Measured, the sidebar of a 500-page space costs about 85 ms and 89 KB; the page screen without it already takes about 420 ms. Loading branches when opened would save at most those 85 ms, so it couldn't reach 300 ms. Instead, closed branches are no longer drawn, which brought the HTML under the 200 KB goal without a new read path. The owner accepted it for now (PERF-001).
 - **A space's sub-screens show the sidebar only to people who may view the space.** Settings, trash and requests can be opened by people who manage a space without viewing it; for them the sidebar is left out instead of turning the screen into "Not found".
 - **New tests and helpers outside the plan's list:** `tests/helpers/sample-space.ts` (a space with most kinds of content, for the look tests), `tests/helpers/theme-tokens.ts` (reads the tokens for the contrast test), `src/infrastructure/color/contrast.ts` (WCAG contrast, shared by the editor's initials and the tests), `screenshotFolder()` in `src/config/tooling-env.ts`.
 
@@ -97,7 +97,7 @@ Node 26.13.0, PostgreSQL 17 (`postgres:17-alpine`), Windows 11, Chromium. New pa
 
 ## Remaining issues
 
-- **D22: the page screen takes about 500 ms in a 10,001-page installation, against the goal of 300 ms.** Choices: accept it for now and look at the page screen's loads in Phase 18's load validation (my recommendation, since the sidebar is only about 85 ms of it); or have the page screen load comments, files and requests after the text appears, which is work beyond this phase.
+- **D22: the page screen takes about 500 ms in a 10,001-page installation, against the goal of 300 ms.** Accepted by the owner for now, 2026-11-29; the page screen's loads are to be looked at in Phase 18's load validation. Recorded as PERF-001 in `docs/accepted-risks.md`.
 - From earlier phases: D28 for space copies, whether carrying out a space move should take an idempotency key, the `next dev` timeouts on first compiles, the SBUs-on-profile question from Phase 13, the `next dev` compare test that fails at random, and the editor's `commands` error.
 
 ## Next-phase readiness

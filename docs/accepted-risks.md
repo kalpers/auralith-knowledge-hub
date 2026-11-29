@@ -46,3 +46,12 @@ Each entry needs owner approval and records an ID, scope, decision, controls and
 | Decision | Accepted by the owner, 2026-11-25. |
 | Controls | `npm audit --omit=dev` must stay clean. npm's only fix is a downgrade of `drizzle-kit`, which is refused. |
 | Review triggers | Any upgrade of `drizzle-kit`, or use of esbuild's development server. |
+
+## PERF-001: The page screen is slower than its goal in a large installation
+
+| | |
+|---|---|
+| Scope | Phase 16, D22. With 10,001 pages in 22 spaces, a page in a 500-page space takes about 506 ms on the production build, against the goal of 300 ms. The space sidebar accounts for about 85 ms; most of the rest is the page screen's other loads (comments, files, requests). The 200 KB size goal is met (171 KB). |
+| Decision | Accepted by the owner for now, 2026-11-29, to be revisited in Phase 18's load validation. |
+| Controls | The sidebar draws only open branches and uses the same filtered tree as the space home. The space home (228 ms) meets the goal. |
+| Review triggers | Phase 18's load validation, a page screen measured over 1 second, or a new load added to the page screen. |
