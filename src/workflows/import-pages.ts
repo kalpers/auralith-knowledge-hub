@@ -11,9 +11,10 @@ import { writeAuditEvent } from "@/modules/auditing/write-audit-event";
 import { previewOf } from "@/modules/files/file-rules";
 import { attachObject, recordObject, releaseObject, storeObject, type StoreServices, type StoredBytes } from "@/modules/files/stored-files";
 import { importedContent, type ImportPlan, type PlacedFile } from "@/modules/import-export/import-plan";
-import { authorizeImport, findClashes, readUploads, type ImportPlace, type Upload } from "@/modules/import-export/imports";
+import { authorizeImport, findClashes, type ImportPlace, type Upload } from "@/modules/import-export/imports";
 import { NameSet, safeName } from "@/modules/import-export/names";
 import { claimRun } from "@/modules/import-export/running";
+import { readUploadsInWorker } from "@/modules/import-export/worker-pool";
 import { insertImportedPage, publishCopy } from "@/modules/pages/pages";
 import { pagePath } from "@/modules/pages/page-path";
 import { titleInput } from "@/modules/pages/titles";
@@ -57,15 +58,16 @@ export async function importPages(
   input: ImportInput,
 ): Promise<{ pageId: string; path: string }> {
   const { user, fileBytes } = await withTransaction(database, (tx) => authorizeImport(tx, actor, input));
-  const plan = readUploads(input.uploads, fileBytes);
-  const invalid = plan.pages.filter((page) => page.problem).map(({ key }) => key);
-  if (invalid.length > 0) throw new ImportInvalidError(invalid);
-  const titles = plan.pages.map((page) => titleInput.parse(input.titles[page.key] ?? page.title));
-
   const release = claimRun(user.id);
   const stored = new Map<string, { objectId: string; found: StoredBytes }>();
   let used = false;
   try {
+    // Read in a worker thread (D25).
+    const plan = await readUploadsInWorker(input.uploads, fileBytes);
+    const invalid = plan.pages.filter((page) => page.problem).map(({ key }) => key);
+    if (invalid.length > 0) throw new ImportInvalidError(invalid);
+    const titles = plan.pages.map((page) => titleInput.parse(input.titles[page.key] ?? page.title));
+
     for (const [path, bytes] of plan.files) {
       stored.set(path, await storeObject(database, services, user, fileBytes, (async function* () {
         yield bytes;

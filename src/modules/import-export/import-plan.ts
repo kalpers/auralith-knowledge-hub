@@ -4,7 +4,7 @@ import { MAX_CONTENT_BYTES, parseContent, type Block, type MediaAttrs, type Page
 import { titleInput } from "@/modules/pages/titles";
 
 import { readMarkdownDocument } from "./markdown-read";
-import { normalPath } from "./zip";
+import { MAX_UNPACKED_BYTES, isZip, normalPath, readZip, ZipRefusedError } from "./zip";
 
 // Uploaded Markdown files, or the files of a ZIP, as a tree of pages (D11, D15, D16, D20). Pure:
 // nothing is stored, and the same files always give the same plan. Each file is read once, with
@@ -84,6 +84,29 @@ const standIn = (kind: "8" | "9", index: number) =>
 const natural = new Intl.Collator(undefined, { numeric: true, sensitivity: "base" });
 
 const digest = (text: string) => createHash("sha256").update(text).digest("hex");
+
+export type Upload = { name: string; bytes: Uint8Array };
+
+/**
+ * One ZIP, or Markdown files, as a plan. Limits are checked before anything is unpacked (D18).
+ * Run in a worker thread (D25): see worker-pool.ts.
+ */
+export function readUploads(uploads: Upload[], fileBytes: number): ImportPlan {
+  if (uploads.length > MAX_IMPORT_ENTRIES) throw new ZipRefusedError("too-many-entries");
+  let total = 0;
+  for (const upload of uploads) {
+    if (upload.bytes.length > fileBytes) throw new ZipRefusedError("file-too-large");
+    total += upload.bytes.length;
+  }
+  if (total > MAX_UNPACKED_BYTES) throw new ZipRefusedError("too-large-unpacked");
+  const zips = uploads.filter((upload) => isZip(upload.bytes));
+  if (zips.length > 1 || (zips.length === 1 && uploads.length > 1)) throw new ZipRefusedError("not-a-zip");
+  const sources =
+    zips.length === 1
+      ? [...readZip(zips[0].bytes, { fileBytes })].map(([path, bytes]) => ({ path, bytes }))
+      : uploads.map((upload) => ({ path: upload.name.split(/[\\/]/).at(-1) ?? upload.name, bytes: upload.bytes }));
+  return planImport(sources);
+}
 
 export function planImport(sources: { path: string; bytes: Uint8Array }[]): ImportPlan {
   if (sources.length > MAX_IMPORT_ENTRIES) throw new ImportRefusedError("too-many-entries");

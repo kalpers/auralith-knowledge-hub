@@ -147,7 +147,7 @@ const operations: Record<string, { run: (actor: Actor | null) => Promise<unknown
 };
 
 // Given an authorized transaction or a person already authorized, or without the database.
-const notProtected = ["authorizeImport", "findClashes", "planExport", "readUploads", "zipLayout"];
+const notProtected = ["authorizeImport", "findClashes", "planExport", "zipLayout"];
 
 beforeAll(async () => {
   storage = testDisk();

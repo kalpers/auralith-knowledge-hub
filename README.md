@@ -45,6 +45,7 @@ Browser --HTTPS------> Web process (Next.js) ------------> PostgreSQL
 - Both processes use the same domain modules for permission checks. Neither has its own copy of the rules.
 - The browser gets a short-lived, single-page collaboration token from the web process. The collaboration process checks current permission when a connection opens.
 - Permission changes reach the collaboration process through PostgreSQL `LISTEN/NOTIFY`, delivered at commit. It rechecks and disconnects affected users at once. A periodic recheck covers missed notifications.
+- The web process reads imports and draws PDFs in up to two worker threads (Piscina), so one person's import or export doesn't hold up everyone else's requests. Workers get and return only data. Permission checks, the database and file storage stay on the web process's main thread. A task running over 60 seconds is stopped.
 
 ## 4. Content model
 

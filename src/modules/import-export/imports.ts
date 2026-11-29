@@ -10,8 +10,9 @@ import { slugify, titleInput } from "@/modules/pages/titles";
 import type { Actor, AuthorizedUser } from "@/modules/permissions/authorize";
 import { requirePlacement } from "@/modules/permissions/page-access";
 
-import { MAX_IMPORT_ENTRIES, planImport, type ImportPlan, type ImportProblem } from "./import-plan";
-import { MAX_UNPACKED_BYTES, isZip, readZip, ZipRefusedError } from "./zip";
+import type { ImportProblem, Upload } from "./import-plan";
+import { claimRun } from "./running";
+import { readUploadsInWorker } from "./worker-pool";
 
 // Markdown files or a ZIP, read into a plan and checked against the space (14.2). Nothing is
 // stored here: the import itself is src/workflows/import-pages.ts.
@@ -20,7 +21,7 @@ const MEGABYTE = 1024 * 1024;
 
 export const importPlace = z.object({ spaceId: z.uuid(), parentId: z.uuid().nullable() });
 export type ImportPlace = z.infer<typeof importPlace>;
-export type Upload = { name: string; bytes: Uint8Array };
+export type { Upload };
 
 /** Whether the person may put pages there, and the largest file they may add. */
 export async function authorizeImport(
@@ -61,24 +62,6 @@ export async function getImportPlace(
 
 /** The name people know a space by. A personal space has its owner's. */
 const spaceName = sql<string>`coalesce(${spaces.name}, (select ${users.name} from ${users} where ${users.id} = ${spaces.ownerUserId}) || ' (personal space)')`;
-
-/** One ZIP, or Markdown files. Limits are checked before anything is unpacked (D18). */
-export function readUploads(uploads: Upload[], fileBytes: number): ImportPlan {
-  if (uploads.length > MAX_IMPORT_ENTRIES) throw new ZipRefusedError("too-many-entries");
-  let total = 0;
-  for (const upload of uploads) {
-    if (upload.bytes.length > fileBytes) throw new ZipRefusedError("file-too-large");
-    total += upload.bytes.length;
-  }
-  if (total > MAX_UNPACKED_BYTES) throw new ZipRefusedError("too-large-unpacked");
-  const zips = uploads.filter((upload) => isZip(upload.bytes));
-  if (zips.length > 1 || (zips.length === 1 && uploads.length > 1)) throw new ZipRefusedError("not-a-zip");
-  const sources =
-    zips.length === 1
-      ? [...readZip(zips[0].bytes, { fileBytes })].map(([path, bytes]) => ({ path, bytes }))
-      : uploads.map((upload) => ({ path: upload.name.split(/[\\/]/).at(-1) ?? upload.name, bytes: upload.bytes }));
-  return planImport(sources);
-}
 
 export type PreviewedPage = {
   key: string;
@@ -144,8 +127,15 @@ export async function previewImport(
   actor: Actor | null,
   input: ImportPlace & { uploads: Upload[] },
 ): Promise<{ pages: PreviewedPage[]; skipped: string[]; files: number }> {
-  const { fileBytes } = await withTransaction(database, (tx) => authorizeImport(tx, actor, input));
-  const plan = readUploads(input.uploads, fileBytes);
+  const { user, fileBytes } = await withTransaction(database, (tx) => authorizeImport(tx, actor, input));
+  // Reading counts as running an import (D3), and happens in a worker thread (D25).
+  const release = claimRun(user.id);
+  let plan;
+  try {
+    plan = await readUploadsInWorker(input.uploads, fileBytes);
+  } finally {
+    release();
+  }
   return withTransaction(database, async (tx) => {
     await authorizeImport(tx, actor, input);
     const suggestions = await suggestTitles(tx, input.spaceId, plan.pages.map(({ title }) => title));

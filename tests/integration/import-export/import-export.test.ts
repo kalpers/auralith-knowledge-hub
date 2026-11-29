@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { monitorEventLoopDelay, performance } from "node:perf_hooks";
 import { crc32, deflateSync } from "node:zlib";
 
 import { and, count, eq, inArray, isNull, sql } from "drizzle-orm";
@@ -91,6 +92,22 @@ const unzipText = (bytes: Uint8Array) =>
 const doc = (...content: PageContent["content"]): PageContent => ({ type: "doc", content });
 const para = (value: string, marks?: unknown[]) =>
   ({ type: "paragraph", content: [{ type: "text", text: value, ...(marks && { marks }) }] }) as PageContent["content"][number];
+
+/**
+ * How the test's own thread fared while the work ran: its longest wait to run anything, in
+ * milliseconds, and how much of the time it was busy (D25).
+ */
+async function watchThread<T>(work: () => Promise<T>): Promise<{ result: T; took: number; longest: number; busy: number }> {
+  const delay = monitorEventLoopDelay({ resolution: 10 });
+  delay.enable();
+  const before = performance.eventLoopUtilization();
+  const started = performance.now();
+  const result = await work();
+  const took = performance.now() - started;
+  const busy = performance.eventLoopUtilization(before).utilization;
+  delay.disable();
+  return { result, took, longest: delay.max / 1e6, busy };
+}
 
 async function code(work: Promise<unknown>): Promise<string> {
   try {
@@ -212,6 +229,20 @@ describe("exporting", () => {
     expect(text).not.toContain("good.png");
     expect(Buffer.from(result.bytes).includes(Buffer.from("/Subtype /Image"))).toBe(true);
   });
+
+  it("draws a large PDF without holding up other requests (D25)", async () => {
+    const long = await makePage(author, spaceId, { title: `Long ${randomUUID()}`, published: false });
+    const text = "Words to fill the page, long enough to wrap over more than one line when drawn in a PDF. ".repeat(2);
+    await write(author, long.id, doc(...Array.from({ length: 3_000 }, (_, index) => para(`${index} ${text}`))));
+    await publish(author, long.id);
+    const { result: pdf, took, longest, busy } = await watchThread(() => run(exporter, { pageId: long.id, format: "pdf" }));
+    expect(textOf(pdf.bytes.subarray(0, 5))).toBe("%PDF-");
+    expect(took).toBeGreaterThan(1_000);
+    // pdfmake gives way often, so drawn here it holds the thread in short turns but keeps it
+    // almost always busy (0.98 measured), slowing every other request.
+    expect(longest).toBeLessThan(400);
+    expect(busy).toBeLessThan(0.5);
+  }, 60_000);
 
   it("audits each export with counts only (D10)", async () => {
     const requestId = randomUUID();
@@ -446,6 +477,19 @@ describe("importing", () => {
     expect(json).toContain(`"pageId":"${byTitle.get(titles.top)!.id}"`);
     expect(json).toContain('"shown":"image"');
   });
+
+  it("reads a large import without holding up other requests (D25)", async () => {
+    const line = "A paragraph with *emphasis*, **bold** and a [link](other.md), plus `code`.\n\n";
+    const big = strToU8(line.repeat(Math.ceil((800 * 1024) / line.length)));
+    const { result: preview, took, longest, busy } = await watchThread(() =>
+      previewImport(db(), importer, { spaceId: importSpace, parentId: null, uploads: [{ name: "Big.md", bytes: big }] }),
+    );
+    expect(preview.pages).toHaveLength(1);
+    expect(took).toBeGreaterThan(1_000);
+    // Read here, the thread is held for the whole read (3.4 seconds measured).
+    expect(longest).toBeLessThan(400);
+    expect(busy).toBeLessThan(0.5);
+  }, 60_000);
 
   it("tells watchers through the outbox, after commit", async () => {
     const tag = randomUUID().slice(0, 8);

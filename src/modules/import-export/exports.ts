@@ -24,9 +24,9 @@ import { getPagePermissions, pageFilter, requirePagePermission } from "@/modules
 import type { ExportedContent, ExportedPage, ExportFile, ExportMacro, ExportPlan } from "./export-model";
 import { writeMarkdown } from "./markdown-write";
 import { NameSet, relativePath, safeName } from "./names";
-import { renderPdf } from "./pdf-render";
 import { claimRun } from "./running";
-import { DRAWN_KINDS, pdfDefinition, type Paper } from "./pdf-write";
+import { DRAWN_KINDS, type Paper } from "./pdf-write";
+import { drawPdfInWorker } from "./worker-pool";
 import { writeZip, type ZipEntry } from "./zip";
 
 export const MAX_EXPORT_PAGES = 500;
@@ -281,36 +281,23 @@ async function readAll(storage: FileStorageService, objectKey: string): Promise<
 const pdfName = (plan: ExportPlan) => safeName(plan.pages[0].title, ".pdf");
 
 async function writePdf(storage: FileStorageService, plan: ExportPlan, input: ExportInput) {
-  const exported = new Set(plan.pages.map(({ id }) => id));
-  const images: Record<string, Buffer> = {};
-  const keys = new Map<string, string>();
+  const pictures: { key: string; bytes: Uint8Array }[] = [];
+  const read = new Set<string>();
   let drawn = 0;
   for (const file of plan.pages.flatMap(filesOf)) {
     const key = fileKey(file);
-    if (keys.has(key) || !DRAWN_KINDS.has(file.kind) || drawn + file.size > MAX_PDF_IMAGE_BYTES) continue;
+    if (read.has(key) || !DRAWN_KINDS.has(file.kind) || drawn + file.size > MAX_PDF_IMAGE_BYTES) continue;
+    read.add(key);
     try {
-      const bytes = await readAll(storage, file.objectKey);
-      // A damaged picture would stop the whole document, so each is tried on its own first.
-      await renderPdf({ content: [{ image: "picture", width: 1 }], images: { picture: bytes } });
-      images[`image-${keys.size}`] = bytes;
+      pictures.push({ key, bytes: await readAll(storage, file.objectKey) });
     } catch {
       // Shown as its name.
       continue;
     }
-    keys.set(key, `image-${keys.size}`);
     drawn += file.size;
   }
-  const definition = pdfDefinition(plan, {
-    paper: input.paper as Paper,
-    tree: input.tree,
-    images,
-    context: {
-      page: (id, path) => (exported.has(id) ? `#page-${id}` : path ? appUrl(path) : undefined),
-      url: appUrl,
-      image: (file) => keys.get(fileKey(file)),
-    },
-  });
-  const buffer = await renderPdf(definition);
+  // Drawn in a worker thread (D25). The worker is given the app's address rather than reading it.
+  const buffer = await drawPdfInWorker({ plan, paper: input.paper as Paper, tree: input.tree, baseUrl: appUrl("/"), pictures });
   return {
     name: pdfName(plan),
     contentType: "application/pdf",

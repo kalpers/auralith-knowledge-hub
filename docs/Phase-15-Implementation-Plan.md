@@ -1,6 +1,6 @@
 # Phase 15: Import and Export Implementation Plan
 
-**Status: approved by the owner, 2026-11-27. C1, C2 and D1 to D24 (with D1a) as recommended.**
+**Status: approved by the owner, 2026-11-27. C1, C2 and D1 to D24 (with D1a) as recommended. D25 added after the owner's review and approved, 2026-11-28.**
 
 ## Purpose
 
@@ -65,6 +65,7 @@ A person with export permission can export a page, or a page and every page belo
 | D22 | Packages? | **`pdfmake` 0.3.15, `fflate` 0.8.3 (ZIP), `mdast-util-from-markdown` 2.1.0, `mdast-util-gfm` 3.1.0, `micromark-extension-gfm` 3.0.0, all MIT. Every package they bring in is checked for its license and `npm audit --omit=dev` before installing. Noto fonts (OFL-1.1) are added as files with their license.** | Free, compatible with AGPL-3.0, and widely used. |
 | D23 | Speed? | **On the Phase 11 data set: a 500-page tree to Markdown within 15 seconds and to PDF within 60 seconds, and importing a 500-page ZIP within 60 seconds.** | Measured, so slow parts are known before Phase 18. |
 | D24 | Screens? | **An Export menu on a page (this page, or with pages below; PDF or Markdown; paper size). "Import Markdown" on the space home and on a page, with the preview. Plain styling until Phase 16.** | The Phase 16 look-and-feel decision. |
+| D25 | Long imports and exports hold the web process's one thread, so everyone else's requests wait. How should they run? (Added 2026-11-28.) | **In a Piscina pool of up to 2 worker threads (MIT) inside the web process. Workers read uploads and build and draw PDFs. They get and return only data, with no database, storage, configuration or permission check. A task is stopped after 60 seconds of running, and the person told. Reading an import counts toward D3's limit on work at once, for the preview too. Piscina is added to D22's packages.** | The web thread stays free, and a runaway file can be stopped. Still two processes (README 3). Alternatives considered: accepting it, a lower limit, a faster parser, background jobs, a third process. |
 
 ## Tables
 

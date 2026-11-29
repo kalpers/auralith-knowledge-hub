@@ -2,6 +2,7 @@ import { ERROR_CODES } from "@/infrastructure/errors/app-error";
 import { errorResponse } from "@/infrastructure/errors/error-response";
 import { ExportTooLargeError, MAX_EXPORT_PAGES, NothingToExportError } from "@/modules/import-export/exports";
 import { ImportRefusedError, MAX_IMPORT_PAGES } from "@/modules/import-export/import-plan";
+import { WORKER_SECONDS, WorkTooLongError } from "@/modules/import-export/worker-pool";
 import { ZipRefusedError } from "@/modules/import-export/zip";
 import { ImportClashError, ImportInvalidError } from "@/workflows/import-pages";
 
@@ -42,6 +43,13 @@ export function importExportError(error: unknown, requestId: string): Response {
   if (error instanceof ImportRefusedError) return refusal("validation_failed", IMPORT_MESSAGES[error.problem], requestId);
   if (error instanceof ImportInvalidError) {
     return refusal("validation_failed", "Some files can't be imported. Remove them and try again.", requestId, error.keys);
+  }
+  if (error instanceof WorkTooLongError) {
+    return refusal(
+      "validation_failed",
+      `This took longer than ${WORKER_SECONDS} seconds and was stopped. Try fewer or smaller files, or fewer pages.`,
+      requestId,
+    );
   }
   if (error instanceof ImportClashError) {
     return refusal("conflict", "Some titles are used already. Choose new titles.", requestId, error.keys);
