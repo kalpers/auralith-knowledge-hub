@@ -19,7 +19,7 @@ export default async function NotificationChoicesPage() {
 
   return (
     <Page title="Watching and email">
-      <Link href="/account" className="underline">
+      <Link href="/account" className="text-link">
         My account
       </Link>
       <Section title="Choices">
@@ -54,7 +54,7 @@ export default async function NotificationChoicesPage() {
         <ul>
           {watches.spaces.map((space) => (
             <li key={space.id} aria-label={space.name}>
-              <Link href={`/spaces/${space.id}`} className="underline">
+              <Link href={`/spaces/${space.id}`} className="text-link">
                 {space.name}
               </Link>
               <ActionForm action={setSpaceWatchAction} submit="Stop watching">
@@ -70,7 +70,7 @@ export default async function NotificationChoicesPage() {
         <ul>
           {watches.pages.map((page) => (
             <li key={page.id} aria-label={page.title}>
-              <Link href={page.path} className="underline">
+              <Link href={page.path} className="text-link">
                 {page.title}
               </Link>{" "}
               ({page.spaceName}){page.state === "muted" && ", not watched"}

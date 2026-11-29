@@ -201,6 +201,7 @@ test("two editors see a macro one of them adds", async () => {
 
 test("a space admin saves a page as a template, and an organization admin hides a starter", async () => {
   await lead.goto(pageUrl("monday-standup"));
+  await lead.getByRole("button", { name: "More actions" }).click();
   await lead.getByRole("link", { name: "Save as template" }).click();
   await lead.getByLabel("Offered in").selectOption({ label: "This space" });
   await lead.getByLabel("Template name").fill("Standup from a page");
@@ -212,6 +213,7 @@ test("a space admin saves a page as a template, and an organization admin hides 
   await expect(writer.getByText("You don't manage templates for this space, its SBU or the organization.")).toBeVisible();
 
   await admin.goto("/");
+  await admin.getByRole("button", { name: /^Your account/ }).click();
   await admin.getByRole("link", { name: "Organization templates" }).click();
   await admin.getByRole("listitem", { name: "Decision record" }).getByRole("button", { name: "Hide Decision record" }).click();
   await expect(admin.getByText("No longer offered.")).toBeVisible();

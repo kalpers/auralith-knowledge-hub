@@ -7,7 +7,9 @@ vi.mock("@/config/env", () => ({
   getEnv: () => ({ APP_SECRET: Buffer.alloc(32, 7).toString("base64") }),
 }));
 
+import { contrast, readableTextOn } from "@/infrastructure/color/contrast";
 import { EMPTY_CONTENT, MAX_CONTENT_BYTES, parseContent } from "@/modules/pages/content";
+import { token } from "../../../tests/helpers/theme-tokens";
 
 import { fillDocument, readDocument, readTitle, writeTitle } from "./live-document";
 import { CONTENT_FIELD, EDITOR_COLORS, initialsOf, pickColor, TITLE_FIELD } from "./live-protocol";
@@ -84,13 +86,14 @@ describe("initials and colors", () => {
     expect(pickColor(taken.slice(1))).toBe(taken[0]);
   });
 
-  it("are dark enough for white text", () => {
+  it("show against both modes' backgrounds and carry readable labels", () => {
     for (const color of EDITOR_COLORS) {
-      const [r, g, b] = [1, 3, 5].map((at) => {
-        const value = parseInt(color.slice(at, at + 2), 16) / 255;
-        return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
-      });
-      expect(1.05 / (0.2126 * r + 0.7152 * g + 0.0722 * b + 0.05)).toBeGreaterThan(4.5);
+      // The editor and the editors' initials sit on the page or a raised surface.
+      const editorBackgrounds = ["color-canvas", "color-raised"].map(token);
+      for (const background of editorBackgrounds.flatMap(({ light, dark }) => [light, dark])) {
+        expect(contrast(color, background), `${color} on ${background}`).toBeGreaterThanOrEqual(3);
+      }
+      expect(contrast(color, readableTextOn(color)), color).toBeGreaterThanOrEqual(4.5);
     }
   });
 });

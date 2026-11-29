@@ -2,11 +2,13 @@ import { notFound, redirect } from "next/navigation";
 import { z } from "zod";
 
 import { getDatabase } from "@/db";
+import { AppError } from "@/infrastructure/errors/app-error";
 import { listComments } from "@/modules/comments/listing";
 import { getGroup, listOrganizationGroups, listSbuGroups } from "@/modules/groups/groups";
 import { listAccessRequests, listMyPageRequests } from "@/modules/pages/access-requests";
 import { listDiscardedDrafts } from "@/modules/pages/discarded-drafts";
 import { getDraft, getPage, getTree, listPossibleParents } from "@/modules/pages/pages";
+import { getSpaceSidebar, type SpaceSidebar } from "@/modules/pages/space-sidebar";
 import { getRestrictions, listHiddenRestrictions } from "@/modules/pages/restrictions";
 import { findPeopleForPage } from "@/modules/pages/page-people";
 import { pagePath } from "@/modules/pages/page-path";
@@ -147,6 +149,29 @@ export const loadSpacePage = (actor: Actor, spaceId: string) =>
     watch: await getSpaceWatch(getDatabase(), actor, spaceId),
     favorite: await isFavorite(getDatabase(), actor, { spaceId }),
   }));
+
+/**
+ * The space sidebar on space and page screens (Phase 16, D7, C2): the space and the same filtered
+ * tree as the space home.
+ */
+export const loadSpaceSidebar = (actor: Actor, spaceId: string) => loadForPage(() => spaceSidebar(actor, spaceId));
+
+/**
+ * The sidebar for a screen that belongs to a space but that some people may open without viewing
+ * the space, such as its settings for an SBU administrator. Left out for them.
+ */
+export async function loadOptionalSpaceSidebar(actor: Actor, spaceId: string) {
+  try {
+    return await spaceSidebar(actor, spaceId);
+  } catch (error) {
+    if (error instanceof AppError) return undefined;
+    throw error;
+  }
+}
+
+const spaceSidebar = (actor: Actor, spaceId: string) => getSpaceSidebar(getDatabase(), actor, spaceId);
+
+export type SpaceSidebarData = SpaceSidebar;
 
 export const loadPageWatch = (actor: Actor, pageId: string) =>
   loadForPage(() => getPageWatch(getDatabase(), actor, pageId));

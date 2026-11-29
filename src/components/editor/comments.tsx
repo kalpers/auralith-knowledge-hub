@@ -90,8 +90,8 @@ export function EditorComments(props: {
         <h2 className="text-lg font-semibold">Comments on the text</h2>
         <style>
           {highlighted
-            .map((id) => `.ProseMirror [data-comment="${id}"]{background:#fef0c7;border-bottom:2px solid #dc6803}`)
-            .concat(active ? [`.ProseMirror [data-comment="${active}"]{background:#fedf89}`] : [])
+            .map((id) => `.ProseMirror [data-comment="${id}"]{background:var(--soft-yellow);border-bottom:2px solid var(--text-orange)}`)
+            .concat(active ? [`.ProseMirror [data-comment="${active}"]{background:color-mix(in srgb,var(--soft-yellow),var(--text-yellow) 25%)}`] : [])
             .join("\n")}
         </style>
         {message && <p role="alert">{message}</p>}
@@ -104,7 +104,7 @@ export function EditorComments(props: {
           </ToolButton>
         )}
         {starting && listing && (
-          <div className="my-2 border p-2">
+          <div className="my-2 rounded-lg border border-line p-4">
             <blockquote className="border-l-4 pl-2 text-sm">&quot;{starting.quote}&quot;</blockquote>
             <p className="text-sm">Only people who can edit see this until the text is published.</p>
             <CommentEditor

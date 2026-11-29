@@ -102,10 +102,10 @@ export function ImportForm(props: { spaceId: string; parentId: string | null; ma
             setPreview(undefined);
             setFailure(undefined);
           }}
-          className="mt-1 block border p-2"
+          className="mt-1 block rounded-md border border-control bg-canvas px-3 py-2"
         />
       </label>
-      <p className="text-sm">
+      <p className="mt-1 text-sm text-muted">
         In a ZIP, the pages in a folder go below the file with the folder&apos;s name, such as
         &quot;Guide.md&quot; and &quot;Guide/&quot;. Pictures and files that pages link to are added to
         those pages, up to {props.maxFileMegabytes} MB each. Addresses on the internet stay links.
@@ -115,14 +115,14 @@ export function ImportForm(props: { spaceId: string; parentId: string | null; ma
         type="button"
         disabled={files.length === 0 || busy !== undefined}
         onClick={() => void check()}
-        className="mt-2 border px-3 py-1"
+        className="mt-3 inline-flex min-h-9 cursor-pointer items-center justify-center gap-1.5 rounded-md border border-control bg-canvas px-3 py-1.5 text-sm font-medium hover:bg-hover disabled:opacity-50"
       >
         Preview
       </button>
 
       {preview && (
         <section className="my-4" aria-label="Preview">
-          <h2 className="text-lg font-bold">
+          <h2 className="mb-2 text-lg font-semibold">
             {preview.pages.length === 1 ? "1 page" : `${preview.pages.length} pages`}
             {preview.files > 0 && `, ${preview.files === 1 ? "1 file" : `${preview.files} files`}`}
           </h2>
@@ -136,11 +136,11 @@ export function ImportForm(props: { spaceId: string; parentId: string | null; ma
                     maxLength={200}
                     aria-label={`Title for ${page.key}`}
                     onChange={(event) => setTitles({ ...titles, [page.key]: event.target.value })}
-                    className="block w-full border p-1"
+                    className="mt-1 block w-full rounded-md border border-control bg-canvas px-2 py-1"
                   />
                 </label>
                 {page.suggested && (
-                  <p className="text-sm">&quot;{page.title}&quot; can&apos;t be used here, so a new title is suggested.</p>
+                  <p className="mt-1 text-sm text-muted">&quot;{page.title}&quot; can&apos;t be used here, so a new title is suggested.</p>
                 )}
                 {failure?.keys?.includes(page.key) && <p role="alert">Choose another title for this page.</p>}
                 {page.problem && <p role="alert">This file {PROBLEMS[page.problem]}. Remove it to import the rest.</p>}
@@ -168,7 +168,7 @@ export function ImportForm(props: { spaceId: string; parentId: string | null; ma
             type="button"
             disabled={blocked || busy !== undefined}
             onClick={() => void run()}
-            className="border px-3 py-1"
+            className="inline-flex min-h-9 cursor-pointer items-center justify-center gap-1.5 rounded-md bg-accent px-3.5 py-1.5 text-sm font-medium text-on-accent hover:bg-accent-hover disabled:opacity-50"
           >
             Import
           </button>

@@ -68,7 +68,7 @@ export default async function SpaceSettingsPage({
     );
 
   return (
-    <Page title={`${space.name}: settings`}>
+    <Page inSpace={await params} title={`${space.name}: settings`}>
       <Link href={`/spaces/${space.id}`}>{space.name}</Link>
       {mayAdminister && (
         <Section title="Details">
@@ -95,7 +95,7 @@ export default async function SpaceSettingsPage({
             <li
               key={key(entry.principal)}
               aria-label={`Access: ${entry.name}`}
-              className="mb-4 border p-2"
+              className="mb-4 rounded-lg border border-line p-4"
             >
               {entry.name} ({entry.principal.type}): {entry.permissions.map(permissionLabel).join(", ")}
               {mayAdminister && (
@@ -158,7 +158,7 @@ export default async function SpaceSettingsPage({
         <Section title="Move to another SBU">
           <p>
             Often there is no need to move it. You can give another SBU access above, or{" "}
-            <Link href={`/spaces/${space.id}/copy`} className="underline">
+            <Link href={`/spaces/${space.id}/copy`} className="text-link">
               copy this space
             </Link>{" "}
             into it.
@@ -172,7 +172,7 @@ export default async function SpaceSettingsPage({
             <input type="hidden" name="spaceId" value={space.id} />
             <label className="block">
               SBU
-              <select name="toSbuId" className="mt-1 block border p-2">
+              <select name="toSbuId" className="mt-1 block rounded-md border border-control bg-canvas px-3 py-2">
                 {sbus
                   .filter((sbu) => sbu.id !== space.sbuId)
                   .map((sbu) => (

@@ -6,6 +6,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { ALIGNMENTS, COLORS } from "@/modules/pages/content-options";
 import type { TreeNode } from "@/modules/pages/tree";
 
+import { buttonClass, type ButtonKind } from "../fields";
 import { flattenTree } from "../tree-options";
 import { insertBlock } from "./commands";
 import { loadEmoji, searchEmoji, type Emoji } from "./emoji";
@@ -17,6 +18,8 @@ export function ToolButton(props: {
   onClick: () => void;
   pressed?: boolean;
   disabled?: boolean;
+  /** Looks like a form's button rather than a toolbar's. */
+  kind?: ButtonKind;
 }) {
   return (
     <button
@@ -26,7 +29,11 @@ export function ToolButton(props: {
       // Keeps the cursor in the text, so nothing typed straight after is lost.
       onMouseDown={(event) => event.preventDefault()}
       onClick={props.onClick}
-      className={`border px-2 py-1 disabled:opacity-50 ${props.pressed ? "bg-gray-200" : ""}`}
+      className={
+        props.kind
+          ? buttonClass(props.kind)
+          : `inline-flex min-h-8 min-w-8 items-center justify-center rounded px-2 py-1 text-sm disabled:opacity-50 ${props.pressed ? "bg-accent-soft text-accent" : "hover:bg-hover"}`
+      }
     >
       {props.children}
     </button>
@@ -44,7 +51,7 @@ export function Choice(props: {
       aria-label={props.label}
       value={props.value}
       onChange={(event) => props.onChange(event.target.value)}
-      className="border p-1"
+      className="rounded-md border border-control bg-canvas px-2 py-1"
     >
       {props.options.map(([value, label]) => (
         <option key={value} value={value}>
@@ -61,7 +68,7 @@ export const named = (values: readonly string[]) =>
 /** Not on phones, which have basic editing only (3.11). */
 function Group({ label, large, children }: { label: string; large?: boolean; children: ReactNode }) {
   return (
-    <div role="group" aria-label={label} className={`${large ? "hidden sm:flex" : "flex"} flex-wrap gap-1`}>
+    <div role="group" aria-label={label} className={`${large ? "hidden sm:flex" : "flex"} flex-wrap items-center gap-0.5 border-r border-line pr-1 last:border-r-0`}>
       {children}
     </div>
   );
@@ -97,7 +104,7 @@ export function Toolbar({ editor, tree, ownId }: { editor: Editor; tree: TreeNod
 
   const items = insertItemsFor(editor);
   return (
-    <div role="toolbar" aria-label="Formatting" className="my-2 flex flex-wrap gap-3">
+    <div role="toolbar" aria-label="Formatting" className="sticky top-14 z-20 my-3 flex flex-wrap items-center gap-1 rounded-lg border border-line bg-raised p-1.5 shadow-sm">
       <Group label="Text style">
         <Choice
           label="Text style"
@@ -168,7 +175,7 @@ export function Toolbar({ editor, tree, ownId }: { editor: Editor; tree: TreeNod
           placeholder="https://"
           value={address}
           onChange={(event) => setAddress(event.target.value)}
-          className="border p-1"
+          className="rounded-md border border-control bg-canvas px-2 py-1"
         />
         <ToolButton
           disabled={!/^(https?:\/\/|mailto:)\S+$/i.test(address.trim())}
@@ -268,11 +275,11 @@ function Dialog(props: {
     ref.current?.showModal();
   }, []);
   return (
-    <dialog ref={ref} aria-label={props.title} onClose={props.onClose} className="m-auto border p-4">
+    <dialog ref={ref} aria-label={props.title} onClose={props.onClose} className="mx-auto mt-[10vh] w-[calc(100%-2rem)] max-w-lg border border-line p-6 shadow-2xl">
       <h2 className="mb-2 text-lg font-semibold">{props.title}</h2>
       {props.children}
       <p className="mt-3">
-        <button type="button" className="border px-2 py-1" onClick={props.onClose}>
+        <button type="button" className="inline-flex min-h-9 cursor-pointer items-center justify-center gap-1.5 rounded-md border border-control bg-canvas px-3 py-1.5 text-sm font-medium hover:bg-hover disabled:opacity-50" onClick={props.onClose}>
           Close
         </button>
       </p>
@@ -298,11 +305,11 @@ function EmojiPicker({ onChoose }: { onChoose: (character: string) => void }) {
         aria-label="Search emoji"
         value={query}
         onChange={(event) => setQuery(event.target.value)}
-        className="border p-1"
+        className="rounded-md border border-control bg-canvas px-2 py-1"
       />
       <div className="mt-2 grid max-h-60 grid-cols-8 overflow-auto">
         {searchEmoji(all, query, 80).map(({ character, label }) => (
-          <button key={character} type="button" aria-label={label} title={label} onClick={() => onChoose(character)} className="p-1 text-xl">
+          <button key={character} type="button" aria-label={label} title={label} onClick={() => onChoose(character)} className="rounded p-1 text-xl hover:bg-hover">
             {character}
           </button>
         ))}
@@ -322,10 +329,10 @@ function MarkdownForm({ onInsert }: { onInsert: (source: string) => void }) {
         maxLength={500_000}
         value={source}
         onChange={(event) => setSource(event.target.value)}
-        className="max-w-full border p-1 font-mono"
+        className="max-w-full rounded-md border border-control p-2 font-mono"
       />
       <p>
-        <button type="button" disabled={!source.trim()} className="border px-2 py-1" onClick={() => onInsert(source)}>
+        <button type="button" disabled={!source.trim()} className="inline-flex min-h-9 cursor-pointer items-center justify-center gap-1.5 rounded-md border border-control bg-canvas px-3 py-1.5 text-sm font-medium hover:bg-hover disabled:opacity-50" onClick={() => onInsert(source)}>
           Insert text
         </button>
       </p>

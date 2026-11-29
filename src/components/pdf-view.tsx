@@ -89,7 +89,7 @@ export function PdfView({ url }: { url: string }) {
         <p className="mb-2 flex items-center gap-2">
           <button
             type="button"
-            className="border px-2 py-1 disabled:opacity-50"
+            className="inline-flex min-h-9 cursor-pointer items-center justify-center gap-1.5 rounded-md border border-control bg-canvas px-3 py-1.5 text-sm font-medium hover:bg-hover disabled:opacity-50"
             disabled={number <= 1}
             onClick={() => setNumber(number - 1)}
           >
@@ -98,7 +98,7 @@ export function PdfView({ url }: { url: string }) {
           <span role="status">{`Page ${number} of ${pdf.numPages}`}</span>
           <button
             type="button"
-            className="border px-2 py-1 disabled:opacity-50"
+            className="inline-flex min-h-9 cursor-pointer items-center justify-center gap-1.5 rounded-md border border-control bg-canvas px-3 py-1.5 text-sm font-medium hover:bg-hover disabled:opacity-50"
             disabled={number >= pdf.numPages}
             onClick={() => setNumber(number + 1)}
           >

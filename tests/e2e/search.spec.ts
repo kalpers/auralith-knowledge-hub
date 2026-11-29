@@ -209,6 +209,8 @@ test("an editor adds labels, a reader follows one and filters by it", async () =
   await expect(reader.getByRole("list", { name: "Pages with this label" }).getByRole("link", { name: "Harbour plans" })).toBeVisible();
 
   await searchFor(reader, "keeper");
+  // The filters start closed until one is in use (Phase 16).
+  await reader.getByRole("search", { name: "Search with filters" }).getByText("Filters").click();
   await reader.getByLabel(/^Labels, apart by spaces/).fill("maritime");
   await reader.getByRole("search", { name: "Search with filters" }).getByRole("button", { name: "Search" }).click();
   await expect(results(reader).getByRole("link", { name: "Harbour plans" })).toBeVisible();

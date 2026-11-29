@@ -20,6 +20,7 @@ import { CommentBody } from "./comment-body";
 import { CommentEditor } from "./comment-editor";
 import { loadEmoji, searchEmoji } from "./editor/emoji";
 import { ToolButton } from "./editor/toolbar";
+import { formatTime } from "@/components/dates";
 
 type Listing = Pick<CommentListing, "pageId" | "threads" | "people" | "links" | "mayComment">;
 
@@ -35,7 +36,7 @@ function useChanged(): () => void {
 const failed = (result: ActionState) =>
   result.status === "failed" ? result.message : undefined;
 
-const when = (date: Date) => new Date(date).toISOString().slice(0, 16).replace("T", " ");
+const when = (date: Date) => formatTime(new Date(date));
 
 /** Common reactions, offered first. Any emoji from the list can be found by name. */
 const QUICK = ["👍", "❤️", "🎉", "😄", "👀", "✅"];
@@ -84,7 +85,7 @@ function Reactions(props: {
               title={reaction.names.join(", ") + (reaction.count > reaction.names.length ? ", and others" : "")}
               aria-label={`${reaction.emoji} ${reaction.count}, from ${reaction.names.join(", ")}`}
               onClick={() => void toggle(reaction.emoji, !reaction.mine)}
-              className={`border px-2 ${reaction.mine ? "bg-gray-200" : ""}`}
+              className={`rounded-full border px-2 py-0.5 text-sm ${reaction.mine ? "border-accent bg-accent-soft" : "border-line hover:bg-hover"}`}
             >
               {reaction.emoji} {reaction.count}
             </button>
@@ -102,7 +103,7 @@ function Reactions(props: {
             <button
               key={emoji}
               type="button"
-              className="border px-2"
+              className="rounded-md border border-line px-2 py-0.5 hover:bg-hover"
               aria-label={`React with ${emoji}`}
               onClick={() => {
                 setChoosing(false);
@@ -117,14 +118,14 @@ function Reactions(props: {
             placeholder="Find an emoji"
             value={query}
             onChange={(event) => setQuery(event.target.value)}
-            className="border p-1"
+            className="rounded-md border border-control bg-canvas px-2 py-1"
           />
           {query.trim().length >= 2 &&
             found.map(({ character, label }) => (
               <button
                 key={character}
                 type="button"
-                className="border px-2"
+                className="rounded-md border border-line px-2 py-0.5 hover:bg-hover"
                 aria-label={`React with ${label}`}
                 onClick={() => {
                   setChoosing(false);
@@ -158,10 +159,10 @@ function CommentItem(props: { listing: Listing; comment: ShownComment; first: bo
   }
   const label = `comment by ${comment.author}`;
   return (
-    <li id={`comment-${comment.id}`} className="my-2 border-l-2 pl-2" aria-label={`Comment by ${comment.author}`}>
-      <p className="text-sm">
-        <strong>
-          <Link href={`/people/${comment.authorId}`}>{comment.author}</Link>
+    <li id={`comment-${comment.id}`} className="my-3 border-l-2 border-line pl-3 first:mt-0" aria-label={`Comment by ${comment.author}`}>
+      <p className="text-sm text-muted">
+        <strong className="text-fg">
+          <Link href={`/people/${comment.authorId}`} className="hover:underline">{comment.author}</Link>
         </strong> <time dateTime={new Date(comment.createdAt).toISOString()}>{when(comment.createdAt)}</time>
         {comment.editedAt && <span> (edited {when(comment.editedAt)})</span>}
       </p>
@@ -204,7 +205,7 @@ function CommentItem(props: { listing: Listing; comment: ShownComment; first: bo
         </p>
       )}
       {confirming && (
-        <div role="group" aria-label="Confirm" className="my-2 border p-2">
+        <div role="group" aria-label="Confirm" className="my-2 rounded-lg border border-line p-4">
           <p role="alert">
             {comment.mine ? "Delete your comment?" : `Delete ${comment.author}'s comment? This is recorded.`}
             {props.first && " Replies stay."}
@@ -264,11 +265,11 @@ export function CommentThread(props: {
     <article
       aria-label={title}
       id={`thread-${thread.id}`}
-      className="comment-thread my-3 border p-2"
+      className="comment-thread my-3 rounded-lg border border-line bg-raised p-4"
       data-active={props.active ? "" : undefined}
     >
       {thread.kind === "inline" && (
-        <blockquote className="border-l-4 pl-2 text-sm">
+        <blockquote className="mb-2 border-l-4 border-warning pl-3 text-sm text-muted">
           {thread.quote ? `"${thread.quote}"` : "The text this was on was removed."}
         </blockquote>
       )}
@@ -332,7 +333,7 @@ export function InlineThreads(props: {
     .filter(([, threads]) => threads.length > 0)
     .map(([name, threads]) => (
       <section key={name} aria-label={`Inline comments: ${name}`}>
-        <h3 className="mt-3 font-semibold">{name}</h3>
+        <h3 className="mt-4 text-sm font-semibold tracking-wide text-muted uppercase">{name}</h3>
         {threads.map((thread) => (
           <CommentThread
             key={thread.id}
@@ -455,7 +456,7 @@ export function PageComments(props: {
 
   return (
     <section id="comments" aria-label="Comments" className="mt-8">
-      <h2 className="mb-2 text-lg font-semibold">Comments ({count})</h2>
+      <h2 className="mb-3 border-b border-line pb-2 text-lg font-semibold">Comments ({count})</h2>
       <Reactions
         pageId={listing.pageId}
         commentId={null}
@@ -475,8 +476,8 @@ export function PageComments(props: {
         </div>
       )}
       {starting && (
-        <div className="my-2 border p-2">
-          <blockquote className="border-l-4 pl-2 text-sm">&quot;{starting.quote}&quot;</blockquote>
+        <div className="my-2 rounded-lg border border-line p-4">
+          <blockquote className="border-l-4 border-warning pl-3 text-sm text-muted">&quot;{starting.quote}&quot;</blockquote>
           <CommentEditor
             pageId={listing.pageId}
             label="Comment on the selected text"
@@ -510,7 +511,7 @@ export function PageComments(props: {
         </div>
       )}
       <InlineThreads listing={listing} active={active} onShow={show} />
-      {pageThreads.length > 0 && <h3 className="mt-3 font-semibold">On the page</h3>}
+      {pageThreads.length > 0 && <h3 className="mt-4 text-sm font-semibold tracking-wide text-muted uppercase">On the page</h3>}
       {pageThreads.map((thread) => (
         <CommentThread key={thread.id} listing={listing} thread={thread} />
       ))}

@@ -4,7 +4,7 @@ export function DeliveryChoice({ emailEnabled }: { emailEnabled: boolean }) {
   return (
     <label className="block">
       Send by
-      <select name="delivery" defaultValue="email" className="mt-1 block border p-2">
+      <select name="delivery" defaultValue="email" className="mt-1 block rounded-md border border-control bg-canvas px-3 py-2">
         <option value="email">Email</option>
         <option value="shown">A link I hand over</option>
       </select>

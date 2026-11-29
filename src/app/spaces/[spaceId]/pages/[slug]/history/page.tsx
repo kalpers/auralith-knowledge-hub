@@ -6,8 +6,9 @@ import { VerificationTag } from "@/components/verification-tag";
 import { requirePageAccount } from "@/http/current-actor";
 import { loadHistoryPage, optionalNumber, pageId, pageSlug } from "@/http/page-data";
 import { REMOVAL_REASON_LABELS } from "@/modules/versions/removal-reasons";
+import { formatTime } from "@/components/dates";
 
-const day = (date: Date) => date.toISOString().slice(0, 16).replace("T", " ");
+const day = (date: Date) => formatTime(new Date(date));
 
 export default async function HistoryPage({
   params,
@@ -25,9 +26,9 @@ export default async function HistoryPage({
   const kept = versions.filter((version) => !version.removed);
 
   return (
-    <Page title="History">
+    <Page inSpace={await params} title="History">
       <p>
-        <Link href={page.path} className="underline">
+        <Link href={page.path} className="text-link">
           {page.title}
         </Link>
         <VerificationTag state={page.verification} />
@@ -39,12 +40,12 @@ export default async function HistoryPage({
             <li
               key={version.number}
               aria-label={`Version ${version.number}`}
-              className="my-3 border p-2"
+              className="my-3 rounded-lg border border-line p-4"
             >
               {version.removed ? (
                 <>
-                  <strong>Version {version.number}</strong>: Removed {day(version.removedAt)} UTC by{" "}
-                  {version.removedBy}. Published {day(version.publishedAt)} UTC by{" "}
+                  <strong>Version {version.number}</strong>: Removed {day(version.removedAt)} by{" "}
+                  {version.removedBy}. Published {day(version.publishedAt)} by{" "}
                   {version.publishedBy}.
                   {version.why && (
                     <p>
@@ -55,12 +56,12 @@ export default async function HistoryPage({
                 </>
               ) : (
                 <>
-                  <Link href={`${history}/${version.number}`} className="font-bold underline">
+                  <Link href={`${history}/${version.number}`} className="font-semibold text-link">
                     Version {version.number}
                   </Link>
                   {version.number === page.currentVersion && " (current)"}: {version.title}.
-                  Published {day(version.publishedAt)} UTC by{" "}
-                  <Link href={`/people/${version.publishedById}`} className="underline">
+                  Published {day(version.publishedAt)} by{" "}
+                  <Link href={`/people/${version.publishedById}`} className="text-link">
                     {version.publishedBy}
                   </Link>
                   . Contributors:{" "}
@@ -113,7 +114,7 @@ export default async function HistoryPage({
         )}
       </form>
       {olderThan !== undefined && (
-        <Link href={`${history}?before=${olderThan}`} className="underline">
+        <Link href={`${history}?before=${olderThan}`} className="text-link">
           Older versions
         </Link>
       )}

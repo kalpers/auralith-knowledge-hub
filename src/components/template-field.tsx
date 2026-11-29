@@ -13,9 +13,9 @@ export function TemplateField({ options }: { options: OfferedTemplate[] }) {
     .map((group) => [group, options.filter((option) => option.group === group)] as const)
     .filter(([, items]) => items.length > 0);
   return (
-    <label className="block w-full max-w-sm">
+    <label className="block w-full max-w-md text-sm font-medium">
       Template
-      <select name="template" defaultValue="" className="mt-1 block w-full border p-2">
+      <select name="template" defaultValue="" className="mt-1 block w-full rounded-md border border-control bg-canvas px-3 py-2">
         <option value="">Blank page</option>
         {groups.map(([group, items]) => (
           <optgroup key={group} label={GROUPS[group]}>

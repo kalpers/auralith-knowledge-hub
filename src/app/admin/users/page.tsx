@@ -15,7 +15,6 @@ export default async function UsersPage() {
 
   return (
     <Page title="Users">
-      <Link href="/">Home</Link>
       <table className="mt-4 w-full text-left">
         <thead>
           <tr>
@@ -28,7 +27,7 @@ export default async function UsersPage() {
           {users.map((user) => (
             <tr key={user.id}>
               <td>
-                <Link href={`/admin/users/${user.id}`} className="underline">
+                <Link href={`/admin/users/${user.id}`} className="text-link">
                   {user.name}
                 </Link>
               </td>

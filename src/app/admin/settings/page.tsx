@@ -21,7 +21,6 @@ export default async function SettingsPage() {
 
   return (
     <Page title="Organization settings">
-      <Link href="/">Home</Link>
       <ActionForm action={updateSettingsAction} submit="Save">
         <input type="hidden" name="version" value={settings.version} />
         <Field label="Name" name="name" defaultValue={settings.name} maxLength={100} />
@@ -91,7 +90,7 @@ export default async function SettingsPage() {
       <Section title="Templates">
         <p>
           Organization templates, and which starter templates are offered, are on{" "}
-          <Link href="/admin/templates" className="underline">
+          <Link href="/admin/templates" className="text-link">
             Organization templates
           </Link>
           .

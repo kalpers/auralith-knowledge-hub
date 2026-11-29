@@ -1,6 +1,7 @@
 import Link from "next/link";
 
 import { ActionForm } from "@/components/action-form";
+import { AppearanceChoice } from "@/components/appearance-choice";
 import { Field, Section } from "@/components/fields";
 import { Page } from "@/components/signed-in-page";
 import { PhotoUpload } from "@/components/photo-upload";
@@ -18,8 +19,9 @@ import {
   removeTwoStepAction,
   renewRecoveryCodesAction,
 } from "./actions";
+import { formatTime } from "@/components/dates";
 
-const time = (value: Date) => value.toISOString().slice(0, 16).replace("T", " ");
+const time = (value: Date) => formatTime(new Date(value));
 
 function CurrentPassword() {
   return (
@@ -40,8 +42,7 @@ export default async function AccountPage() {
 
   return (
     <Page title="My account">
-      <p className="flex gap-3 underline">
-        <Link href="/">Home</Link>
+      <p className="links flex flex-wrap gap-x-4 gap-y-1">
         <Link href="/account/notifications">Watching and email</Link>
         <Link href={`/people/${account.id}`}>My profile</Link>
       </p>
@@ -64,6 +65,10 @@ export default async function AccountPage() {
           </>
         )}
         <PhotoUpload />
+      </Section>
+      <Section title="Appearance">
+        <p className="mb-3 text-sm text-muted">Light or dark, or the same as your device. Kept for you on every device.</p>
+        <AppearanceChoice current={account.appearance} inline />
       </Section>
       <Section title="Password">
         <ActionForm action={changePasswordAction} submit="Change password">
@@ -95,7 +100,7 @@ export default async function AccountPage() {
         <ul>
           {account.sessions.map((session) => (
             <li key={session.id}>
-              Signed in {time(session.createdAt)}, last used {time(session.lastUsedAt)} (UTC)
+              Signed in {time(session.createdAt)}, last used {time(session.lastUsedAt)}
               {session.current ? ", this session" : ""}
               {!session.current && (
                 <ActionForm action={endSessionAction} submit="End session">

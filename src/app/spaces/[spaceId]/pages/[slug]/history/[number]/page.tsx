@@ -5,6 +5,7 @@ import { PageContent } from "@/components/page-content";
 import { RestoreVersion } from "@/components/restore-version";
 import { requirePageAccount } from "@/http/current-actor";
 import { loadVersionPage, pageId, pageNumber, pageSlug } from "@/http/page-data";
+import { formatDay } from "@/components/dates";
 
 export default async function VersionPage({
   params,
@@ -23,8 +24,8 @@ export default async function VersionPage({
   const history = `${page.path}/history`;
 
   return (
-    <Page title={version.title}>
-      <p className="flex flex-wrap gap-3 underline">
+    <Page inSpace={await params} title={version.title}>
+      <p className="links flex flex-wrap gap-x-4 gap-y-1">
         <Link href={page.path}>Page</Link>
         <Link href={history}>History</Link>
         {version.previous && (
@@ -38,13 +39,13 @@ export default async function VersionPage({
           </Link>
         )}
       </p>
-      <p role="note" className="my-2 border p-2">
+      <p role="note" className="my-2 rounded-lg border border-line p-4">
         {version.current
           ? `This is version ${version.number}, the current one.`
           : `This is version ${version.number}. It is not the current one.`}
       </p>
       <p>
-        Published {version.publishedAt.toISOString().slice(0, 10)} by {version.publishedBy}.
+        Published {formatDay(version.publishedAt)} by {version.publishedBy}.
         Contributors: {version.contributors.join(", ")}.
         {version.restoredFrom && ` Restored from version ${version.restoredFrom}.`}
       </p>

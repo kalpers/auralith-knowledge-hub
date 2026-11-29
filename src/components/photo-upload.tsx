@@ -53,7 +53,7 @@ export function PhotoUpload() {
             event.target.value = "";
             if (file) void send(file);
           }}
-          className="mt-1 block border p-2"
+          className="mt-1 block rounded-md border border-control bg-canvas px-3 py-2"
         />
       </label>
       <p>Everyone who can sign in can see it. Photos may hold the place they were taken.</p>

@@ -13,8 +13,7 @@ export default async function OrganizationGroupsPage() {
 
   return (
     <Page title="Organization groups">
-      <Link href="/">Home</Link>
-      <ul className="my-4 underline">
+      <ul className="links my-4 space-y-1">
         {groups.map((group) => (
           <li key={group.id}>
             <Link href={`/groups/${group.id}`}>

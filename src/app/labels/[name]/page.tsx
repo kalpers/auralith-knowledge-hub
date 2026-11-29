@@ -26,7 +26,7 @@ export default async function LabelPage({
       <form method="get" className="flex flex-wrap items-end gap-3">
         <label>
           SBU{" "}
-          <select name="sbu" defaultValue={sbuId ?? ""} className="border p-1">
+          <select name="sbu" defaultValue={sbuId ?? ""} className="rounded-md border border-control bg-canvas px-2 py-1">
             <option value="">Any SBU</option>
             {listed.options.sbus.map((sbu) => (
               <option key={sbu.id} value={sbu.id}>
@@ -37,7 +37,7 @@ export default async function LabelPage({
         </label>
         <label>
           Space{" "}
-          <select name="space" defaultValue={spaceId ?? ""} className="border p-1">
+          <select name="space" defaultValue={spaceId ?? ""} className="rounded-md border border-control bg-canvas px-2 py-1">
             <option value="">Any space</option>
             {listed.options.spaces.map((space) => (
               <option key={space.id} value={space.id}>
@@ -46,7 +46,7 @@ export default async function LabelPage({
             ))}
           </select>
         </label>
-        <button className="border px-3 py-1">Show</button>
+        <button className="inline-flex min-h-9 cursor-pointer items-center justify-center gap-1.5 rounded-md border border-control bg-canvas px-3 py-1.5 text-sm font-medium hover:bg-hover disabled:opacity-50">Show</button>
       </form>
       {listed.pages.length === 0 ? (
         <p className="mt-4">No pages you can view have this label.</p>
@@ -54,7 +54,7 @@ export default async function LabelPage({
         <ul aria-label="Pages with this label" className="mt-4 flex flex-col gap-2">
           {listed.pages.map((page) => (
             <li key={page.id}>
-              <Link href={page.path} className="underline">
+              <Link href={page.path} className="text-link">
                 {page.title}
               </Link>{" "}
               <span className="text-sm">
@@ -66,7 +66,7 @@ export default async function LabelPage({
         </ul>
       )}
       {listed.hasMore && (
-        <Link href={`/labels/${encodeURIComponent(listed.name)}?${more.toString()}`} className="mt-4 block underline">
+        <Link href={`/labels/${encodeURIComponent(listed.name)}?${more.toString()}`} className="mt-4 block text-link">
           More pages
         </Link>
       )}

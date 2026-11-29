@@ -1,5 +1,3 @@
-import Link from "next/link";
-
 import { Page } from "@/components/signed-in-page";
 import { TemplateList } from "@/components/template-list";
 import { requirePageAccount } from "@/http/current-actor";
@@ -12,7 +10,6 @@ export default async function OrganizationTemplatesPage() {
   const { templates, starters } = await loadScopeTemplatesPage(actor, target);
   return (
     <Page title="Organization templates">
-      <Link href="/">Home</Link>
       <p>Offered when making a page in any space.</p>
       <TemplateList target={target} templates={templates} starters={starters} />
     </Page>

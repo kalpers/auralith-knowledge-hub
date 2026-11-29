@@ -289,6 +289,7 @@ test("a draft is discarded by name, and recovered", async () => {
   await expect(textOf(lead)).not.toContainText("Typed offline.");
 
   await expectNotFound(reader, `${pageUrl("start-here")}/drafts`);
+  await writer.getByRole("button", { name: "More actions" }).click();
   await writer.getByRole("link", { name: "Discarded drafts" }).click();
   await writer.getByRole("link", { name: "Preview" }).click();
   await expect(writer.getByLabel("Page content")).toContainText("Typed offline.");
@@ -800,8 +801,10 @@ test("a deleted page goes to the trash, its children move up, and it can be rest
   await expect(treeItem(lead, "Chapter")).toBeVisible();
   await expectNotFound(reader, pageUrl("start-here"));
   await lead.goto(`${spaceUrl}/trash`);
-  await lead.getByRole("listitem", { name: "Start here" }).getByRole("button", { name: "Restore" }).click();
-  await expect(lead.getByRole("listitem", { name: "Start here" })).toHaveCount(0);
+  // The trash list, not the space sidebar's tree (Phase 16).
+  const trash = lead.getByRole("main");
+  await trash.getByRole("listitem", { name: "Start here" }).getByRole("button", { name: "Restore" }).click();
+  await expect(trash.getByRole("listitem", { name: "Start here" })).toHaveCount(0);
   await reader.goto(pageUrl("start-here"));
   await expect(reader.getByRole("heading", { name: "Start here" })).toBeVisible();
   expect((await writer.goto(`${spaceUrl}/trash`))!.status()).toBe(404);
@@ -843,7 +846,8 @@ test("access can be requested, with the same answer for a missing page", async (
   await expect(writer.getByText("Rae Reader (rae@example.com): May I read this?")).toBeVisible();
   await lead.goto(`${spaceUrl}/requests`);
   await expect(lead.getByText("a restricted page: May I read this?")).toBeVisible();
-  await expect(lead.getByText("Chapter")).toHaveCount(0);
+  // The requests list, apart from the space sidebar's tree (Phase 16).
+  await expect(lead.getByRole("main").getByText("Chapter")).toHaveCount(0);
   await lead.getByRole("button", { name: "Dismiss request" }).click();
   await expect(lead.getByText("May I read this?")).toHaveCount(0);
 });

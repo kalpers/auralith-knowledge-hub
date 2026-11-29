@@ -1,6 +1,9 @@
 "use client";
 
-import { useState } from "react";
+import { Download } from "lucide-react";
+import { useId, useRef, useState } from "react";
+
+import { buttonClass, inputClass } from "./fields";
 
 /** The name in a Content-Disposition header, as the server wrote it. */
 function fileNameOf(header: string | null): string {
@@ -22,6 +25,8 @@ export function ExportMenu({ pageId, hasChildren }: { pageId: string; hasChildre
   const [paper, setPaper] = useState<"A4" | "LETTER">("A4");
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string>();
+  const dialog = useRef<HTMLDialogElement>(null);
+  const titleId = useId();
 
   async function run() {
     setBusy(true);
@@ -54,57 +59,82 @@ export function ExportMenu({ pageId, hasChildren }: { pageId: string; hasChildre
   }
 
   return (
-    <details className="my-2">
-      <summary className="cursor-pointer underline">Export</summary>
-      <fieldset className="my-2 border p-3" disabled={busy}>
-        <legend>Export the published version</legend>
-        <label className="block">
-          <input type="radio" name="tree" checked={!tree} onChange={() => setTree(false)} /> This page
-        </label>
-        {hasChildren && (
-          <label className="block">
-            <input type="radio" name="tree" checked={tree} onChange={() => setTree(true)} /> This page and the
-            pages below it
-          </label>
-        )}
-        <label className="mt-2 block">
-          Format
-          <select
-            aria-label="Format"
-            value={format}
-            onChange={(event) => setFormat(event.target.value as "pdf" | "markdown")}
-            className="mt-1 block border p-2"
-          >
-            <option value="pdf">PDF</option>
-            <option value="markdown">Markdown</option>
-          </select>
-        </label>
-        {format === "pdf" && (
-          <label className="mt-2 block">
-            Paper
-            <select
-              aria-label="Paper"
-              value={paper}
-              onChange={(event) => setPaper(event.target.value as "A4" | "LETTER")}
-              className="mt-1 block border p-2"
-            >
-              <option value="A4">A4</option>
-              <option value="LETTER">Letter</option>
-            </select>
-          </label>
-        )}
-        <p className="mt-2 text-sm">
-          Only pages you can export are included, at most 500. Comments and history stay here.
-          {format === "pdf" &&
-            " PDFs show Latin, Greek and Cyrillic text. Other scripts show as empty boxes, so use Markdown for them. Diagrams show their source."}
-        </p>
-        <button type="button" onClick={() => void run()} className="mt-2 border px-3 py-1">
-          {busy ? "Exporting…" : "Export"}
-        </button>
-        <p aria-live="polite" role="status">
-          {message}
-        </p>
-      </fieldset>
-    </details>
+    <>
+      <button
+        type="button"
+        onClick={() => dialog.current?.showModal()}
+        className={buttonClass("secondary")}
+        aria-label="Export options"
+        title="Export"
+      >
+        <Download aria-hidden size={16} />
+        <span className="hidden sm:inline">Export</span>
+      </button>
+      <dialog ref={dialog} aria-labelledby={titleId} className="mx-auto mt-[12vh] w-[calc(100%-2rem)] max-w-md border border-line p-0 shadow-2xl">
+        <form method="dialog" onSubmit={(event) => event.preventDefault()} className="p-6">
+          <h2 id={titleId} className="text-lg font-semibold">
+            Export
+          </h2>
+          <fieldset className="mt-4 space-y-4" disabled={busy}>
+            <legend className="sr-only">Export the published version</legend>
+            <div className="space-y-1.5">
+              <label className="flex items-center gap-2">
+                <input type="radio" name="tree" checked={!tree} onChange={() => setTree(false)} /> This page
+              </label>
+              {hasChildren && (
+                <label className="flex items-center gap-2">
+                  <input type="radio" name="tree" checked={tree} onChange={() => setTree(true)} /> This page and the pages
+                  below it
+                </label>
+              )}
+            </div>
+            <div className="flex flex-wrap gap-4">
+              <label className="block text-sm font-medium">
+                Format
+                <select
+                  aria-label="Format"
+                  value={format}
+                  onChange={(event) => setFormat(event.target.value as "pdf" | "markdown")}
+                  className={`mt-1 ${inputClass}`}
+                >
+                  <option value="pdf">PDF</option>
+                  <option value="markdown">Markdown</option>
+                </select>
+              </label>
+              {format === "pdf" && (
+                <label className="block text-sm font-medium">
+                  Paper
+                  <select
+                    aria-label="Paper"
+                    value={paper}
+                    onChange={(event) => setPaper(event.target.value as "A4" | "LETTER")}
+                    className={`mt-1 ${inputClass}`}
+                  >
+                    <option value="A4">A4</option>
+                    <option value="LETTER">Letter</option>
+                  </select>
+                </label>
+              )}
+            </div>
+            <p className="text-sm text-muted">
+              The published version, with only pages you can export, at most 500. Comments and history stay here.
+              {format === "pdf" &&
+                " PDFs show Latin, Greek and Cyrillic text. Other scripts show as empty boxes, so use Markdown for them. Diagrams show their source."}
+            </p>
+            <p aria-live="polite" role="status" className="text-sm">
+              {message}
+            </p>
+            <div className="flex justify-end gap-2">
+              <button type="button" onClick={() => dialog.current?.close()} className={buttonClass("secondary")}>
+                Close
+              </button>
+              <button type="button" onClick={() => void run()} className={buttonClass("primary")}>
+                {busy ? "Exporting…" : "Export"}
+              </button>
+            </div>
+          </fieldset>
+        </form>
+      </dialog>
+    </>
   );
 }

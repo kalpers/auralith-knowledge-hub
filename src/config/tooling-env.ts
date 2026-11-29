@@ -12,6 +12,11 @@ export function isCi(): boolean {
   return Boolean(process.env.CI);
 }
 
+/** Where browser tests save screenshots for a review, if anywhere (Phase 16, D21). */
+export function screenshotFolder(): string | undefined {
+  return process.env.SCREENSHOT_DIR || undefined;
+}
+
 /** The validated test database URL. Throws unless it is safe to use for tests. */
 export function requireTestDatabaseUrl(): string {
   // Not cached, so switchToTestDatabase can still change DATABASE_URL.

@@ -17,7 +17,7 @@ export function FilePreview({ file }: { file: ShownFile }) {
     <>
       <button
         type="button"
-        className="border px-2 py-1"
+        className="inline-flex min-h-9 cursor-pointer items-center justify-center gap-1.5 rounded-md border border-control bg-canvas px-3 py-1.5 text-sm font-medium hover:bg-hover disabled:opacity-50"
         aria-label={`Preview ${file.name}, version ${file.number}`}
         onClick={() => setOpen(true)}
       >
@@ -38,11 +38,11 @@ function PreviewDialog({ file, onClose }: { file: ShownFile; onClose: () => void
       ref={ref}
       aria-label={`Preview of ${file.name}`}
       onClose={onClose}
-      className="m-auto max-h-[90vh] w-[90vw] max-w-4xl overflow-auto border p-4"
+      className="m-auto max-h-[90vh] w-[90vw] max-w-4xl overflow-auto border border-line p-4 shadow-2xl"
     >
       <p className="mb-2 flex gap-2">
         <strong className="grow break-all">{file.name}</strong>
-        <button type="button" className="border px-2 py-1" onClick={() => ref.current?.close()}>
+        <button type="button" className="inline-flex min-h-9 cursor-pointer items-center justify-center gap-1.5 rounded-md border border-control bg-canvas px-3 py-1.5 text-sm font-medium hover:bg-hover disabled:opacity-50" onClick={() => ref.current?.close()}>
           Close
         </button>
       </p>

@@ -33,7 +33,6 @@ export default async function SpaceRequestsPage() {
 
   return (
     <Page title="Space moves and copies">
-      <Link href="/">Home</Link>
       <Section title="Open">
         {open.length === 0 && <p>Nothing is waiting.</p>}
         <ul>
@@ -45,7 +44,7 @@ export default async function SpaceRequestsPage() {
                 ? `Move ${request.spaceName} from ${request.fromSbuName} to ${request.toSbuName}`
                 : `Copy ${request.spaceName} into ${request.toSbuName}`;
             return (
-              <li key={request.id} aria-label={label} className="mb-4 border p-2">
+              <li key={request.id} aria-label={label} className="mb-4 rounded-lg border border-line p-4">
                 <p className="font-semibold">{label}</p>
                 <p>
                   Named there: {request.name}. Asked by {request.askedBy}.{" "}
@@ -96,7 +95,7 @@ export default async function SpaceRequestsPage() {
                 {request.copySpaceId && (
                   <>
                     {" "}
-                    <Link href={`/spaces/${request.copySpaceId}`} className="underline">
+                    <Link href={`/spaces/${request.copySpaceId}`} className="text-link">
                       Open the copy
                     </Link>
                   </>

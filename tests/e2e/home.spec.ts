@@ -101,6 +101,7 @@ test.beforeAll(async ({ browser }) => {
 
 test("a page is verified, shows its tag in search, then needs review and its owner is reminded", async () => {
   await create("Expense rules", "Receipts within thirty days.");
+  await writer.getByRole("button", { name: "More actions" }).click();
   await writer.getByRole("link", { name: "Verify" }).click();
   await expect(writer.getByRole("heading", { name: "Verify", level: 1 })).toBeVisible();
   await writer.getByRole("button", { name: "Verify", exact: true }).click();
@@ -108,6 +109,8 @@ test("a page is verified, shows its tag in search, then needs review and its own
 
   await reader.goto(pageUrl("expense-rules"));
   await expect(reader.getByText(/Verified by Wyn Writer/)).toBeVisible();
+  await reader.getByRole("button", { name: "More actions" }).click();
+  await expect(reader.getByRole("link", { name: "History" })).toBeVisible();
   await expect(reader.getByRole("link", { name: "Verify" })).toHaveCount(0);
   await reader.goto("/search?q=receipts&verified=verified");
   await expect(reader.getByRole("link", { name: "Expense rules" })).toBeVisible();

@@ -5,6 +5,7 @@ import { Page } from "@/components/signed-in-page";
 import { requirePageAccount } from "@/http/current-actor";
 import { loadComparisonPage, pageId, pageNumber, pageSlug } from "@/http/page-data";
 import { hasMacros } from "@/modules/pages/macro-rules";
+import { formatDay } from "@/components/dates";
 
 export default async function ComparePage({
   params,
@@ -24,8 +25,8 @@ export default async function ComparePage({
   const history = `${page.path}/history`;
 
   return (
-    <Page title={`Versions ${result.from.number} and ${result.to.number}`}>
-      <p className="flex flex-wrap gap-3 underline">
+    <Page inSpace={await params} title={`Versions ${result.from.number} and ${result.to.number}`}>
+      <p className="links flex flex-wrap gap-x-4 gap-y-1">
         <Link href={page.path}>{page.title}</Link>
         <Link href={history}>History</Link>
         {[result.from, result.to].map(({ number }) => (
@@ -36,8 +37,8 @@ export default async function ComparePage({
       </p>
       <p>
         What changed from version {result.from.number} (
-        {result.from.publishedAt.toISOString().slice(0, 10)}) to version {result.to.number} (
-        {result.to.publishedAt.toISOString().slice(0, 10)}).
+        {formatDay(result.from.publishedAt)}) to version {result.to.number} (
+        {formatDay(result.to.publishedAt)}).
       </p>
       {(hasMacros(result.from.content) || hasMacros(result.to.content)) && (
         <p role="note">Macros are compared by their settings. They show current content on the page.</p>

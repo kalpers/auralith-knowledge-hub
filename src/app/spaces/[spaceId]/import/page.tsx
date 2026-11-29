@@ -22,7 +22,7 @@ export default async function ImportPage({
   );
 
   return (
-    <Page title="Import Markdown">
+    <Page inSpace={await params} title="Import Markdown">
       <nav aria-label="Breadcrumbs">
         <Link href={`/spaces/${place.spaceId}`}>{place.spaceName}</Link>
         {place.parent && (

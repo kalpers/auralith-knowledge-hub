@@ -38,8 +38,8 @@ export function FileUpload({ pageId, maxMegabytes }: { pageId: string; maxMegaby
   }
 
   return (
-    <div className="my-3">
-      <label className="block">
+    <div className="my-3 rounded-lg border border-dashed border-control bg-sidebar p-4">
+      <label className="block text-sm font-medium">
         Add files
         <input
           type="file"
@@ -50,10 +50,10 @@ export function FileUpload({ pageId, maxMegabytes }: { pageId: string; maxMegaby
             event.target.value = "";
             if (chosen.length > 0) void send(chosen);
           }}
-          className="mt-1 block border p-2"
+          className="mt-2 block w-full text-sm file:mr-3 file:cursor-pointer file:rounded-md file:border file:border-control file:bg-canvas file:px-3 file:py-1.5 file:text-sm file:font-medium file:text-fg hover:file:bg-hover"
         />
       </label>
-      <p>
+      <p className="mt-2 text-sm text-muted">
         Up to {maxMegabytes} MB each. Everyone who can view the page sees them at once. Photos may
         hold the place they were taken.
       </p>

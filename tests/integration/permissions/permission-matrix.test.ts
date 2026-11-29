@@ -45,6 +45,11 @@ const operations: Record<string, { level: Level; run: (actor: Actor | null) => P
     run: (actor) => account.getMyAccount(db(), actor),
   },
   changeMyName: { level: "own account", run: (actor) => account.changeMyName(db(), actor, "Name") },
+  // Phase 16, D17.
+  setMyAppearance: {
+    level: "own account, also during setup",
+    run: (actor) => account.setMyAppearance(db(), actor, "system"),
+  },
   changeMyPassword: {
     level: "own account",
     run: (actor) =>
@@ -171,6 +176,8 @@ const notProtected = [
   "createFirstAdmin",
   "recoverAdmin",
   "countPeopleWithoutTwoStep",
+  // Reads only the caller's own display choice, or "system" for anyone else (Phase 16, D2).
+  "getMyAppearance",
   // Given an authorized transaction.
   "resolveEmbeds",
   "embedSiteNames",

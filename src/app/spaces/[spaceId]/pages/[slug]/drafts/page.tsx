@@ -7,6 +7,7 @@ import { Page } from "@/components/signed-in-page";
 import { PageContent } from "@/components/page-content";
 import { requirePageAccount } from "@/http/current-actor";
 import { loadDraftsPage, pageId, pageSlug, pageText } from "@/http/page-data";
+import { formatDay } from "@/components/dates";
 
 export default async function DraftsPage({
   params,
@@ -22,15 +23,15 @@ export default async function DraftsPage({
   const { shown } = result;
 
   return (
-    <Page title="Discarded drafts">
+    <Page inSpace={await params} title="Discarded drafts">
       <Link href={result.path}>Page</Link>
       <p>Discarded drafts are deleted for good after 30 days.</p>
       <ul>
         {result.drafts.map((draft) => (
-          <li key={draft.id} aria-label={draft.title} className="my-3 border p-2">
-            {draft.title}, discarded {draft.discardedAt.toISOString().slice(0, 10)} by{" "}
+          <li key={draft.id} aria-label={draft.title} className="my-3 rounded-lg border border-line p-4">
+            {draft.title}, discarded {formatDay(draft.discardedAt)} by{" "}
             {draft.discardedBy}. Edited by {draft.editors.join(", ")}.{" "}
-            <Link href={`${result.path}/drafts?show=${draft.id}`} className="underline">
+            <Link href={`${result.path}/drafts?show=${draft.id}`} className="text-link">
               Preview
             </Link>
             <ActionForm action={recoverDraftAction} submit="Recover">

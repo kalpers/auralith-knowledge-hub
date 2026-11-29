@@ -88,7 +88,7 @@ export function CommentEditor(props: {
   return (
     <div className="comment-editor my-2">
       {editor && (
-        <div role="toolbar" aria-label={`${props.label} formatting`} className="mb-1 flex flex-wrap gap-1">
+        <div role="toolbar" aria-label={`${props.label} formatting`} className="mb-1 flex flex-wrap items-center gap-0.5">
           <ToolButton pressed={editor.isActive("bold")} onClick={() => editor.chain().focus().toggleBold().run()}>
             Bold
           </ToolButton>
@@ -115,7 +115,7 @@ export function CommentEditor(props: {
             placeholder="https://"
             value={address}
             onChange={(event) => setAddress(event.target.value)}
-            className="border p-1"
+            className="rounded-md border border-control bg-canvas px-2 py-1"
           />
           <ToolButton
             disabled={!linkable}
@@ -132,11 +132,11 @@ export function CommentEditor(props: {
       <SuggestMenu menu={menu} />
       {message && <p role="alert">{message}</p>}
       <p className="mt-1 flex gap-2">
-        <ToolButton disabled={busy || !editor || editor.isEmpty} onClick={() => void send()}>
+        <ToolButton kind="primary" disabled={busy || !editor || editor.isEmpty} onClick={() => void send()}>
           {props.submit}
         </ToolButton>
         {props.onCancel && (
-          <ToolButton disabled={busy} onClick={props.onCancel}>
+          <ToolButton kind="quiet" disabled={busy} onClick={props.onCancel}>
             Cancel
           </ToolButton>
         )}

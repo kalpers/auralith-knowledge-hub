@@ -6,6 +6,7 @@ import { Field, Section } from "@/components/fields";
 import { Page } from "@/components/signed-in-page";
 import { requirePageAccount } from "@/http/current-actor";
 import { loadArchivedSpacesPage } from "@/http/page-data";
+import { formatDay } from "@/components/dates";
 
 /** Organization admins only (spaces.manage). Others get "not found". Names and counts only (C2). */
 export default async function ArchivedSpacesPage() {
@@ -14,11 +15,10 @@ export default async function ArchivedSpacesPage() {
 
   return (
     <Page title="Archived spaces">
-      <Link href="/">Home</Link>
       <p className="my-4">
         Deleting a space removes it and everything in it for good: pages, history, comments and
         files. You don&apos;t see what is in it. Moves between SBUs that wait for you are under{" "}
-        <Link href="/space-requests" className="underline">
+        <Link href="/space-requests" className="text-link">
           Space moves and copies
         </Link>
         .
@@ -27,12 +27,12 @@ export default async function ArchivedSpacesPage() {
         {archived.length === 0 && <p>No space is archived.</p>}
         <ul>
           {archived.map((space) => (
-            <li key={space.id} aria-label={space.name} className="mb-4 border p-2">
+            <li key={space.id} aria-label={space.name} className="mb-4 rounded-lg border border-line p-4">
               <p className="font-semibold">{space.name}</p>
               <p>
                 {space.sbuName ?? "Personal space"}. Pages: {space.pages}, files: {space.files}.
                 {space.archivedAt &&
-                  ` Archived ${space.archivedAt.toISOString().slice(0, 10)}${space.archivedBy ? ` by ${space.archivedBy}` : ""}.`}
+                  ` Archived ${formatDay(space.archivedAt)}${space.archivedBy ? ` by ${space.archivedBy}` : ""}.`}
               </p>
               <ActionForm action={deleteSpaceAction} submit="Delete for good" hideWhenDone>
                 <input type="hidden" name="spaceId" value={space.id} />

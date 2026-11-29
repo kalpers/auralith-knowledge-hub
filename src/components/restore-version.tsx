@@ -64,7 +64,7 @@ export function RestoreVersion({ pageId, number }: { pageId: string; number: num
         </Button>
       )}
       {losing && (
-        <div role="group" aria-label="Confirm restoring" className="border p-3">
+        <div role="group" aria-label="Confirm restoring" className="rounded-lg border-l-4 border-warning bg-warning-soft p-4">
           <p>Version {number} will be published again as a new version. The title stays the same.</p>
           {losing.people.length > 0 && (
             <p>
@@ -83,7 +83,7 @@ export function RestoreVersion({ pageId, number }: { pageId: string; number: num
               value={note}
               maxLength={500}
               onChange={(event) => setNote(event.target.value)}
-              className="mt-1 block w-full border p-2"
+              className="mt-1 block w-full rounded-md border border-control bg-canvas px-3 py-2"
             />
           </label>
           <p className="flex gap-2">

@@ -19,10 +19,12 @@ import {
   TITLE_FIELD,
   type LiveEditor,
 } from "@/modules/collaboration/live-protocol";
+import { readableTextOn } from "@/infrastructure/color/contrast";
 import { editorExtensions } from "@/modules/pages/editor-extensions";
 import type { TreeNode } from "@/modules/pages/tree";
 
 import { useLiveDraft, type LiveState, type StopReason } from "./live-connection";
+import { buttonClass } from "./fields";
 import { newRequestKey } from "./request-key";
 import { sendFile } from "./upload-request";
 import { PeopleLabels, TaskIds } from "./editor/behavior";
@@ -174,72 +176,53 @@ export function PageEditor(props: Props) {
 
   return (
     <div>
-      <Editors you={live.you} others={live.stopped ? [] : others} />
-      {live.ready && document ? (
-        <>
-          <TitleInput text={document.getText(TITLE_FIELD)} disabled={Boolean(live.stopped)} />
-          <TextEditor
-            live={live}
-            tree={props.tree}
-            ownId={props.pageId}
-            embedSites={props.embedSites}
-            maxFileMegabytes={props.maxFileMegabytes}
-            editorRef={editorRef}
-            onEditor={setEditor}
-            onMessage={setMessage}
-            onUploads={setUploads}
-          />
-        </>
-      ) : (
-        <p>{props.title}</p>
-      )}
-      <p role="status" className="my-2">
-        {statusText(live)}
-      </p>
-      {live.stopped && (
-        <p className="flex gap-2">
-          <ToolButton onClick={() => void copyText()}>Copy my text</ToolButton>
-          <ToolButton onClick={() => window.location.reload()}>Reload</ToolButton>
+      <div className="mb-4 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-lg border border-line bg-sidebar px-3 py-2">
+        <Editors you={live.you} others={live.stopped ? [] : others} />
+        <p role="status" className="text-sm text-muted">
+          {statusText(live)}
         </p>
-      )}
-      {message && <p role="alert">{message}</p>}
-      <label className="block">
-        What changed (optional)
-        <input
-          value={note}
-          maxLength={500}
-          onChange={(event) => setNote(event.target.value)}
-          className="mt-1 block w-full border p-2"
-        />
-      </label>
-      <p className="my-3 flex gap-2">
-        <ToolButton
-          disabled={!usable}
-          onClick={() => (others.length > 0 ? setAsking("publish") : void publish())}
-        >
-          Publish
-        </ToolButton>
-        {props.published && (
-          <ToolButton disabled={!usable} onClick={() => void askDiscard()}>
-            Discard draft
-          </ToolButton>
-        )}
-        <ToolButton
-          disabled={busy}
-          onClick={() => {
-            if (live.stopped || !live.ready) router.push(props.path);
-            else
-              void withAll(async () => {
-                router.push(props.path);
-                router.refresh();
-                return undefined;
-              }, true);
-          }}
-        >
-          Close
-        </ToolButton>
-      </p>
-      <EditorComments pageId={props.pageId} editor={editor} usable={working} handle={commentsRef} />
+        <div className="ml-auto flex flex-wrap items-center gap-2">
+          <label className="block">
+            <span className="sr-only">What changed (optional)</span>
+            <input
+              value={note}
+              maxLength={500}
+              placeholder="What changed? (optional)"
+              onChange={(event) => setNote(event.target.value)}
+              className="h-9 w-56 rounded-md border border-control bg-canvas px-3 text-sm"
+            />
+          </label>
+          <button
+            type="button"
+            disabled={!usable}
+            onClick={() => (others.length > 0 ? setAsking("publish") : void publish())}
+            className={buttonClass("primary")}
+          >
+            Publish
+          </button>
+          {props.published && (
+            <button type="button" disabled={!usable} onClick={() => void askDiscard()} className={buttonClass("secondary")}>
+              Discard draft
+            </button>
+          )}
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => {
+              if (live.stopped || !live.ready) router.push(props.path);
+              else
+                void withAll(async () => {
+                  router.push(props.path);
+                  router.refresh();
+                  return undefined;
+                }, true);
+            }}
+            className={buttonClass("quiet")}
+          >
+            Close
+          </button>
+        </div>
+      </div>
       {asking === "publish" && (
         <Confirm
           text={`${names(others)} still editing. Their changes so far are published too.`}
@@ -258,6 +241,36 @@ export function PageEditor(props: Props) {
           onNo={() => setAsking(undefined)}
         />
       )}
+      {live.stopped && (
+        <p className="my-2 flex gap-2">
+          <ToolButton onClick={() => void copyText()}>Copy my text</ToolButton>
+          <ToolButton onClick={() => window.location.reload()}>Reload</ToolButton>
+        </p>
+      )}
+      {message && (
+        <p role="alert" className="my-2 rounded-md border-l-4 border-warning bg-warning-soft px-3 py-2 text-sm">
+          {message}
+        </p>
+      )}
+      {live.ready && document ? (
+        <>
+          <TitleInput text={document.getText(TITLE_FIELD)} disabled={Boolean(live.stopped)} />
+          <TextEditor
+            live={live}
+            tree={props.tree}
+            ownId={props.pageId}
+            embedSites={props.embedSites}
+            maxFileMegabytes={props.maxFileMegabytes}
+            editorRef={editorRef}
+            onEditor={setEditor}
+            onMessage={setMessage}
+            onUploads={setUploads}
+          />
+        </>
+      ) : (
+        <p className="text-2xl font-bold">{props.title}</p>
+      )}
+      <EditorComments pageId={props.pageId} editor={editor} usable={working} handle={commentsRef} />
     </div>
   );
 }
@@ -274,7 +287,7 @@ function Confirm(props: {
   onNo: () => void;
 }) {
   return (
-    <div role="group" aria-label="Confirm" className="my-3 border p-3">
+    <div role="group" aria-label="Confirm" className="my-3 rounded-lg border-l-4 border-warning bg-warning-soft p-4">
       <p role="alert">{props.text}</p>
       <p className="mt-2 flex gap-2">
         <ToolButton disabled={props.busy} onClick={props.onYes}>
@@ -292,10 +305,10 @@ function Confirm(props: {
 function Editors({ you, others }: { you: LiveEditor | undefined; others: LiveEditor[] }) {
   const people = you ? [you, ...others] : others;
   return (
-    <ul aria-label="Editing now" className="my-2 flex min-h-8 gap-2">
+    <ul aria-label="Editing now" className="flex min-h-8 items-center gap-1.5">
       {people.map((person) => (
         <li key={person.id} aria-label={person.name} className="live-editor" tabIndex={0}>
-          <span aria-hidden className="live-editor-initials" style={{ background: person.color }}>
+          <span aria-hidden className="live-editor-initials" style={{ background: person.color, color: readableTextOn(person.color) }}>
             {person.initials}
           </span>
           <span aria-hidden className="live-editor-name">
@@ -336,13 +349,14 @@ function TitleInput({ text, disabled }: { text: Y.Text; disabled: boolean }) {
 
   return (
     <label className="block">
-      Title
+      <span className="sr-only">Title</span>
       <input
         value={value}
         maxLength={MAX_TITLE}
         disabled={disabled}
+        placeholder="Title"
         onChange={(event) => change(event.target.value)}
-        className="mt-1 block w-full border p-2"
+        className="block w-full rounded-md border border-transparent bg-transparent px-1 py-1 text-3xl font-bold tracking-tight hover:border-line focus:border-control"
       />
     </label>
   );
@@ -356,6 +370,7 @@ function renderCaret(user: Record<string, unknown>): HTMLElement {
   const label = window.document.createElement("span");
   label.className = "live-caret-label";
   label.style.background = color ?? "transparent";
+  label.style.color = readableTextOn(color ?? "");
   label.textContent = initials ?? "";
   label.dataset.name = name ?? "";
   caret.append(label);
@@ -557,7 +572,7 @@ function TextEditor(props: {
           embedSites={props.embedSites}
         />
       )}
-      <EditorContent editor={editor} />
+      <EditorContent editor={editor} className="min-h-[50vh] px-1 py-2" />
       <input
         ref={chooser}
         type="file"

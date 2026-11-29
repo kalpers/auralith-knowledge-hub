@@ -12,6 +12,7 @@ import { VerificationTag } from "@/components/verification-tag";
 import { requirePageAccount } from "@/http/current-actor";
 import { loadVerifyPage, pageId, pageSlug, pageText } from "@/http/page-data";
 import { MAX_OUTDATED_REASON } from "@/modules/pages/verification-rules";
+import { formatDay } from "@/components/dates";
 
 /** For people who can edit the page (D2). Everyone else gets "Not found or no access" or a refusal. */
 export default async function VerifyPage({
@@ -33,9 +34,9 @@ export default async function VerifyPage({
   ];
 
   return (
-    <Page title="Verify">
+    <Page inSpace={await params} title="Verify">
       <p>
-        <Link href={data.page.path} className="underline">
+        <Link href={data.page.path} className="text-link">
           {data.page.title}
         </Link>
         <VerificationTag state={verification.state} />
@@ -43,8 +44,8 @@ export default async function VerifyPage({
       {verification.state && (
         <p>
           {verification.state === "outdated" ? "Marked Outdated" : "Verified"} by {verification.by} on{" "}
-          {verification.at?.toISOString().slice(0, 10)}
-          {verification.validUntil && `, valid until ${verification.validUntil} (UTC)`}.
+          {formatDay(verification.at)}
+          {verification.validUntil && `, valid until ${formatDay(verification.validUntil)} (UTC)`}.
         </p>
       )}
       {!data.page.published ? (
@@ -68,7 +69,7 @@ export default async function VerifyPage({
                 min={data.range.min}
                 max={data.range.max}
               />
-              <fieldset className="my-2 border p-2">
+              <fieldset className="my-2 rounded-lg border border-line p-4">
                 <legend>Page owner</legend>
                 {choices.map((person, index) => (
                   <label key={person.id} className="block">
@@ -98,13 +99,13 @@ export default async function VerifyPage({
           <Section title="Mark Outdated">
             <ActionForm action={markOutdatedAction} submit="Mark Outdated">
               <input type="hidden" name="pageId" value={data.page.id} />
-              <label className="block w-full max-w-sm">
+              <label className="block w-full max-w-md text-sm font-medium">
                 Reason, shown on the page (optional)
                 <textarea
                   name="reason"
                   maxLength={MAX_OUTDATED_REASON}
                   defaultValue={verification.reason ?? ""}
-                  className="mt-1 block w-full border p-2"
+                  className="mt-1 block w-full rounded-md border border-control bg-canvas px-3 py-2"
                 />
               </label>
             </ActionForm>

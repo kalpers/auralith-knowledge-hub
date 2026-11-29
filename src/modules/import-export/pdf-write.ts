@@ -51,6 +51,9 @@ const PANEL_COLORS: Record<PanelKind, string> = {
   warning: LIGHT_COLORS.yellow,
   error: LIGHT_COLORS.red,
 };
+/** Links in the app's accent, as on screen in light mode (Phase 16, D15). */
+const LINK = "#0f6b66";
+
 const HEADING_SIZES = { 1: 18, 2: 15, 3: 13, 4: 11.5 } as const;
 
 type Writer = { context: PdfContext; content: ExportedContent; macro: number; width: number };
@@ -81,7 +84,7 @@ function styleOf(writer: Writer, marks: Mark[] | undefined): Text {
     else if (mark.type === "highlight") style.background = LIGHT_COLORS[mark.attrs.color];
   }
   const href = hrefOf(writer, marks);
-  if (href) Object.assign(style, linkProps(href), { color: "#1d4ed8", decoration: "underline" });
+  if (href) Object.assign(style, linkProps(href), { color: LINK, decoration: "underline" });
   return style;
 }
 
@@ -135,7 +138,7 @@ function code(text: string, label?: string): Node {
 
 function pageLink(writer: Writer, id: string, title: string, path: string): Text {
   const href = writer.context.page(id, path);
-  return { text: title, ...(href && { ...linkProps(href), color: "#1d4ed8", decoration: "underline" }) };
+  return { text: title, ...(href && { ...linkProps(href), color: LINK, decoration: "underline" }) };
 }
 
 type Listed = { id: string; title: string; path: string; children?: Listed[] };
@@ -183,7 +186,7 @@ function macro(writer: Writer, result: ExportMacro | undefined, maxLevel: number
           ul: result.files.map((file) => ({
             text: file.name,
             link: writer.context.url(`/api/files/${file.fileId}/${file.number}?download`),
-            color: "#1d4ed8",
+            color: LINK,
           })),
           margin: [0, 0, 0, 6],
         },
@@ -345,7 +348,7 @@ function block(writer: Writer, node: Block): Node[] {
     case "table":
       return [table(writer, node.content)];
     case "embed":
-      return [paragraph([{ text: node.attrs.url, link: node.attrs.url, color: "#1d4ed8", decoration: "underline" }])];
+      return [paragraph([{ text: node.attrs.url, link: node.attrs.url, color: LINK, decoration: "underline" }])];
     case "diagram":
       return [
         ...(node.attrs.description ? [paragraph(node.attrs.description, { italics: true })] : []),

@@ -13,6 +13,7 @@ import * as discardModule from "@/modules/pages/discarded-drafts";
 import * as pageModule from "@/modules/pages/pages";
 import * as peopleModule from "@/modules/pages/page-people";
 import * as restrictionModule from "@/modules/pages/restrictions";
+import * as sidebarModule from "@/modules/pages/space-sidebar";
 import * as trashModule from "@/modules/pages/trash";
 import type { Actor } from "@/modules/permissions/authorize";
 
@@ -96,6 +97,8 @@ const operations: Record<string, { run: (actor: Actor | null) => Promise<unknown
   // Names only pages the person can view, so everyone signed in is allowed (checked in template-matrix).
   getPageTitles: { run: (a) => pageModule.getPageTitles(db(), a, [page.id]), result: () => "allowed" },
   getTree: { run: (a) => pageModule.getTree(db(), a, spaceId), result: spaceView },
+  // Beside every space and page screen (Phase 16, C2).
+  getSpaceSidebar: { run: (a) => sidebarModule.getSpaceSidebar(db(), a, spaceId), result: spaceView },
   listPossibleParents: {
     run: (a) => pageModule.listPossibleParents(db(), a, spaceId),
     result: spaceView,
@@ -317,7 +320,7 @@ beforeAll(async () => {
 });
 
 it("covers every exported operation", () => {
-  const exported = [pageModule, restrictionModule, trashModule, requestModule, accessModule, storeModule, discardModule, peopleModule].flatMap((module) =>
+  const exported = [pageModule, restrictionModule, trashModule, requestModule, accessModule, storeModule, discardModule, peopleModule, sidebarModule].flatMap((module) =>
     Object.entries(module)
       .filter(([name, value]) => typeof value === "function" && !name.endsWith("Error"))
       .map(([name]) => name),
@@ -375,5 +378,21 @@ it.each(who.filter((name) => !signedOut.includes(name) && !outside.includes(name
     expect(ids.has(page.id)).toBe(viewers(person) === "allowed");
     expect(ids.has(draftOnly.id)).toBe(spaceEdit(person) === "allowed");
     expect(ids.has(trashedId)).toBe(false);
+  },
+);
+
+it.each(who.filter((name) => !signedOut.includes(name) && !outside.includes(name)))(
+  "%s sees in the space sidebar exactly what the tree shows them (Phase 16, C2)",
+  async (person) => {
+    const sidebar = await sidebarModule.getSpaceSidebar(db(), actors[person], spaceId);
+    expect(sidebar.tree).toEqual(await pageModule.getTree(db(), actors[person], spaceId));
+    const ids = new Set<string>();
+    const visit = (nodes: typeof sidebar.tree) =>
+      nodes.forEach((node) => {
+        ids.add(node.id);
+        visit(node.children);
+      });
+    visit(sidebar.tree);
+    expect(ids.has(page.id)).toBe(viewers(person) === "allowed");
   },
 );

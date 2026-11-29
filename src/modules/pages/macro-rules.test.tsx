@@ -165,7 +165,7 @@ describe("drawing macros", () => {
       { type: "fileList", files: [{ fileId: ID, number: 2, name: "a.pdf", size: 2048, uploadedAt: at }] },
     ]);
     expect(html).toContain("&lt;b&gt;Child&lt;/b&gt;");
-    expect(html).toContain("in Team, published 2026-11-26 by Ann");
+    expect(html).toContain("in Team, published 26 Nov 2026 by Ann");
     expect(html).toContain(`href="/api/files/${ID}/2?download"`);
     expect(html).toContain("2 KB");
   });

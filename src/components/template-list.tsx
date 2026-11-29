@@ -8,6 +8,7 @@ import { MAX_TEMPLATE_DESCRIPTION, MAX_TEMPLATE_NAME } from "@/modules/templates
 
 import { ActionForm } from "./action-form";
 import { Field, Section } from "./fields";
+import { formatDay } from "@/components/dates";
 
 type Listed = { id: string; name: string; description: string; updatedAt: Date; updatedBy: string };
 type Starter = { key: StarterKey; name: string; description: string; hidden: boolean };
@@ -33,13 +34,13 @@ export function TemplateList({
           <ul>
             {templates.map((template) => (
               <li key={template.id} className="my-2">
-                <Link href={`/templates/${template.id}`} className="underline">
+                <Link href={`/templates/${template.id}`} className="text-link">
                   {template.name}
                 </Link>
                 {template.description && <span>: {template.description}</span>}
                 <span>
                   {" "}
-                  (changed {template.updatedAt.toISOString().slice(0, 10)} by {template.updatedBy})
+                  (changed {formatDay(template.updatedAt)} by {template.updatedBy})
                 </span>
               </li>
             ))}
@@ -56,9 +57,9 @@ export function TemplateList({
             maxLength={MAX_TEMPLATE_DESCRIPTION}
             required={false}
           />
-          <label className="block w-full max-w-sm">
+          <label className="block w-full max-w-md text-sm font-medium">
             Start from
-            <select name="starter" defaultValue="" className="mt-1 block w-full border p-2">
+            <select name="starter" defaultValue="" className="mt-1 block w-full rounded-md border border-control bg-canvas px-3 py-2">
               <option value="">A blank page</option>
               {starters.map((starter) => (
                 <option key={starter.key} value={starter.key}>

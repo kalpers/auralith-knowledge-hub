@@ -110,7 +110,7 @@ export function TemplateEditor(props: Props) {
 
   return (
     <div>
-      <label className="block w-full max-w-sm">
+      <label className="block w-full max-w-md text-sm font-medium">
         Template name
         <input
           value={name}
@@ -119,7 +119,7 @@ export function TemplateEditor(props: Props) {
             setName(event.target.value);
             setChanged(true);
           }}
-          className="mt-1 block w-full border p-2"
+          className="mt-1 block w-full rounded-md border border-control bg-canvas px-3 py-2"
         />
       </label>
       <label className="mt-2 block w-full max-w-sm">
@@ -131,7 +131,7 @@ export function TemplateEditor(props: Props) {
             setDescription(event.target.value);
             setChanged(true);
           }}
-          className="mt-1 block w-full border p-2"
+          className="mt-1 block w-full rounded-md border border-control bg-canvas px-3 py-2"
         />
       </label>
       {editor && <Toolbar editor={editor} tree={[]} ownId="" />}

@@ -11,6 +11,7 @@ import { Field, Section } from "@/components/fields";
 import { Page } from "@/components/signed-in-page";
 import { requirePageAccount } from "@/http/current-actor";
 import { loadTrashPage, pageId } from "@/http/page-data";
+import { formatDay } from "@/components/dates";
 
 export default async function TrashPage({ params }: { params: Promise<{ spaceId: string }> }) {
   const { actor } = await requirePageAccount();
@@ -18,7 +19,7 @@ export default async function TrashPage({ params }: { params: Promise<{ spaceId:
   const { pages: trashed, files } = await loadTrashPage(actor, pageId(spaceId));
 
   return (
-    <Page title="Trash">
+    <Page inSpace={await params} title="Trash">
       <Link href={`/spaces/${spaceId}`}>Space</Link>
       <p>Pages and files are deleted for good after 90 days. A page takes its files with it.</p>
       <ul>
@@ -31,8 +32,8 @@ export default async function TrashPage({ params }: { params: Promise<{ spaceId:
             </>
           );
           return (
-            <li key={page.id} aria-label={name} className="my-3 border p-2">
-              {name}, trashed {page.trashedAt?.toISOString().slice(0, 10)} by {page.trashedBy}
+            <li key={page.id} aria-label={name} className="my-3 rounded-lg border border-line p-4">
+              {name}, trashed {formatDay(page.trashedAt)} by {page.trashedBy}
               <ActionForm action={restorePageAction} submit="Restore">
                 {ids}
                 <Field label="New title, if needed" name="title" required={false} maxLength={200} />
@@ -56,10 +57,10 @@ export default async function TrashPage({ params }: { params: Promise<{ spaceId:
                 </>
               );
               return (
-                <li key={file.id} aria-label={name} className="my-3 border p-2">
+                <li key={file.id} aria-label={name} className="my-3 rounded-lg border border-line p-4">
                   {name}
                   {file.pageTitle && ` on ${file.pageTitle}`}, trashed{" "}
-                  {file.trashedAt?.toISOString().slice(0, 10)} by {file.trashedBy}
+                  {formatDay(file.trashedAt)} by {file.trashedBy}
                   <ActionForm action={restoreFileAction} submit="Restore file">
                     {ids}
                     <Field label="New name, if needed" name="name" required={false} maxLength={200} />

@@ -24,7 +24,7 @@ export default async function SaveAsTemplatePage({
   const path = `/spaces/${spaceId}/pages/${encodeURIComponent(slug)}`;
 
   return (
-    <Page title={`Save "${page.title}" as a template`}>
+    <Page inSpace={await params} title={`Save "${page.title}" as a template`}>
       <Link href={path}>Page</Link>
       {!page.published ? (
         <p>Publish the page first. A template is made from the published version.</p>
@@ -38,9 +38,9 @@ export default async function SaveAsTemplatePage({
           </p>
           <ActionForm action={createTemplateAction} submit="Save as template">
             <input type="hidden" name="pageId" value={page.id} />
-            <label className="block w-full max-w-sm">
+            <label className="block w-full max-w-md text-sm font-medium">
               Offered in
-              <select name="target" className="mt-1 block w-full border p-2">
+              <select name="target" className="mt-1 block w-full rounded-md border border-control bg-canvas px-3 py-2">
                 {targets.map(({ target, label }) => (
                   <option key={targetValue(target)} value={targetValue(target)}>
                     {label}

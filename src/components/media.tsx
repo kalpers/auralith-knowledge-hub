@@ -46,7 +46,7 @@ function MediaBody({ attrs, file }: { attrs: MediaAttrs; file: FileView | undefi
   }
   return (
     <div className="flex flex-wrap items-center gap-2 border p-2">
-      <a href={`${fileUrl(file)}?download`} className="break-all underline">
+      <a href={`${fileUrl(file)}?download`} className="break-all text-link">
         {file.name}
       </a>
       <span>{sizeText(file.size)}</span>

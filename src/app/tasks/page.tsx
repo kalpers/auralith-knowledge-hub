@@ -18,7 +18,7 @@ export default async function TasksPage({
 
   return (
     <Page title="My tasks">
-      <nav aria-label="Which tasks" className="mb-3 flex gap-3 underline">
+      <nav aria-label="Which tasks" className="links mb-3 flex gap-3">
         {done ? <Link href="/tasks">Open</Link> : <span aria-current="page">Open</span>}
         {done ? <span aria-current="page">Done</span> : <Link href="/tasks?show=done">Done</Link>}
       </nav>

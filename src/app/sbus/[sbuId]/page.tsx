@@ -27,12 +27,12 @@ export default async function SbuPage({ params }: { params: Promise<{ sbuId: str
     <Page title={sbu.name}>
       <Link href="/sbus">SBUs</Link>
       {may.has("sbu.manage-templates") && (
-        <p className="underline">
+        <p className="text-link">
           <Link href={`/sbus/${sbu.id}/templates`}>Templates for this SBU</Link>
         </p>
       )}
       <Section title="Spaces">
-        <ul className="underline">
+        <ul className="text-link">
           {spaces.map((space) => (
             <li key={space.id}>
               <Link href={`/spaces/${space.id}`}>{space.name}</Link>
@@ -58,7 +58,7 @@ export default async function SbuPage({ params }: { params: Promise<{ sbuId: str
                 </>
               );
               return (
-                <li key={member.userId} aria-label={member.name} className="mb-4 border p-2">
+                <li key={member.userId} aria-label={member.name} className="mb-4 rounded-lg border border-line p-4">
                   {member.name} ({member.email}), {member.role}, {member.status}
                   {may.has("sbu.manage-members") && (
                     <>
@@ -86,7 +86,7 @@ export default async function SbuPage({ params }: { params: Promise<{ sbuId: str
                       {may.has("sbu.review-access") ? (
                         <Link
                           href={`/sbus/${sbu.id}/people/${member.userId}`}
-                          className="underline"
+                          className="text-link"
                         >
                           Review or remove
                         </Link>
@@ -118,7 +118,7 @@ export default async function SbuPage({ params }: { params: Promise<{ sbuId: str
       )}
       {groups && (
         <Section title="Groups">
-          <ul className="underline">
+          <ul className="text-link">
             {groups.map((group) => (
               <li key={group.id}>
                 <Link href={`/groups/${group.id}`}>

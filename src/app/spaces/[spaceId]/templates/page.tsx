@@ -12,7 +12,7 @@ export default async function SpaceTemplatesPage({ params }: { params: Promise<{
   const target = { scope: "space", spaceId } as const;
   const { templates, starters } = await loadScopeTemplatesPage(actor, target);
   return (
-    <Page title="Space templates">
+    <Page inSpace={await params} title="Space templates">
       <Link href={`/spaces/${spaceId}`}>Space</Link>
       <p>Offered when making a page in this space.</p>
       <TemplateList target={target} templates={templates} starters={starters} />

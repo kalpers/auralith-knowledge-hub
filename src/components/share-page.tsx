@@ -87,7 +87,7 @@ export function SharePage(props: {
     <div>
       <label className="my-3 block">
         Link to this page
-        <input readOnly value={props.link} className="mt-1 block w-full border p-2" />
+        <input readOnly value={props.link} className="mt-1 block w-full rounded-md border border-control bg-canvas px-3 py-2" />
       </label>
       <form
         role="search"
@@ -105,7 +105,7 @@ export function SharePage(props: {
             minLength={2}
             maxLength={100}
             onChange={(event) => setQuery(event.target.value)}
-            className="mt-1 block w-full border p-2"
+            className="mt-1 block w-full rounded-md border border-control bg-canvas px-3 py-2"
           />
         </label>
         <Button disabled={busy}>Find</Button>
@@ -154,7 +154,7 @@ export function SharePage(props: {
               value={note}
               maxLength={500}
               onChange={(event) => setNote(event.target.value)}
-              className="mt-1 block w-full border p-2"
+              className="mt-1 block w-full rounded-md border border-control bg-canvas px-3 py-2"
             />
           </label>
           <Button type="button" disabled={busy} onClick={() => void share()}>
@@ -176,7 +176,7 @@ export function SharePage(props: {
                   ) : props.accessPath ? (
                     <Link
                       href={`${props.accessPath}?find=${encodeURIComponent(person.name)}`}
-                      className="underline"
+                      className="text-link"
                     >
                       Give access to this space
                     </Link>
@@ -206,7 +206,7 @@ export function SharePage(props: {
           result.withoutAccess.length + result.partlyWithoutAccess.length > 0 && (
             <p>
               The page is also restricted.{" "}
-              <Link href={props.restrictionsPath} className="underline">
+              <Link href={props.restrictionsPath} className="text-link">
                 Change who can view it
               </Link>
             </p>

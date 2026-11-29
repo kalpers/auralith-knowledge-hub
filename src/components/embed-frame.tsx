@@ -10,7 +10,7 @@ export function EmbedFrame({ url, player }: { url: string; player: Player | unde
   if (!player) {
     return (
       <p className="my-2">
-        <a href={url} rel="noopener noreferrer nofollow" className="underline">
+        <a href={url} rel="noopener noreferrer nofollow" className="text-link">
           {url}
         </a>
       </p>
@@ -19,7 +19,7 @@ export function EmbedFrame({ url, player }: { url: string; player: Player | unde
   if (!shown) {
     return (
       <p className="my-2 border p-4">
-        <button type="button" className="border px-2 py-1" onClick={() => setShown(true)}>
+        <button type="button" className="inline-flex min-h-9 cursor-pointer items-center justify-center gap-1.5 rounded-md border border-control bg-canvas px-3 py-1.5 text-sm font-medium hover:bg-hover disabled:opacity-50" onClick={() => setShown(true)}>
           Show content from {player.site}
         </button>
       </p>

@@ -7,6 +7,7 @@ import { Page } from "@/components/signed-in-page";
 import { requirePageAccount } from "@/http/current-actor";
 import { loadProfilePage, pageId } from "@/http/page-data";
 import { initialsOf } from "@/modules/collaboration/live-protocol";
+import { formatDay } from "@/components/dates";
 
 /** For everyone signed in (D14). Never an email address. */
 export default async function ProfilePage({ params }: { params: Promise<{ userId: string }> }) {
@@ -38,7 +39,7 @@ export default async function ProfilePage({ params }: { params: Promise<{ userId
           {profile.title && <p>{profile.title}</p>}
           {profile.deactivated && <p>Deactivated</p>}
           {profile.isMe && (
-            <p className="underline">
+            <p className="text-link">
               <Link href="/account">Change my title or photo</Link>
             </p>
           )}
@@ -46,7 +47,7 @@ export default async function ProfilePage({ params }: { params: Promise<{ userId
       </div>
       {profile.sbus.length > 0 && (
         <Section title="SBUs">
-          <ul className="underline">
+          <ul className="text-link">
             {profile.sbus.map((sbu) => (
               <li key={sbu.id}>
                 <Link href={`/sbus/${sbu.id}`}>{sbu.name}</Link>
@@ -62,10 +63,10 @@ export default async function ProfilePage({ params }: { params: Promise<{ userId
           <ul>
             {profile.recentWork.map((page) => (
               <li key={page.id}>
-                <Link href={page.path} className="underline">
+                <Link href={page.path} className="text-link">
                   {page.title}
                 </Link>{" "}
-                in {page.spaceName}, {page.at.toISOString().slice(0, 10)}
+                in {page.spaceName}, {formatDay(page.at)}
               </li>
             ))}
           </ul>

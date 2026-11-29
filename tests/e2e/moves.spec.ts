@@ -174,7 +174,7 @@ test("an SBU admin archives a space and reactivates it", async () => {
 
 test("a space moves to another SBU once both SBUs and an organization admin agree", async () => {
   await nora.goto(`${atlasUrl}/settings`);
-  await expect(nora.getByRole("link", { name: "copy this space" })).toBeVisible();
+  await expect(nora.getByRole("link", { name: "copy this space", exact: true })).toBeVisible();
   await nora.getByRole("combobox", { name: /^SBU/ }).selectOption({ label: "South" });
   await nora.getByRole("button", { name: "Ask to move" }).click();
   await expect(nora.getByRole("heading", { name: "Space moves and copies" })).toBeVisible();
@@ -191,7 +191,7 @@ test("a space moves to another SBU once both SBUs and an organization admin agre
 
   await sid.goto(atlasUrl);
   await expect(sid.getByRole("heading", { name: "Atlas", level: 1 })).toBeVisible();
-  await expect(sid.getByText("South", { exact: true })).toBeVisible();
+  await expect(sid.getByRole("main").getByText("South", { exact: true })).toBeVisible();
   await expectNotFound(nell, atlasUrl);
   // Moving it gave the organization admin nothing.
   await expectNotFound(admin, atlasUrl);

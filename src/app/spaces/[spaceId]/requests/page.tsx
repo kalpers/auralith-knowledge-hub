@@ -9,8 +9,9 @@ import { Section } from "@/components/fields";
 import { Page } from "@/components/signed-in-page";
 import { requirePageAccount } from "@/http/current-actor";
 import { loadRequestsPage, pageId } from "@/http/page-data";
+import { formatDay } from "@/components/dates";
 
-const day = (value: Date) => value.toISOString().slice(0, 10);
+const day = (value: Date) => formatDay(value);
 
 export default async function RequestsPage({ params }: { params: Promise<{ spaceId: string }> }) {
   const { actor } = await requirePageAccount();
@@ -18,7 +19,7 @@ export default async function RequestsPage({ params }: { params: Promise<{ space
   const { requests, restrictions } = await loadRequestsPage(actor, pageId(spaceId));
 
   return (
-    <Page title="Access requests and restricted pages">
+    <Page inSpace={await params} title="Access requests and restricted pages">
       <Link href={`/spaces/${spaceId}/settings`}>Settings and access</Link>
       <Section title="Access requests">
         <ul>

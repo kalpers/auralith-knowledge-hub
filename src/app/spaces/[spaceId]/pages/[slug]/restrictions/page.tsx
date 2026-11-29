@@ -70,7 +70,7 @@ export default async function RestrictionsPage({
   const kept = restrictions.filter((item) => item.source === "kept");
 
   return (
-    <Page title={`Restrictions: ${page.title}`}>
+    <Page inSpace={await params} title={`Restrictions: ${page.title}`}>
       <Link href={`/spaces/${page.spaceId}/pages/${encodeURIComponent(page.slug)}`}>
         {page.title}
       </Link>

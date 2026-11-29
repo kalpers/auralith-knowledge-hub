@@ -33,7 +33,7 @@ export default async function SbuPersonPage({
             <ul>
               {review.grants.map((grant) => (
                 <li key={`${grant.spaceId}-${grant.groupName}-${grant.permission}`}>
-                  <Link href={`/spaces/${grant.spaceId}/settings`} className="underline">
+                  <Link href={`/spaces/${grant.spaceId}/settings`} className="text-link">
                     {grant.spaceName}
                   </Link>
                   : {permissionLabel(grant.permission)},{" "}

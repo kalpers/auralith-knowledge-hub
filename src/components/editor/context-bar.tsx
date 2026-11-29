@@ -53,7 +53,7 @@ export function ContextBar({ editor, pageId, names, infos, embedSites }: Props) 
     const found = findNode(editor, name);
     if (!found) return null;
     return (
-      <div key={name} role="group" aria-label={label} className="flex flex-wrap items-center gap-1 border p-1">
+      <div key={name} role="group" aria-label={label} className="flex flex-wrap items-center gap-1 rounded-lg border border-line bg-sidebar p-1.5 text-sm">
         <span>{label}</span>
         {controls(found)}
       </div>
@@ -130,7 +130,7 @@ export function ContextBar({ editor, pageId, names, infos, embedSites }: Props) 
             maxLength={MAX_DIAGRAM}
             value={String(found.node.attrs.code)}
             onChange={(event) => set(found, { code: event.target.value })}
-            className="w-full border p-1 font-mono"
+            className="w-full rounded-md border border-control px-2 py-1 font-mono"
           />
           <Text
             label="Description for people who can't see it"
@@ -207,7 +207,7 @@ function Text(props: { label: string; value: string; max: number; onChange: (val
       value={props.value}
       maxLength={props.max}
       onChange={(event) => props.onChange(event.target.value)}
-      className="border p-1"
+      className="rounded-md border border-control bg-canvas px-2 py-1"
     />
   );
 }
@@ -236,7 +236,7 @@ function MediaControls(props: {
   const widths = [...new Set([...WIDTHS, ...(width ? [width] : [])])].sort((a, b) => a - b);
   return (
     <>
-      <a href={`${fileUrl(info)}?download`} className="underline">{`${info.name}, version ${info.number}`}</a>
+      <a href={`${fileUrl(info)}?download`} className="text-link">{`${info.name}, version ${info.number}`}</a>
       {info.newest > info.number && (
         <ToolButton onClick={() => set({ number: info.newest })}>Use newest version</ToolButton>
       )}
@@ -286,7 +286,7 @@ function EmbedAddress({ value, onChange }: { value: string; onChange: (url: stri
           setText(next);
           if (isEmbedUrl(next.trim())) onChange(next.trim());
         }}
-        className="w-72 border p-1"
+        className="w-72 rounded-md border border-control px-2 py-1"
       />
       {!isEmbedUrl(text.trim()) && <span role="alert">Enter an https address.</span>}
     </>
@@ -323,7 +323,7 @@ function TaskControls(props: {
         onKeyDown={(event) => {
           if (event.key === "Enter") void search();
         }}
-        className="border p-1"
+        className="rounded-md border border-control bg-canvas px-2 py-1"
       />
       <ToolButton disabled={!query.trim()} onClick={() => void search()}>
         Find
@@ -346,7 +346,7 @@ function TaskControls(props: {
         aria-label="Due date"
         value={props.due}
         onChange={(event) => props.onDue(event.target.value)}
-        className="border p-1"
+        className="rounded-md border border-control bg-canvas px-2 py-1"
       />
     </>
   );

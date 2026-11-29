@@ -16,7 +16,9 @@ import {
   endMySession,
   removeMyTwoStep,
   renewRecoveryCodes,
+  setMyAppearance,
   startTwoStep,
+  type Appearance,
 } from "@/modules/auth/account";
 import { removeMyPhoto, setMyTitle, titleInput } from "@/modules/organization/profiles";
 import { nameInput } from "@/modules/organization/user-input";
@@ -29,6 +31,14 @@ export async function changeNameAction(_previous: ActionState, form: FormData) {
     await changeMyName(getDatabase(), actor, nameInput.parse(text(form, "name")));
     revalidatePath("/account");
     return { message: "Name saved." };
+  });
+}
+
+export async function setAppearanceAction(_previous: ActionState, form: FormData) {
+  return runAction(async (actor) => {
+    await setMyAppearance(getDatabase(), actor, text(form, "appearance") as Appearance);
+    revalidatePath("/", "layout");
+    return { message: "Appearance saved." };
   });
 }
 

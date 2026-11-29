@@ -31,7 +31,7 @@ export function MacroControls({ editor }: { editor: Editor }) {
     if (!found) return null;
     const label = MACRO_NAMES[type];
     return (
-      <div key={type} role="group" aria-label={label} className="flex flex-wrap items-center gap-1 border p-1">
+      <div key={type} role="group" aria-label={label} className="flex flex-wrap items-center gap-1 rounded-lg border border-line bg-sidebar p-1.5 text-sm">
         <span>{label}</span>
         {controls(found)}
         <ToolButton onClick={() => removeNode(editor, found)}>{`Remove ${label.toLowerCase()}`}</ToolButton>
@@ -136,7 +136,7 @@ function LabelsField({ labels, onChange }: { labels: string[]; onChange: (labels
           ];
           if (names.every(isLabelName) && names.length <= MAX_MACRO_LABELS) onChange(names);
         }}
-        className="border p-1"
+        className="rounded-md border border-control bg-canvas px-2 py-1"
       />
       {!valid && (
         <span role="alert">{`Up to ${MAX_MACRO_LABELS} labels, each of letters, digits, "-" or "_".`}</span>
@@ -183,7 +183,7 @@ function IncludeChooser({ pageId, onChoose }: { pageId?: string; onChoose: (page
             void search();
           }
         }}
-        className="border p-1"
+        className="rounded-md border border-control bg-canvas px-2 py-1"
       />
       <ToolButton disabled={!query.trim()} onClick={() => void search()}>
         Find page

@@ -1,9 +1,12 @@
 "use client";
 
+import { Search as SearchIcon } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useId, useRef, useState } from "react";
 
 import { quickFindAction } from "@/app/search/actions";
+
+import { buttonClass } from "./fields";
 
 type Item = { key: string; title: string; detail: string; path: string };
 type Found = { recent: Item[]; pages: Item[]; spaces: Item[] };
@@ -77,11 +80,24 @@ export function QuickFind() {
 
   return (
     <>
-      <button type="button" onClick={open} className="border px-3 py-1">
-        Quick find <kbd className="text-sm">(Ctrl+K)</kbd>
+      <button
+        type="button"
+        onClick={open}
+        className="inline-flex h-9 shrink-0 items-center gap-2 rounded-md border border-control bg-sidebar px-2.5 text-sm text-muted hover:bg-hover hover:text-fg"
+      >
+        <SearchIcon aria-hidden size={16} />
+        <span className="sr-only md:not-sr-only">Quick find</span>
+        <kbd className="hidden rounded border border-line bg-canvas px-1 font-sans text-xs sm:inline">
+          <span className="sr-only">(</span>Ctrl+K<span className="sr-only">)</span>
+        </kbd>
       </button>
-      <dialog ref={dialog} aria-label="Quick find" className="m-auto w-full max-w-lg border p-4 backdrop:bg-black/30">
-        <label className="block">
+      <dialog
+        ref={dialog}
+        aria-label="Quick find"
+        className="mx-auto mt-[12vh] w-[calc(100%-2rem)] max-w-xl border border-line p-0 shadow-2xl"
+      >
+        <div className="p-4">
+        <label className="block text-sm font-medium">
           Find a page or space
           <input
             ref={input}
@@ -105,13 +121,13 @@ export function QuickFind() {
                 go(items[active]);
               }
             }}
-            className="mt-1 block w-full border p-2"
+            className="mt-1 block w-full rounded-md border border-control px-3 py-2 text-base font-normal"
           />
         </label>
-        <p role="status" className="mt-2 text-sm">
+        <p role="status" className="mt-2 text-sm text-muted">
           {status}
         </p>
-        <ul id={listId} role="listbox" aria-label="Results" className="mt-2">
+        <ul id={listId} role="listbox" aria-label="Results" className="mt-2 max-h-[50vh] overflow-auto">
           {items.map((item, index) => (
             <li
               key={item.key}
@@ -122,16 +138,17 @@ export function QuickFind() {
                 event.preventDefault();
                 go(item);
               }}
-              className={`cursor-pointer p-2 ${index === active ? "bg-gray-200" : ""}`}
+              className={`cursor-pointer rounded-md px-3 py-2 ${index === active ? "bg-accent-soft" : "hover:bg-hover"}`}
             >
-              <span className="block">{item.title}</span>
-              <span className="block text-sm">{item.detail}</span>
+              <span className="block font-medium">{item.title}</span>
+              <span className="block text-sm text-muted">{item.detail}</span>
             </li>
           ))}
         </ul>
-        <form method="dialog" className="mt-3">
-          <button className="border px-3 py-1">Close</button>
+        <form method="dialog" className="mt-3 flex justify-end">
+          <button className={buttonClass("secondary")}>Close</button>
         </form>
+        </div>
       </dialog>
     </>
   );

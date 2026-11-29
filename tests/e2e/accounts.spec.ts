@@ -179,6 +179,7 @@ test("an invited person signs in and out, and can't reach admin pages", async ({
   );
 
   await person.goto("/");
+  await person.getByRole("button", { name: /^Your account/ }).click();
   await person.getByRole("button", { name: "Sign out" }).click();
   await expect(person).toHaveURL("/sign-in");
   // The old cookie no longer works, even if someone kept it.
@@ -219,6 +220,7 @@ test("the public reset page says the same for anyone", async ({ page }) => {
 test("two-step sign-in is set up and used", async ({ browser }) => {
   const { person } = await inviteAndAccept(browser, "Toni Two", "toni@example.com");
   await signIn(person, "toni@example.com");
+  await person.getByRole("button", { name: /^Your account/ }).click();
   await person.getByRole("link", { name: "My account" }).click();
   const setup = person.getByRole("button", { name: "Start setup" });
   await setup.locator("xpath=ancestor::form").getByLabel("Current password").fill(PASSWORD);

@@ -1,0 +1,505 @@
+/*
+ * Styles for page content, the editor, comparing and comments (Phase 16, D9 and D14). Colors come
+ * only from the tokens in globals.css, so both modes follow.
+ */
+
+/* Live editing (4.1 to 4.3). Colors come from the collaboration process and meet 3:1 against
+   both backgrounds. The label text is black or white, whichever reads (D14). */
+.live-editor {
+  position: relative;
+  display: inline-flex;
+}
+.live-editor-initials,
+.live-caret-label {
+  color: var(--live-text, #ffffff);
+  font-size: 0.75rem;
+  font-weight: 600;
+  border-radius: 999px;
+  padding: 0.125rem 0.4rem;
+}
+.live-editor-name {
+  display: none;
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  z-index: 10;
+  white-space: nowrap;
+  background: var(--color-raised);
+  border: 1px solid var(--color-line);
+  border-radius: 0.375rem;
+  box-shadow: 0 4px 12px rgb(0 0 0 / 0.12);
+  padding: 0.125rem 0.5rem;
+  font-size: 0.875rem;
+}
+.live-editor:hover .live-editor-name,
+.live-editor:focus .live-editor-name {
+  display: block;
+}
+.live-caret {
+  position: relative;
+  border-left: 2px solid;
+  margin-left: -1px;
+  margin-right: -1px;
+}
+.live-caret-label {
+  position: absolute;
+  top: -1.3em;
+  left: -2px;
+  border-radius: 0.25rem 0.25rem 0.25rem 0;
+  line-height: 1.2;
+  user-select: none;
+  white-space: nowrap;
+}
+.live-caret-label:hover::after {
+  content: " " attr(data-name);
+}
+
+/* Colors authors choose (3.1, 3.2). */
+[data-text-color="gray"] { color: var(--text-gray); }
+[data-text-color="red"] { color: var(--text-red); }
+[data-text-color="orange"] { color: var(--text-orange); }
+[data-text-color="yellow"] { color: var(--text-yellow); }
+[data-text-color="green"] { color: var(--text-green); }
+[data-text-color="teal"] { color: var(--text-teal); }
+[data-text-color="blue"] { color: var(--text-blue); }
+[data-text-color="purple"] { color: var(--text-purple); }
+[data-highlight="gray"], [data-cell-color="gray"] { background: var(--soft-gray); }
+[data-highlight="red"], [data-cell-color="red"] { background: var(--soft-red); }
+[data-highlight="orange"], [data-cell-color="orange"] { background: var(--soft-orange); }
+[data-highlight="yellow"], [data-cell-color="yellow"] { background: var(--soft-yellow); }
+[data-highlight="green"], [data-cell-color="green"] { background: var(--soft-green); }
+[data-highlight="teal"], [data-cell-color="teal"] { background: var(--soft-teal); }
+[data-highlight="blue"], [data-cell-color="blue"] { background: var(--soft-blue); }
+[data-highlight="purple"], [data-cell-color="purple"] { background: var(--soft-purple); }
+.status-label[data-color="gray"] { background: var(--soft-gray); color: var(--text-gray); }
+.status-label[data-color="red"] { background: var(--soft-red); color: var(--text-red); }
+.status-label[data-color="orange"] { background: var(--soft-orange); color: var(--text-orange); }
+.status-label[data-color="yellow"] { background: var(--soft-yellow); color: var(--text-yellow); }
+.status-label[data-color="green"] { background: var(--soft-green); color: var(--text-green); }
+.status-label[data-color="teal"] { background: var(--soft-teal); color: var(--text-teal); }
+.status-label[data-color="blue"] { background: var(--soft-blue); color: var(--text-blue); }
+.status-label[data-color="purple"] { background: var(--soft-purple); color: var(--text-purple); }
+
+.status-label {
+  display: inline-block;
+  border-radius: 0.25rem;
+  padding: 0 0.375rem;
+  font-size: 0.75em;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  line-height: 1.6;
+  vertical-align: 0.1em;
+}
+.mention {
+  background: var(--color-accent-soft);
+  color: var(--color-link);
+  border-radius: 999px;
+  padding: 0 0.4rem;
+  font-weight: 500;
+}
+.mention[data-name]::after {
+  content: attr(data-name);
+}
+.task-details {
+  margin-left: 0.5rem;
+  font-size: 0.8em;
+  color: var(--color-muted);
+}
+.task-list,
+.page-content ul[data-type="taskList"] {
+  list-style: none;
+  margin-left: 0;
+  padding-left: 0;
+}
+.task-list > li,
+.page-content ul[data-type="taskList"] > li {
+  display: flex;
+  gap: 0.5rem;
+  align-items: baseline;
+}
+.page-content ul[data-type="taskList"] > li > div {
+  flex: 1;
+}
+/* Room enough to tap a task's box (WCAG 2.2 target size): 24 px. */
+.page-content ul[data-type="taskList"] > li > label {
+  display: inline-flex;
+  min-width: 1.75rem;
+  min-height: 1.75rem;
+  align-items: center;
+  justify-content: center;
+}
+.page-content ul[data-type="taskList"] input[type="checkbox"],
+.task-list input[type="checkbox"] {
+  width: 1.5rem;
+  height: 1.5rem;
+}
+input[type="checkbox"],
+input[type="radio"] {
+  accent-color: var(--color-accent);
+  width: 1rem;
+  height: 1rem;
+}
+
+/* Page text, read and edited (D9): a readable column with a clear rhythm. */
+.page-content {
+  font-size: 1rem;
+  line-height: 1.7;
+  overflow-wrap: break-word;
+}
+.page-content > * + * {
+  margin-top: 0.75rem;
+}
+.page-content :is(h1, h2, h3, h4, h5) {
+  font-weight: 650;
+  line-height: 1.3;
+  margin-top: 1.75rem;
+  scroll-margin-top: 4.5rem;
+}
+/* Read, a level 1 heading is an h2 because the title is the h1. Edited, it is an h1. */
+.page-content.ProseMirror h1,
+.page-content:not(.ProseMirror) h2 { font-size: 1.625rem; }
+.page-content.ProseMirror h2,
+.page-content:not(.ProseMirror) h3 { font-size: 1.3rem; }
+.page-content.ProseMirror h3,
+.page-content:not(.ProseMirror) h4 { font-size: 1.1rem; }
+.page-content.ProseMirror h4,
+.page-content:not(.ProseMirror) h5 { font-size: 1rem; }
+.page-content > :first-child { margin-top: 0; }
+.page-content ul:not([data-type]),
+.page-content ol {
+  margin-left: 1.5rem;
+}
+.page-content ul:not([data-type]) { list-style: disc; }
+.page-content ol { list-style: decimal; }
+.page-content li + li { margin-top: 0.25rem; }
+.page-content li > p { margin: 0; }
+.page-content blockquote {
+  border-left: 3px solid var(--color-line);
+  padding-left: 1rem;
+  color: var(--color-muted);
+}
+.page-content hr {
+  border: 0;
+  border-top: 1px solid var(--color-line);
+  margin: 1.5rem 0;
+}
+.page-content :not(pre) > code {
+  background: var(--color-hover);
+  border-radius: 0.25rem;
+  padding: 0.05rem 0.3rem;
+  font-size: 0.875em;
+}
+.page-content img {
+  border-radius: 0.25rem;
+}
+
+/* Panels (3.3). */
+[data-panel] {
+  display: flow-root;
+  border-left: 4px solid;
+  border-radius: 0.375rem;
+  padding: 0.75rem 1rem;
+  margin: 0.75rem 0;
+}
+[data-panel="info"] { background: var(--soft-blue); border-color: var(--text-blue); }
+[data-panel="success"] { background: var(--soft-green); border-color: var(--text-green); }
+[data-panel="warning"] { background: var(--soft-yellow); border-color: var(--text-yellow); }
+[data-panel="error"] { background: var(--soft-red); border-color: var(--text-red); }
+[data-panel="info"] .panel-icon { color: var(--text-blue); }
+[data-panel="success"] .panel-icon { color: var(--text-green); }
+[data-panel="warning"] .panel-icon { color: var(--text-yellow); }
+[data-panel="error"] .panel-icon { color: var(--text-red); }
+.panel-icon {
+  float: left;
+  margin-right: 0.5rem;
+  font-weight: 700;
+}
+.expand,
+[data-expand] {
+  border: 1px solid var(--color-line);
+  border-radius: 0.375rem;
+  padding: 0.5rem 1rem;
+  margin: 0.75rem 0;
+}
+.expand > summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+[data-expand]::before {
+  content: "▾ " attr(data-expand);
+  font-weight: 600;
+}
+[data-layout] {
+  display: grid;
+  gap: 1.25rem;
+  margin: 0.75rem 0;
+}
+@media (min-width: 640px) {
+  [data-layout="1-1"] { grid-template-columns: 1fr 1fr; }
+  [data-layout="1-2"] { grid-template-columns: 1fr 2fr; }
+  [data-layout="2-1"] { grid-template-columns: 2fr 1fr; }
+  [data-layout="1-1-1"] { grid-template-columns: 1fr 1fr 1fr; }
+}
+[data-column] {
+  min-width: 0;
+}
+.ProseMirror {
+  outline: none;
+}
+.ProseMirror [data-column],
+.ProseMirror [data-embed],
+.ProseMirror [data-diagram] {
+  border: 1px dashed var(--color-control);
+  border-radius: 0.25rem;
+  padding: 0.25rem;
+}
+.ProseMirror-selectednode {
+  outline: 2px solid var(--color-focus);
+}
+
+/* Tables (3.2). */
+.table-scroll,
+.tableWrapper {
+  overflow-x: auto;
+  margin: 0.75rem 0;
+}
+.page-content table {
+  border-collapse: collapse;
+}
+.page-content th,
+.page-content td {
+  border: 1px solid var(--color-line);
+  padding: 0.375rem 0.625rem;
+  text-align: left;
+  vertical-align: top;
+  position: relative;
+  min-width: 2.5rem;
+}
+.page-content th {
+  background: var(--color-sidebar);
+  font-weight: 600;
+}
+.selectedCell {
+  outline: 2px solid var(--color-focus);
+}
+.column-resize-handle {
+  position: absolute;
+  right: -2px;
+  top: 0;
+  bottom: 0;
+  width: 4px;
+  background: var(--color-accent);
+}
+.sort-button {
+  padding: 0 0.25rem;
+  color: var(--color-muted);
+}
+
+/* Code (3.3). */
+.code-block,
+.ProseMirror pre {
+  background: var(--color-sidebar);
+  border: 1px solid var(--color-line);
+  border-radius: 0.375rem;
+  padding: 0.75rem 1rem;
+  overflow-x: auto;
+  font-family: var(--font-mono);
+  font-size: 0.875rem;
+  line-height: 1.6;
+  white-space: pre;
+}
+.hljs-keyword, .hljs-selector-tag, .hljs-literal, .hljs-section { color: var(--text-purple); }
+.hljs-string, .hljs-attr, .hljs-addition { color: var(--text-green); }
+.hljs-number, .hljs-symbol, .hljs-deletion { color: var(--text-red); }
+.hljs-title, .hljs-name, .hljs-built_in, .hljs-type { color: var(--text-blue); }
+.hljs-comment, .hljs-quote, .hljs-meta { color: var(--color-muted); }
+
+/* Slash menu, mentions and emoji (3.7). */
+.suggest-menu {
+  position: fixed;
+  z-index: 40;
+  width: 18rem;
+  max-height: 16rem;
+  overflow: auto;
+  background: var(--color-raised);
+  border: 1px solid var(--color-line);
+  border-radius: 0.5rem;
+  box-shadow: 0 8px 24px rgb(0 0 0 / 0.16);
+  padding: 0.25rem;
+}
+.suggest-menu [role="option"] {
+  padding: 0.375rem 0.5rem;
+  border-radius: 0.25rem;
+  cursor: pointer;
+}
+.suggest-menu [aria-selected="true"] {
+  background: var(--color-accent-soft);
+}
+
+/* Media (3.5). */
+[data-media] {
+  position: relative;
+  width: fit-content;
+  max-width: 100%;
+  margin: 0.75rem auto;
+}
+[data-media][data-align="left"] { margin-left: 0; }
+[data-media][data-align="right"] { margin-right: 0; }
+[data-media] img,
+[data-media] video {
+  display: block;
+  max-width: 100%;
+  height: auto;
+}
+[data-media][style*="width"] img,
+[data-media] video {
+  width: 100%;
+}
+[data-media] figcaption {
+  text-align: center;
+  color: var(--color-muted);
+  font-size: 0.875rem;
+  margin-top: 0.25rem;
+}
+.ProseMirror [data-media] {
+  border: 1px dashed var(--color-control);
+  padding: 0.25rem;
+}
+.media-hint {
+  color: var(--color-warning);
+  font-size: 0.875rem;
+}
+.media-resize {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: 1.5rem;
+  height: 1.5rem;
+  background: var(--color-accent);
+  border-radius: 0.25rem 0 0 0;
+  cursor: ew-resize;
+  touch-action: none;
+}
+[data-media][data-align="right"] .media-resize {
+  right: auto;
+  left: 0;
+}
+.media-resize[hidden] {
+  display: none;
+}
+
+/* Comparing versions (5.2). */
+.comparison-tools {
+  position: sticky;
+  top: 3.5rem;
+  z-index: 10;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+  background: var(--color-canvas);
+  border-bottom: 1px solid var(--color-line);
+  padding: 0.5rem 0;
+}
+.comparison ins {
+  background: var(--soft-green);
+  text-decoration: underline;
+}
+.comparison del {
+  background: var(--soft-red);
+  text-decoration: line-through;
+}
+.comparison .change-block {
+  display: block;
+  border-left: 4px solid var(--text-green);
+  padding-left: 0.5rem;
+  margin: 0.5rem 0;
+}
+.comparison del.change-block {
+  border-left-color: var(--text-red);
+}
+/* The label says it, and long struck out text is hard to read. */
+.comparison ins.change-block,
+.comparison del.change-block {
+  text-decoration: none;
+}
+.change-formatted {
+  background: var(--soft-yellow);
+}
+.change-label {
+  display: inline-block;
+  border: 1px solid var(--color-control);
+  border-radius: 0.25rem;
+  background: var(--color-canvas);
+  color: var(--color-fg);
+  font-size: 0.75rem;
+  font-weight: 400;
+  padding: 0 0.25rem;
+  margin: 0 0.25rem;
+}
+.comparison [data-here] {
+  outline: 2px solid var(--color-focus);
+}
+.comparison[data-only="true"] > [data-same] {
+  display: none;
+}
+
+/* Inline comments (6.1). The editor marks open threads with these classes too. */
+.comment-mark {
+  background: var(--soft-yellow);
+  border-bottom: 2px solid var(--text-orange);
+  color: inherit;
+  cursor: pointer;
+}
+.comment-mark[data-active] {
+  background: color-mix(in srgb, var(--soft-yellow), var(--text-yellow) 25%);
+}
+.comment-thread[data-active] {
+  outline: 2px solid var(--text-orange);
+  outline-offset: 2px;
+}
+.comment-editor .ProseMirror {
+  min-height: 4rem;
+  border: 1px solid var(--color-control);
+  border-radius: 0.375rem;
+  background: var(--color-canvas);
+  padding: 0.5rem 0.75rem;
+}
+.comment-editor .ProseMirror:focus {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 1px;
+}
+.comment-editor .ProseMirror ul,
+.comment-body ul {
+  list-style: disc;
+  margin-left: 1.5rem;
+}
+.comment-editor .ProseMirror ol,
+.comment-body ol {
+  list-style: decimal;
+  margin-left: 1.5rem;
+}
+
+/* Printing a page from the browser (D16): the text only, on light paper. */
+@media print {
+  :root {
+    color-scheme: light !important;
+  }
+  .no-print,
+  [data-app-bar],
+  [data-sidebar],
+  .skip-link {
+    display: none !important;
+  }
+  main {
+    margin: 0 !important;
+    max-width: none !important;
+  }
+  pre,
+  table,
+  figure,
+  [data-panel] {
+    break-inside: avoid;
+  }
+}

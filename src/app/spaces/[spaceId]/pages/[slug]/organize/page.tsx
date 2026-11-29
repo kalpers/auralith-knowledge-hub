@@ -27,7 +27,7 @@ function Choice({
   return (
     <label className="block">
       {label}
-      <select name={name} className="mt-1 block border p-2">
+      <select name={name} className="mt-1 block rounded-md border border-control bg-canvas px-3 py-2">
         {empty !== undefined && <option value="">{empty}</option>}
         {options.map((option) => (
           <option key={option.id} value={option.id}>
@@ -60,7 +60,7 @@ export default async function OrganizePage({
   const id = <input type="hidden" name="pageId" value={page.id} />;
 
   return (
-    <Page title={`Move, copy or delete: ${page.title}`}>
+    <Page inSpace={await params} title={`Move, copy or delete: ${page.title}`}>
       <Link href={`/spaces/${page.spaceId}/pages/${encodeURIComponent(page.slug)}`}>
         {page.title}
       </Link>
@@ -109,7 +109,7 @@ export default async function OrganizePage({
                 label: space.sbuName ? `${space.name} (${space.sbuName})` : space.name,
               }))}
             />
-            <button className="border px-3 py-1">Choose space</button>
+            <button className="inline-flex min-h-9 cursor-pointer items-center justify-center gap-1.5 rounded-md border border-control bg-canvas px-3 py-1.5 text-sm font-medium hover:bg-hover disabled:opacity-50">Choose space</button>
           </form>
           {target && (
             <>

@@ -39,7 +39,7 @@ export default async function UserPage({ params }: { params: Promise<{ userId: s
 
   return (
     <Page title={user.name}>
-      <p className="flex gap-3 underline">
+      <p className="links flex flex-wrap gap-x-4 gap-y-1">
         <Link href="/admin/users">Users</Link>
         <Link href={`/people/${user.id}`}>Profile</Link>
       </p>

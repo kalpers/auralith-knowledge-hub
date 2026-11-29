@@ -29,9 +29,9 @@ export default async function RemovePage({
   const query = result.numbers.map((item) => `number=${item}`).join("&");
 
   return (
-    <Page title="Remove versions">
+    <Page inSpace={await params} title="Remove versions">
       <p>
-        <Link href={history} className="underline">
+        <Link href={history} className="text-link">
           History
         </Link>
       </p>
@@ -51,7 +51,7 @@ export default async function RemovePage({
           {deleteDiscarded ? "They will be deleted too." : "They will be kept."}{" "}
           <Link
             href={`${history}/remove?${query}${deleteDiscarded ? "" : "&drafts=1"}`}
-            className="underline"
+            className="text-link"
           >
             {deleteDiscarded ? "Keep discarded drafts" : "Delete discarded drafts too"}
           </Link>
@@ -65,7 +65,7 @@ export default async function RemovePage({
           <input key={item} type="hidden" name="number" value={item} />
         ))}
         {result.files.length > 0 && (
-          <fieldset className="border p-2">
+          <fieldset className="rounded-lg border border-line p-4">
             <legend>Files that only these versions use. Ticked ones are deleted too.</legend>
             {result.files.map((file) => (
               <label key={file.id} className="block break-all">
@@ -82,7 +82,7 @@ export default async function RemovePage({
         )}
         <label className="block">
           Reason
-          <select name="reason" required defaultValue="" className="mt-1 block border p-2">
+          <select name="reason" required defaultValue="" className="mt-1 block rounded-md border border-control bg-canvas px-3 py-2">
             <option value="" disabled>
               Choose
             </option>
@@ -93,9 +93,9 @@ export default async function RemovePage({
             ))}
           </select>
         </label>
-        <label className="block w-full max-w-sm">
+        <label className="block w-full max-w-md text-sm font-medium">
           Note for space admins (optional). Don&apos;t repeat what is being removed.
-          <textarea name="note" maxLength={500} className="mt-1 block w-full border p-2" />
+          <textarea name="note" maxLength={500} className="mt-1 block w-full rounded-md border border-control bg-canvas px-3 py-2" />
         </label>
         <label>
           <input type="checkbox" name="sure" required /> I understand that this can&apos;t be undone.

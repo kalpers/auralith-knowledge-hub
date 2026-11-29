@@ -13,7 +13,7 @@ export default async function SpaceCopyPage({ params }: { params: Promise<{ spac
   const { space, sbus } = await loadSpaceCopyPage(actor, pageId((await params).spaceId));
 
   return (
-    <Page title={`Copy ${space.name}`}>
+    <Page inSpace={await params} title={`Copy ${space.name}`}>
       <Link href={`/spaces/${space.id}`}>{space.name}</Link>
       <p className="my-4">
         The copy is a new space in the SBU you choose, holding the pages you can view now, with
@@ -25,7 +25,7 @@ export default async function SpaceCopyPage({ params }: { params: Promise<{ spac
         <input type="hidden" name="spaceId" value={space.id} />
         <label className="block">
           SBU
-          <select name="toSbuId" className="mt-1 block border p-2">
+          <select name="toSbuId" className="mt-1 block rounded-md border border-control bg-canvas px-3 py-2">
             {sbus.map((sbu) => (
               <option key={sbu.id} value={sbu.id}>
                 {sbu.name}

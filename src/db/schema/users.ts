@@ -27,6 +27,10 @@ export const users = pgTable(
     photoKey: uuid("photo_key"),
     photoKind: text("photo_kind"),
     photoChangedAt: timestamp("photo_changed_at", { withTimezone: true }),
+    // Light or dark mode, or the device's choice (Phase 16, D2).
+    appearance: text("appearance", { enum: ["system", "light", "dark"] })
+      .notNull()
+      .default("system"),
     version: integer("version").notNull().default(1),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true })
@@ -50,6 +54,7 @@ export const users = pgTable(
       "users_password_check",
       sql`${table.status} <> 'active' or ${table.passwordHash} is not null`,
     ),
+    check("users_appearance_check", sql`${table.appearance} in ('system', 'light', 'dark')`),
     check(
       "users_title_check",
       sql`${table.title} is null or char_length(${table.title}) between 1 and 100`,

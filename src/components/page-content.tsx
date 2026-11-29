@@ -22,6 +22,7 @@ import { EmbedFrame } from "./embed-frame";
 import { Media } from "./media";
 import { SortableTable, type SortableRow } from "./sortable-table";
 import { VerificationTag } from "./verification-tag";
+import { formatDay } from "@/components/dates";
 
 export type References = {
   links: Record<string, string>;
@@ -110,7 +111,7 @@ function InlineNode({ node, to }: { node: Inline; to: References }): ReactNode {
         result = <s>{result}</s>;
         break;
       case "code":
-        result = <code className="bg-gray-100 px-1">{result}</code>;
+        result = <code className="rounded bg-hover px-1">{result}</code>;
         break;
       case "textColor":
         result = <span data-text-color={mark.attrs.color}>{result}</span>;
@@ -120,7 +121,7 @@ function InlineNode({ node, to }: { node: Inline; to: References }): ReactNode {
         break;
       case "link":
         result = (
-          <a href={mark.attrs.href} rel="noopener noreferrer nofollow" className="underline">
+          <a href={mark.attrs.href} rel="noopener noreferrer nofollow" className="text-link">
             {result}
           </a>
         );
@@ -130,7 +131,7 @@ function InlineNode({ node, to }: { node: Inline; to: References }): ReactNode {
         const path = to.links[mark.attrs.pageId];
         if (path) {
           result = (
-            <Link href={path} className="underline">
+            <Link href={path} className="text-link">
               {result}
             </Link>
           );
@@ -277,7 +278,7 @@ function BlockNode({ node, to }: { node: Block; to: References }): ReactNode {
     case "paragraph":
       return (
         <p
-          className="my-2 min-h-4"
+          className="min-h-4"
           style={{ textAlign: node.attrs?.textAlign }}
           data-block={to.blockNumbers?.get(node)}
         >
@@ -289,7 +290,6 @@ function BlockNode({ node, to }: { node: Block; to: References }): ReactNode {
       const Heading = (["h2", "h3", "h4", "h5"] as const)[node.attrs.level - 1];
       return (
         <Heading
-          className="mt-4 font-semibold"
           id={to.headings?.find((heading) => heading.node === node)?.id}
           style={{ textAlign: node.attrs.textAlign }}
           data-block={to.blockNumbers?.get(node)}
@@ -406,14 +406,14 @@ function MacroFrame({ macro, children }: { macro: Macro; children: ReactNode }) 
   );
 }
 
-const day = (date: Date) => date.toISOString().slice(0, 10);
+const day = (date: Date) => formatDay(date);
 
 function ChildList({ pages }: { pages: ChildPage[] }) {
   return (
     <ul className="ml-6 list-disc">
       {pages.map((page) => (
         <li key={page.id}>
-          <Link href={page.path} className="underline">
+          <Link href={page.path} className="text-link">
             {page.title}
           </Link>
           <VerificationTag state={page.verification} />
@@ -430,7 +430,7 @@ function PageList({ pages, recent }: { pages: ListedPage[]; recent?: boolean }) 
     <ul className="ml-6 list-disc">
       {pages.map((page) => (
         <li key={page.id}>
-          <Link href={page.path} className="underline">
+          <Link href={page.path} className="text-link">
             {page.title}
           </Link>
           <VerificationTag state={page.verification} />{" "}
@@ -452,7 +452,7 @@ function TableOfContents({ headings, maxLevel }: { headings: readonly Heading[];
       <ul>
         {shown.map((heading) => (
           <li key={heading.id} style={{ marginLeft: `${(heading.level - 1) * 1.5}rem` }}>
-            <a href={`#${heading.id}`} className="underline">
+            <a href={`#${heading.id}`} className="text-link">
               {heading.text || "Untitled heading"}
             </a>
           </li>
@@ -468,7 +468,7 @@ function IncludedPage({ page, prefix }: { page: Included; prefix: string }) {
     <div className="included-page">
       <p>
         From{" "}
-        <Link href={page.path} className="underline">
+        <Link href={page.path} className="text-link">
           {page.title}
         </Link>
       </p>
@@ -502,7 +502,7 @@ function MacroBlock({ node, to }: { node: Macro; to: References }) {
         case "link":
           body = (
             <p>
-              <Link href={result.path} className="underline">
+              <Link href={result.path} className="text-link">
                 {result.title}
               </Link>
             </p>
@@ -538,7 +538,7 @@ function MacroBlock({ node, to }: { node: Macro; to: References }) {
           <ul className="ml-6 list-disc">
             {result.files.map((file) => (
               <li key={file.fileId}>
-                <a href={`${fileUrl(file)}?download`} className="break-all underline">
+                <a href={`${fileUrl(file)}?download`} className="break-all text-link">
                   {file.name}
                 </a>{" "}
                 <span>

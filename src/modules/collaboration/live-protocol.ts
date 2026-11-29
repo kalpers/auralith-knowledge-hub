@@ -34,24 +34,27 @@ export function initialsOf(name: string): string {
   return chosen.join("").toUpperCase() || "?";
 }
 
-/** Dark enough for white text. */
+/**
+ * Mid-tones that stand out at 3:1 against the light and dark backgrounds, so carets show in both
+ * modes. Their labels use black or white text, whichever reaches 4.5:1 (Phase 16, D14).
+ */
 export const EDITOR_COLORS = [
-  "#b42318",
-  "#175cd3",
-  "#027a48",
-  "#7a2e98",
-  "#93370d",
-  "#0b6478",
-  "#c11574",
-  "#3538cd",
-  "#4d5f0a",
-  "#6941c6",
-  "#9c2a10",
-  "#155e75",
-  "#854a0e",
-  "#1f5f3f",
-  "#a11043",
-  "#475467",
+  "#d92d20",
+  "#1f7ae0",
+  "#12935a",
+  "#a347c8",
+  "#c2620a",
+  "#0b8aa6",
+  "#d6338a",
+  "#5b5fe0",
+  "#6b8a0c",
+  "#8a63d2",
+  "#c4441c",
+  "#18879e",
+  "#a8740a",
+  "#2f8f5c",
+  "#d23f72",
+  "#6b7a8a",
 ] as const;
 
 /** The first color nobody has, or a repeat once all are taken. */

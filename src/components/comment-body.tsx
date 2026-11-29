@@ -23,11 +23,11 @@ function InlineNode({ node, to }: { node: CommentInline; to: Names }): ReactNode
         result = <s>{result}</s>;
         break;
       case "code":
-        result = <code className="bg-gray-100 px-1">{result}</code>;
+        result = <code className="rounded bg-hover px-1">{result}</code>;
         break;
       case "link":
         result = (
-          <a href={mark.attrs.href} rel="noopener noreferrer nofollow" className="underline">
+          <a href={mark.attrs.href} rel="noopener noreferrer nofollow" className="text-link">
             {result}
           </a>
         );
@@ -37,7 +37,7 @@ function InlineNode({ node, to }: { node: CommentInline; to: Names }): ReactNode
         const path = to.links[mark.attrs.pageId];
         if (path) {
           result = (
-            <Link href={path} className="underline">
+            <Link href={path} className="text-link">
               {result}
             </Link>
           );

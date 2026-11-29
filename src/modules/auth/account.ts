@@ -15,6 +15,8 @@ import { writeAuditEvent } from "@/modules/auditing/write-audit-event";
 import { requireUser, type Actor, type AuthorizedUser } from "@/modules/permissions/authorize";
 import { refreshNamed } from "@/modules/search/entries";
 
+import { photoPath } from "@/modules/organization/profiles";
+
 import { requestEmail } from "./account-events";
 import { cancelLinks } from "./account-links";
 import { hashPassword } from "./password-hash";
@@ -93,6 +95,10 @@ export async function getMyAccount(database: Database, actor: Actor | null) {
       .from(accountNotices)
       .where(and(eq(accountNotices.userId, user.id), isNull(accountNotices.dismissedAt)))
       .orderBy(asc(accountNotices.createdAt));
+    const [shown] = await tx
+      .select({ photoChangedAt: users.photoChangedAt, appearance: users.appearance })
+      .from(users)
+      .where(eq(users.id, user.id));
 
     return {
       id: user.id,
@@ -101,6 +107,8 @@ export async function getMyAccount(database: Database, actor: Actor | null) {
       hasTwoStep: user.hasTwoStep,
       mustSetUpTwoStep: user.mustSetUpTwoStep,
       permissions: [...user.permissions],
+      photo: shown?.photoChangedAt ? photoPath(user.id, shown.photoChangedAt) : null,
+      appearance: shown?.appearance ?? "system",
       unusedRecoveryCodes: codes.unused,
       notices,
       sessions: sessions.map((session) => ({
@@ -109,6 +117,35 @@ export async function getMyAccount(database: Database, actor: Actor | null) {
       })),
     };
   });
+}
+
+export const APPEARANCES = ["system", "light", "dark"] as const;
+export type Appearance = (typeof APPEARANCES)[number];
+
+/**
+ * Light or dark mode, or the device's choice (Phase 16, D2). A display choice, so not audited and
+ * without a version bump that would conflict with an admin's change to the account (D17).
+ */
+export async function setMyAppearance(
+  database: Database,
+  actor: Actor | null,
+  appearance: Appearance,
+): Promise<void> {
+  if (!APPEARANCES.includes(appearance)) throw new AppError("validation_failed");
+  await withTransaction(database, async (tx) => {
+    const user = await requireUser(tx, actor, { allowWithoutTwoStep: true });
+    await tx.update(users).set({ appearance }).where(eq(users.id, user.id));
+  });
+}
+
+/** The person's appearance, or the device's choice for anyone not signed in. Never throws for that. */
+export async function getMyAppearance(database: Database, actor: Actor | null): Promise<Appearance> {
+  if (!actor) return "system";
+  const [row] = await database
+    .select({ appearance: users.appearance })
+    .from(users)
+    .where(and(eq(users.id, actor.userId), eq(users.status, "active")));
+  return row?.appearance ?? "system";
 }
 
 export async function changeMyName(

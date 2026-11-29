@@ -127,6 +127,7 @@ test("a reader sees who published what and why, and reads an old version", async
   await publish(writer, "Plan", "The day moved");
 
   await reader.goto(pageUrl("plan"));
+  await reader.getByRole("button", { name: "More actions" }).click();
   await reader.getByRole("link", { name: "History" }).click();
   await expect(reader.getByRole("heading", { name: "History" })).toBeVisible();
   await expect(listed(reader, 2)).toContainText("(current)");

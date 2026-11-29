@@ -16,9 +16,9 @@ export default async function SharePagePage({
   const share = await loadSharePage(actor, pageId(spaceId), pageSlug(slug));
 
   return (
-    <Page title="Share">
+    <Page inSpace={await params} title="Share">
       <p>
-        <Link href={share.path} className="underline">
+        <Link href={share.path} className="text-link">
           {share.title}
         </Link>
       </p>

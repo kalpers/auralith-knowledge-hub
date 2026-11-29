@@ -43,8 +43,9 @@ async function createPage(page: Page, title: string, text: string) {
 
 /** Exports the open page with the choices given, and returns the file's name and bytes. */
 async function exportOpenPage(page: Page, options: { tree: boolean; format: "PDF" | "Markdown"; paper?: "A4" | "Letter" }) {
-  const menu = page.locator("details", { has: page.locator("summary", { hasText: "Export" }) });
-  if (!(await menu.evaluate((element) => (element as HTMLDetailsElement).open))) await menu.locator("summary").click();
+  // The page's Export button opens a dialog (Phase 16).
+  const dialog = page.getByRole("dialog", { name: "Export" });
+  if (!(await dialog.isVisible())) await page.getByRole("button", { name: "Export options" }).click();
   if (options.tree) await page.getByLabel("This page and the pages below it").check();
   else await page.getByLabel("This page", { exact: true }).check();
   await page.getByRole("combobox", { name: "Format" }).selectOption({ label: options.format });
@@ -105,7 +106,7 @@ test("a page tree is exported to Markdown and PDF, without pages the person can'
   // Members of the SBU can't export until a space admin lets them (D1a).
   await ian.goto(`${libraryUrl}/pages/guide`);
   await expect(ian.getByRole("heading", { name: "Guide", level: 1 })).toBeVisible();
-  await expect(ian.locator("summary", { hasText: "Export" })).toHaveCount(0);
+  await expect(ian.getByRole("button", { name: "Export options" })).toHaveCount(0);
 
   await ivy.goto(`${libraryUrl}/settings`);
   await ivy.getByLabel("Find a person by name or email").fill("ian.ie@");
@@ -178,5 +179,5 @@ test("an import with a file that can't be read is stopped in the preview", async
   ]);
   await ivy.getByRole("button", { name: "Preview" }).click();
   await expect(ivy.getByText("This file isn't UTF-8 text. Remove it to import the rest.")).toBeVisible();
-  await expect(ivy.getByRole("button", { name: "Import" })).toBeDisabled();
+  await expect(ivy.getByRole("button", { name: "Import", exact: true })).toBeDisabled();
 });
