@@ -1,6 +1,6 @@
 # Phase 16 Completion Report
 
-**Status: ready for owner review, 2026-11-29. Not committed.**
+**Status: approved by the owner, 2026-11-29. Committed in `a14940b`; GitHub Actions passed.**
 
 ## Summary
 
@@ -55,7 +55,7 @@ Node 26.13.0, PostgreSQL 17 (`postgres:17-alpine`), Windows 11, Chromium. New pa
 
 | Check | Result |
 |---|---|
-| `npm ci`, lint, typecheck, build | Lint, typecheck and build pass. `npm ci`: TBD |
+| `npm ci`, lint, typecheck, build | Lint, typecheck and build pass. `npm ci` not run locally; CI installs with it |
 | `npm audit --omit=dev` | 0 vulnerabilities |
 | Licenses of new packages | `lucide-react` ISC; `@axe-core/playwright` and `axe-core` MPL-2.0, test only |
 | `db:generate` | No changes |
@@ -65,7 +65,7 @@ Node 26.13.0, PostgreSQL 17 (`postgres:17-alpine`), Windows 11, Chromium. New pa
 | Rules broken on purpose | 3 breaks, all caught: a muted text color below 4.5:1 (4 unit tests failed), a sidebar listing every page of the space (8 page matrix tests failed), icon buttons without names (axe failed the page screen) |
 | Measured (D22), production build, 10,001 pages in 22 spaces, 1,050 restricted, medians of 7 | **Not met.** A page in the 500-page space: 506 ms and 171 KB (goals 300 ms and 200 KB). A page in a 1-page space: 422 ms and 82 KB. The 500-page space home: 228 ms and 165 KB. Before closed branches stopped being drawn, the page was 504 ms and 647 KB |
 | No Atlassian names, icons or copy | Searched `src` and `public`: only the existing paste converter for HTML copied from Confluence (3.8), which shows nothing |
-| CI | Not run; needs a push |
+| CI | GitHub Actions passed on `a14940b`, as reported by the owner |
 
 ## Tests executed
 
@@ -74,7 +74,7 @@ Node 26.13.0, PostgreSQL 17 (`postgres:17-alpine`), Windows 11, Chromium. New pa
 | Unit | 779 passed |
 | Integration | 4,687 passed, 1 skipped (real ClamAV) |
 | Browser, production build (CI mode) | 116 passed |
-| Browser, `next dev` | TBD |
+| Browser, `next dev` | Not completed; the run was stopped to free the ports for the owner's testing |
 
 ## Not tested
 
