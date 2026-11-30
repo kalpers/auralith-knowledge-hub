@@ -114,6 +114,7 @@ function Reactions(props: {
             </button>
           ))}
           <input
+            autoComplete="off"
             aria-label="Find an emoji"
             placeholder="Find an emoji"
             value={query}

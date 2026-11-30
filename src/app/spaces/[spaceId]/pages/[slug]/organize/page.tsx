@@ -100,7 +100,7 @@ export default async function OrganizePage({
       )}
       {spaces.length > 0 && (
         <Section title="Move or copy to another space">
-          <form method="get" className="flex flex-col items-start gap-3">
+          <form autoComplete="off" method="get" className="flex flex-col items-start gap-3">
             <Choice
               label="Space"
               name="to"

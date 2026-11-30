@@ -31,6 +31,7 @@ export function AuthorPicker({ chosen }: { chosen: { id: string; name: string } 
           <label className="block">
             Find a person by name
             <input
+              autoComplete="off"
               value={query}
               maxLength={100}
               onChange={(event) => setQuery(event.target.value)}

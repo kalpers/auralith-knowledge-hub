@@ -71,7 +71,7 @@ export function ExportMenu({ pageId, hasChildren }: { pageId: string; hasChildre
         <span className="hidden sm:inline">Export</span>
       </button>
       <dialog ref={dialog} aria-labelledby={titleId} className="mx-auto mt-[12vh] w-[calc(100%-2rem)] max-w-md border border-line p-0 shadow-2xl">
-        <form method="dialog" onSubmit={(event) => event.preventDefault()} className="p-6">
+        <form autoComplete="off" method="dialog" onSubmit={(event) => event.preventDefault()} className="p-6">
           <h2 id={titleId} className="text-lg font-semibold">
             Export
           </h2>

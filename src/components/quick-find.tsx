@@ -100,6 +100,7 @@ export function QuickFind() {
         <label className="block text-sm font-medium">
           Find a page or space
           <input
+            autoComplete="off"
             ref={input}
             role="combobox"
             aria-expanded="true"
@@ -145,7 +146,7 @@ export function QuickFind() {
             </li>
           ))}
         </ul>
-        <form method="dialog" className="mt-3 flex justify-end">
+        <form autoComplete="off" method="dialog" className="mt-3 flex justify-end">
           <button className={buttonClass("secondary")}>Close</button>
         </form>
         </div>

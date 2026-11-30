@@ -95,7 +95,7 @@ export default async function RemovePage({
         </label>
         <label className="block w-full max-w-md text-sm font-medium">
           Note for space admins (optional). Don&apos;t repeat what is being removed.
-          <textarea name="note" maxLength={500} className="mt-1 block w-full rounded-md border border-control bg-canvas px-3 py-2" />
+          <textarea autoComplete="off" name="note" maxLength={500} className="mt-1 block w-full rounded-md border border-control bg-canvas px-3 py-2" />
         </label>
         <label>
           <input type="checkbox" name="sure" required /> I understand that this can&apos;t be undone.

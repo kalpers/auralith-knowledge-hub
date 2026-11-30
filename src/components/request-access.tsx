@@ -21,7 +21,7 @@ export function RequestAccess() {
       <input type="hidden" name="slug" value={slug} />
       <label className="block">
         Note (optional)
-        <textarea name="note" maxLength={500} className="mt-1 block w-full rounded-md border border-control bg-canvas px-3 py-2" />
+        <textarea autoComplete="off" name="note" maxLength={500} className="mt-1 block w-full rounded-md border border-control bg-canvas px-3 py-2" />
       </label>
     </ActionForm>
   );

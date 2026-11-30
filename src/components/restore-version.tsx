@@ -80,6 +80,7 @@ export function RestoreVersion({ pageId, number }: { pageId: string; number: num
           <label className="my-2 block">
             What changed (optional)
             <input
+              autoComplete="off"
               value={note}
               maxLength={500}
               onChange={(event) => setNote(event.target.value)}

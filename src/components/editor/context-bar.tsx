@@ -125,6 +125,7 @@ export function ContextBar({ editor, pageId, names, infos, embedSites }: Props) 
       {part("diagram", "Diagram", (found) => (
         <div className="w-full">
           <textarea
+            autoComplete="off"
             aria-label="Diagram text"
             rows={8}
             maxLength={MAX_DIAGRAM}
@@ -202,6 +203,7 @@ export function ContextBar({ editor, pageId, names, infos, embedSites }: Props) 
 function Text(props: { label: string; value: string; max: number; onChange: (value: string) => void }) {
   return (
     <input
+      autoComplete="off"
       aria-label={props.label}
       placeholder={props.label}
       value={props.value}
@@ -278,6 +280,7 @@ function EmbedAddress({ value, onChange }: { value: string; onChange: (url: stri
   return (
     <>
       <input
+        autoComplete="off"
         aria-label="Embed address"
         value={text}
         maxLength={2000}
@@ -315,6 +318,7 @@ function TaskControls(props: {
         </>
       )}
       <input
+        autoComplete="off"
         aria-label="Assign to"
         placeholder="Name"
         value={query}
