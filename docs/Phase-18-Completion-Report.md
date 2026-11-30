@@ -1,6 +1,6 @@
 # Phase 18 Completion Report
 
-**Status: ready for owner review, 2026-11-30. Not committed.** Option A was built as chosen, except A2, which was tried and undone (see Differences). Four speed criteria of the load test (D7 a, c, d) are still missed on this machine. The decisions left for you are at the end.
+**Status: approved by the owner, 2026-11-30. Committed in `021a6a7` and `679781d`; GitHub Actions passed.** Option A was built as chosen, except A2, which was tried and undone (see Differences). Speed criteria D7 a, c and d are still missed on this machine; see Decisions for the owner.
 
 ## Summary
 
@@ -95,7 +95,7 @@ None. No schema file changed.
 | Browser tests, production build (`CI=1`) | 131 pass. After the hydration fix, the two changed files again: 16 pass |
 | Browser tests, `next dev` | 131 pass |
 | Rules broken on purpose | All 5 caught, see below |
-| CI | Not run (not pushed) |
+| CI | GitHub Actions passed on `679781d` |
 
 **Rules broken on purpose, all caught:**
 - The single-page scope ignoring the pages above: caught by `page-access.test.ts`.
@@ -173,7 +173,6 @@ The database gives way first; live editing barely uses it.
 
 ## Remaining
 
-- CI, after a push.
 - `CLAUDE.md`'s command list could add `npm run load:data` and `npm run load`. Left for the owner to edit.
 
 ## Files changed
