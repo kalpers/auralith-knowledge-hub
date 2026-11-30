@@ -12,7 +12,7 @@ export function Field({ label, hint, ...input }: { label: string; hint?: string 
   return (
     <label className="block w-full max-w-md text-sm font-medium">
       {label}
-      <input required {...input} className={`mt-1 text-base font-normal ${inputClass}`} />
+      <input autoComplete="off" required {...input} className={`mt-1 text-base font-normal ${inputClass}`} />
       {hint && <span className="mt-1 block font-normal text-muted">{hint}</span>}
     </label>
   );

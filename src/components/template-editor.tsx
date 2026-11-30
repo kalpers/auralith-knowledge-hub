@@ -113,6 +113,7 @@ export function TemplateEditor(props: Props) {
       <label className="block w-full max-w-md text-sm font-medium">
         Template name
         <input
+          autoComplete="off"
           value={name}
           maxLength={MAX_TEMPLATE_NAME}
           onChange={(event) => {
@@ -125,6 +126,7 @@ export function TemplateEditor(props: Props) {
       <label className="mt-2 block w-full max-w-sm">
         Description
         <input
+          autoComplete="off"
           value={description}
           maxLength={MAX_TEMPLATE_DESCRIPTION}
           onChange={(event) => {

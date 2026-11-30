@@ -43,7 +43,7 @@ export function SignInForm({ returnTo }: { returnTo: string }) {
   }
 
   return (
-    <form method="post" onSubmit={submit} className="flex flex-col items-start gap-3">
+    <form autoComplete="off" method="post" onSubmit={submit} className="flex flex-col items-start gap-3">
       <Field label="Email" name="email" type="email" autoComplete="username" readOnly={codeNeeded} />
       <Field
         label="Password"

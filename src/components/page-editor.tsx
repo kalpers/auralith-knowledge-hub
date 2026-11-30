@@ -185,6 +185,7 @@ export function PageEditor(props: Props) {
           <label className="block">
             <span className="sr-only">What changed (optional)</span>
             <input
+              autoComplete="off"
               value={note}
               maxLength={500}
               placeholder="What changed? (optional)"
@@ -351,6 +352,7 @@ function TitleInput({ text, disabled }: { text: Y.Text; disabled: boolean }) {
     <label className="block">
       <span className="sr-only">Title</span>
       <input
+        autoComplete="off"
         value={value}
         maxLength={MAX_TITLE}
         disabled={disabled}

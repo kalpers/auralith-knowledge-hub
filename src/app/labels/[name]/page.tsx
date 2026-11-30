@@ -23,7 +23,7 @@ export default async function LabelPage({
 
   return (
     <Page title={`Label: ${listed.name}`}>
-      <form method="get" className="flex flex-wrap items-end gap-3">
+      <form autoComplete="off" method="get" className="flex flex-wrap items-end gap-3">
         <label>
           SBU{" "}
           <select name="sbu" defaultValue={sbuId ?? ""} className="rounded-md border border-control bg-canvas px-2 py-1">

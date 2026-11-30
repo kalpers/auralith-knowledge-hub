@@ -112,6 +112,7 @@ export function CommentEditor(props: {
             Numbers
           </ToolButton>
           <input
+            autoComplete="off"
             aria-label={`${props.label} link address`}
             placeholder="https://"
             value={address}

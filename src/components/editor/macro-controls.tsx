@@ -119,6 +119,7 @@ function LabelsField({ labels, onChange }: { labels: string[]; onChange: (labels
   return (
     <>
       <input
+        autoComplete="off"
         aria-label="Labels"
         placeholder="Labels"
         value={text}
@@ -172,6 +173,7 @@ function IncludeChooser({ pageId, onChoose }: { pageId?: string; onChoose: (page
     <>
       <span role="status">{pageId ? `Shows ${chosen ?? "the chosen page"}` : "No page chosen"}</span>
       <input
+        autoComplete="off"
         aria-label="Page to include"
         placeholder="Page title"
         value={query}

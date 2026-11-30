@@ -85,7 +85,7 @@ export default async function VerifyPage({
                 ))}
               </fieldset>
             </ActionForm>
-            <form method="get" role="search" className="my-3 flex flex-col items-start gap-2">
+            <form autoComplete="off" method="get" role="search" className="my-3 flex flex-col items-start gap-2">
               <Field
                 label="Find another owner among people who can edit this page"
                 name="find"
@@ -102,6 +102,7 @@ export default async function VerifyPage({
               <label className="block w-full max-w-md text-sm font-medium">
                 Reason, shown on the page (optional)
                 <textarea
+                  autoComplete="off"
                   name="reason"
                   maxLength={MAX_OUTDATED_REASON}
                   defaultValue={verification.reason ?? ""}

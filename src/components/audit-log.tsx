@@ -44,7 +44,7 @@ export function AuditLog({
 
   return (
     <>
-      <form method="get" aria-label="Filter the audit log" className="mt-4 rounded-lg border border-line bg-sidebar p-4">
+      <form autoComplete="off" method="get" aria-label="Filter the audit log" className="mt-4 rounded-lg border border-line bg-sidebar p-4">
         <div className="grid gap-4 text-sm sm:grid-cols-2 lg:grid-cols-4">
           <label className={fieldClass}>
             From (UTC)

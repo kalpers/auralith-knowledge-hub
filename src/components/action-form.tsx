@@ -73,7 +73,7 @@ export function ActionForm({
 
   if (inline) {
     return (
-      <form action={run} className="inline-flex items-center">
+      <form autoComplete="off" action={run} className="inline-flex items-center">
         {children}
         {button}
         <span aria-live="polite" className="sr-only">
@@ -91,7 +91,7 @@ export function ActionForm({
   return (
     <div className="my-4">
       {!(done && hideWhenDone) && (
-        <form action={run} className="flex flex-col items-start gap-3">
+        <form autoComplete="off" action={run} className="flex flex-col items-start gap-3">
           {children}
           {button}
         </form>

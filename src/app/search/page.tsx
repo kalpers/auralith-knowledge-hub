@@ -100,11 +100,11 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
 
   return (
     <Page title="Search">
-      <form method="get" role="search" aria-label="Search with filters">
+      <form autoComplete="off" method="get" role="search" aria-label="Search with filters">
         <div className="flex flex-wrap items-end gap-2">
           <label className="block min-w-0 flex-1 text-sm font-medium">
             Words to find
-            <input name="q" defaultValue={input.query} maxLength={MAX_QUERY} className="mt-1 block w-full rounded-md border border-control bg-canvas px-3 py-2 text-base font-normal" />
+            <input autoComplete="off" name="q" defaultValue={input.query} maxLength={MAX_QUERY} className="mt-1 block w-full rounded-md border border-control bg-canvas px-3 py-2 text-base font-normal" />
           </label>
           <button className={buttonClass("primary", "h-[2.6rem]")}>Search</button>
         </div>
@@ -151,7 +151,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
         <AuthorPicker chosen={input.authorId && authorName ? { id: input.authorId, name: authorName } : null} />
         <label className="block font-medium">
           Labels, apart by spaces (pages with all of them)
-          <input name="label" defaultValue={input.labels.join(" ")} maxLength={500} className="mt-1 block w-full rounded-md border border-control bg-canvas px-2 py-1.5" />
+          <input autoComplete="off" name="label" defaultValue={input.labels.join(" ")} maxLength={500} className="mt-1 block w-full rounded-md border border-control bg-canvas px-2 py-1.5" />
         </label>
         <label className="block font-medium">
           Changed{" "}

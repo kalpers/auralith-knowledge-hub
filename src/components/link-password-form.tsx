@@ -38,7 +38,7 @@ export function LinkPasswordForm({ action }: { action: FormAction }) {
     );
   }
   return (
-    <form action={run} className="flex flex-col items-start gap-3">
+    <form autoComplete="off" action={run} className="flex flex-col items-start gap-3">
       <Field
         label="New password (at least 12 characters)"
         name="password"

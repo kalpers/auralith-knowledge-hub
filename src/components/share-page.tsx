@@ -89,7 +89,7 @@ export function SharePage(props: {
         Link to this page
         <input readOnly value={props.link} className="mt-1 block w-full rounded-md border border-control bg-canvas px-3 py-2" />
       </label>
-      <form
+      <form autoComplete="off"
         role="search"
         className="my-3 flex flex-col items-start gap-3"
         onSubmit={(event) => {
@@ -100,6 +100,7 @@ export function SharePage(props: {
         <label className="block w-full">
           Find a person or group by name
           <input
+            autoComplete="off"
             required
             value={query}
             minLength={2}
@@ -151,6 +152,7 @@ export function SharePage(props: {
           <label className="my-2 block">
             Note (optional)
             <textarea
+              autoComplete="off"
               value={note}
               maxLength={500}
               onChange={(event) => setNote(event.target.value)}

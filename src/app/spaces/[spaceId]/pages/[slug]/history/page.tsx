@@ -34,7 +34,7 @@ export default async function HistoryPage({
         <VerificationTag state={page.verification} />
       </p>
       {versions.length === 0 && <p>Nothing here has been published.</p>}
-      <form method="get" action={`${history}/compare`}>
+      <form autoComplete="off" method="get" action={`${history}/compare`}>
         <ul>
           {versions.map((version) => (
             <li

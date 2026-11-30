@@ -132,6 +132,7 @@ export function ImportForm(props: { spaceId: string; parentId: string | null; ma
                 <label className="block">
                   <span className="text-sm">{page.key}</span>
                   <input
+                    autoComplete="off"
                     value={titles[page.key] ?? ""}
                     maxLength={200}
                     aria-label={`Title for ${page.key}`}

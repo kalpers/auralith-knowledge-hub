@@ -73,8 +73,9 @@ export function AppBar({ account, unread, waiting }: { account: ShellAccount; un
         </div>
 
         <div className="ml-auto flex min-w-0 flex-1 items-center justify-end gap-2">
-          <form method="get" action="/search" role="search" className="relative hidden max-w-sm flex-1 md:flex">
+          <form autoComplete="off" method="get" action="/search" role="search" className="relative hidden max-w-sm flex-1 md:flex">
             <input
+              autoComplete="off"
               name="q"
               aria-label="Search"
               placeholder="Search"

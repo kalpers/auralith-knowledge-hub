@@ -171,6 +171,7 @@ export function Toolbar({ editor, tree, ownId }: { editor: Editor; tree: TreeNod
       </Group>
       <Group label="Links">
         <input
+          autoComplete="off"
           aria-label="Link address"
           placeholder="https://"
           value={address}
@@ -302,6 +303,7 @@ function EmojiPicker({ onChoose }: { onChoose: (character: string) => void }) {
   return (
     <>
       <input
+        autoComplete="off"
         aria-label="Search emoji"
         value={query}
         onChange={(event) => setQuery(event.target.value)}
@@ -323,6 +325,7 @@ function MarkdownForm({ onInsert }: { onInsert: (source: string) => void }) {
   return (
     <>
       <textarea
+        autoComplete="off"
         aria-label="Markdown"
         rows={10}
         cols={50}
