@@ -46,6 +46,7 @@ function screens(): Record<string, string> {
     "/": "/",
     "/account": "/account",
     "/account/notifications": "/account/notifications",
+    "/admin/audit": "/admin/audit",
     "/admin/groups": "/admin/groups",
     "/admin/settings": "/admin/settings",
     "/admin/spaces": "/admin/spaces",
@@ -63,6 +64,7 @@ function screens(): Record<string, string> {
     "/reset/complete": "/reset/complete",
     "/sbus": "/sbus",
     "/sbus/[sbuId]": `/sbus/${ids.sbuId}`,
+    "/sbus/[sbuId]/audit": `/sbus/${ids.sbuId}/audit`,
     "/sbus/[sbuId]/people/[userId]": `/sbus/${ids.sbuId}/people/${ids.userId}`,
     "/sbus/[sbuId]/templates": `/sbus/${ids.sbuId}/templates`,
     "/search": "/search?q=release",
@@ -109,6 +111,16 @@ async function expectAccessible(page: Page, label: string) {
   expect.soft(problems).toEqual([]);
 }
 
+/** Anything the Content Security Policy refused, on any screen (Phase 17 D15, D17). */
+const policyViolations: string[] = [];
+function watchPolicy(page: Page) {
+  page.on("console", (message) => {
+    if (/Content Security Policy|Refused to (execute|load|apply|connect|frame|create)/i.test(message.text())) {
+      policyViolations.push(`${page.url()}: ${message.text()}`);
+    }
+  });
+}
+
 /** Screenshots for the completion report (D21), only when a folder is given. */
 async function snap(page: Page, name: string, mode: "light" | "dark") {
   const folder = screenshotFolder();
@@ -123,6 +135,8 @@ test.beforeAll(async ({ browser }) => {
   person = await acceptAndSignIn(browser, /http\S+/.exec(output)![0], EMAIL);
   ids = JSON.parse(run("tests/helpers/sample-space.ts", EMAIL).trim());
   signedOut = await (await browser.newContext()).newPage();
+  watchPolicy(person);
+  watchPolicy(signedOut);
 });
 
 test("every screen is in the accessibility check", () => {
@@ -144,6 +158,8 @@ for (const mode of ["light", "dark"] as const) {
       await expectAccessible(page, `${route} (${mode})`);
       await snap(page, route.replace(/^\//, "").replace(/[[\]/]+/g, "_") || "home", mode);
     }
+    // The editor with live editing, a Mermaid diagram and every other screen ran with no refusal.
+    expect(policyViolations).toEqual([]);
   });
 }
 

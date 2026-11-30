@@ -4,6 +4,7 @@ import { z } from "zod";
 
 import { getDatabase } from "@/db";
 import { getCurrentActor } from "@/http/current-actor";
+import { limitRequest } from "@/http/rate-limits";
 import { AppError } from "@/infrastructure/errors/app-error";
 import { createRequestId, errorResponse } from "@/infrastructure/errors/error-response";
 import { getFileStorage } from "@/infrastructure/files/file-storage";
@@ -16,6 +17,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ user
   try {
     const actor = await getCurrentActor();
     requestId = actor?.requestId ?? requestId;
+    limitRequest(request.headers, actor);
     const { userId } = await params;
     const parsed = z.uuid().safeParse(userId);
     // A malformed address looks the same as a missing photo.

@@ -17,6 +17,7 @@ import { setRestriction } from "@/modules/pages/restrictions";
 import { trashPage } from "@/modules/pages/trash";
 import type { Actor } from "@/modules/permissions/authorize";
 
+import { ownerDb } from "../../helpers/owner-database";
 import { actorFor, createUser, enableTwoStep, setRequireTwoStep } from "../../helpers/accounts";
 import { connect, startServer, stopAll, type LiveClient } from "../../helpers/live";
 import { draftRow, key, makePage, pageRow, restrict } from "../../helpers/pages";
@@ -224,7 +225,7 @@ describe("an editor is disconnected at once when", () => {
 
 describe("without a notice", () => {
   const silently = (work: () => Promise<unknown>) =>
-    db().transaction(async (tx) => {
+    ownerDb().transaction(async (tx) => {
       // Triggers don't fire for this transaction's statements.
       await tx.execute(sql`set local session_replication_role = replica`);
       await tx.delete(spaceGrants).where(eq(spaceGrants.userId, userUnderTest.id));

@@ -10,6 +10,7 @@ import {
 } from "@/app/spaces/actions";
 import { ActionForm } from "@/components/action-form";
 import { Field, Section } from "@/components/fields";
+import { AuditLinks } from "@/components/audit-links";
 import { Page } from "@/components/signed-in-page";
 import { PeopleSearch } from "@/components/people-search";
 import { PermissionChoices, permissionLabel } from "@/components/permission-choices";
@@ -70,6 +71,7 @@ export default async function SpaceSettingsPage({
   return (
     <Page inSpace={await params} title={`${space.name}: settings`}>
       <Link href={`/spaces/${space.id}`}>{space.name}</Link>
+      <AuditLinks actor={actor} sbuId={space.sbuId} targetId={space.id} />
       {mayAdminister && (
         <Section title="Details">
           <ActionForm action={updateSpaceAction} submit="Save details">

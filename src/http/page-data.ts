@@ -18,6 +18,10 @@ import { listPageFiles } from "@/modules/files/files";
 import { listTrash } from "@/modules/pages/trash";
 import { getImportPlace } from "@/modules/import-export/imports";
 import { listEmbedSites } from "@/modules/organization/embed-sites";
+import { getTrashDays } from "@/modules/organization/retention";
+import { getAuditAccess, listAuditEvents, type AuditScope } from "@/modules/auditing/audit-log";
+import { decodeCursor, parseAuditFilter } from "@/modules/auditing/audit-rules";
+import { screenLimitWait } from "./rate-limits";
 import { getSettings } from "@/modules/organization/settings";
 import { getUser, listUsers } from "@/modules/organization/users";
 import { getProfile } from "@/modules/organization/profiles";
@@ -247,12 +251,18 @@ export const loadPageExtras = (actor: Actor, pageId: string) =>
 /** After a screen has loaded its data. Never stops it from showing (D19). */
 export const markVisited = (actor: Actor, target: Target) => recordVisit(getDatabase(), actor, target);
 
-export const loadSearchPage = (actor: Actor, input: SearchInput) =>
-  loadForPage(async () => ({
-    ...(await search(getDatabase(), actor, input)),
+export const loadSearchPage = async (actor: Actor, input: SearchInput) => {
+  // Phase 17 D11: 60 searches a minute per person.
+  const limitedFor = await screenLimitWait(actor, "search");
+  return loadForPage(async () => ({
+    ...(limitedFor > 0
+      ? { results: [] as Awaited<ReturnType<typeof search>>["results"], hasMore: false }
+      : await search(getDatabase(), actor, input)),
+    limitedFor,
     options: await getSearchOptions(getDatabase(), actor),
     authorName: input.authorId ? await authorName(getDatabase(), actor, input.authorId) : null,
   }));
+};
 
 export const loadLabelPage = (actor: Actor, input: Parameters<typeof listLabelPages>[2]) =>
   loadForPage(async () => ({
@@ -345,6 +355,7 @@ export const loadTrashPage = (actor: Actor, spaceId: string) =>
   loadForPage(async () => ({
     pages: await listTrash(getDatabase(), actor, spaceId),
     files: await listFileTrash(getDatabase(), actor, spaceId),
+    trashDays: await getTrashDays(getDatabase(), actor),
   }));
 
 export const loadRequestsPage = (actor: Actor, spaceId: string) =>
@@ -427,3 +438,26 @@ export const loadRemovalPage = (
       })),
     };
   });
+
+type AuditParams = Record<string, string | string[] | undefined>;
+
+/** The audit log for organization admins or one SBU's admins (13.7, Phase 17 D1 to D3). */
+export const loadAuditPage = (actor: Actor, scope: AuditScope, params: AuditParams) =>
+  loadForPage(async () => {
+    const parsed = parseAuditFilter((name) => pageText(params[name]) || undefined);
+    // An SBU's own log is already that SBU's.
+    const filter = scope.type === "sbu" ? { ...parsed, sbuId: undefined } : parsed;
+    const cursor =
+      decodeCursor(pageText(params.older), "older") ?? decodeCursor(pageText(params.newer), "newer");
+    const listing = await listAuditEvents(getDatabase(), actor, { scope, filter, cursor });
+    const sbus = scope.type === "organization" ? await listSbus(getDatabase(), actor) : undefined;
+    const names = {
+      actor: listing.entries.find((entry) => entry.actor.id === filter.actorUserId)?.actor.label,
+      target: listing.entries.find((entry) => entry.target.id === filter.targetId)?.target.label,
+    };
+    return { listing, filter, sbus, names };
+  });
+
+/** Where the viewer may read the audit log, for links on other screens (Phase 17 D3). */
+export const loadAuditAccess = (actor: Actor, spaceId?: string) =>
+  getAuditAccess(getDatabase(), actor, { spaceId });

@@ -9,6 +9,7 @@ import type postgres from "postgres";
 import { appUrl } from "@/config/runtime";
 import { createDedicatedClient, getDatabase } from "@/db";
 import { logger } from "@/infrastructure/logging/logger";
+import { enforceLimit, RateLimitedError, RateLimiter } from "@/infrastructure/rate-limit/rate-limit";
 import { requireLiveAccess } from "@/modules/collaboration/live-access";
 import { readDocument, readTitle } from "@/modules/collaboration/live-document";
 import { loadLiveDraft, storeLiveDraft, type DraftKey } from "@/modules/collaboration/live-drafts";
@@ -79,6 +80,7 @@ export class CollaborationServer {
   private readonly server: Server<Context>;
   private readonly drafts = new WeakMap<Document, OpenDraft>();
   private readonly limits: Limits;
+  private readonly rateLimiter = new RateLimiter();
   private listener: postgres.Sql | undefined;
   private timer: ReturnType<typeof setInterval> | undefined;
   private stopping = false;
@@ -172,6 +174,13 @@ export class CollaborationServer {
       ({ context }) => context.session?.actor.userId === actor.userId,
     );
     if (open.length >= this.limits.maxConnectionsPerUser) return refuse();
+    // 30 new connections a minute per person (Phase 17 D11). A refusal looks like any other.
+    try {
+      enforceLimit("live-connection", { userId: actor.userId }, this.rateLimiter);
+    } catch (error) {
+      if (error instanceof RateLimitedError) return refuse();
+      throw error;
+    }
 
     const checkedAt = this.changes;
     const user = await this.check(actor, key);

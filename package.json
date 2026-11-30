@@ -21,8 +21,12 @@
     "test:integration": "vitest run --project integration",
     "test:e2e": "playwright test",
     "db:generate": "drizzle-kit generate",
-    "db:migrate": "drizzle-kit migrate",
+    "db:migrate": "drizzle-kit migrate && tsx src/cli/db-roles.ts",
+    "db:roles": "tsx src/cli/db-roles.ts",
     "db:seed": "tsx src/db/seed.ts",
+    "backup": "tsx src/cli/backup.ts take",
+    "backup:verify": "tsx src/cli/backup.ts verify",
+    "backup:restore": "tsx src/cli/backup.ts restore",
     "search:reindex": "tsx src/cli/reindex-search.ts",
     "admin:create": "tsx src/cli/create-admin.ts",
     "admin:recover": "tsx src/cli/recover-admin.ts"

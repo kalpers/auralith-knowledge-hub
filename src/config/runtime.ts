@@ -1,6 +1,6 @@
 import path from "node:path";
 
-import { getEnv } from "./env";
+import { getEnv, isLoopbackUrl } from "./env";
 
 /** Auth.js reads its own address from NEXTAUTH_URL. It must match APP_BASE_URL. */
 export function configureAuthUrl(): void {
@@ -91,4 +91,25 @@ export function getScannerSettings(): { host: string; port: number } | undefined
 
 export function isScanningEnabled(): boolean {
   return getScannerSettings() !== undefined;
+}
+
+/** How many proxies in front of the web process to trust for the client's address (Phase 17 D13). */
+export function trustedProxyHops(): number {
+  return getEnv().TRUSTED_PROXY_HOPS;
+}
+
+/** Off only for browser tests on loopback (Phase 17 D14). */
+export function areRateLimitsOn(): boolean {
+  return getEnv().RATE_LIMITS === "on";
+}
+
+/** The address browsers use for live editing, as a CSP source (Phase 17 D15). */
+export function liveEditingOrigin(): string {
+  return new URL(getEnv().COLLAB_PUBLIC_URL).origin;
+}
+
+/** True when the site is reached somewhere other than this machine and no proxy is trusted. */
+export function clientAddressMayBeForged(): boolean {
+  const env = getEnv();
+  return env.TRUSTED_PROXY_HOPS === 0 && !isLoopbackUrl(env.APP_BASE_URL);
 }

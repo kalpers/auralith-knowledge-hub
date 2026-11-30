@@ -12,6 +12,7 @@ export const ERROR_CODES = {
   scanner_unavailable: { status: 503, message: "Files can't be checked for viruses now. Try again later." },
   storage_unavailable: { status: 503, message: "Files can't be reached now. Try again later." },
   unavailable: { status: 503, message: "Live editing can't be reached. Try again soon." },
+  rate_limited: { status: 429, message: "Too many requests. Wait a little, then try again." },
   internal_error: { status: 500, message: "Something went wrong." },
 } as const;
 

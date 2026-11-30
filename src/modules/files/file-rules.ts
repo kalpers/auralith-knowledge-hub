@@ -3,7 +3,6 @@ import { z } from "zod";
 export const MAX_FILE_NAME = 200;
 export const MAX_FILES_PER_PAGE = 500;
 export const MAX_UPLOADS_AT_ONCE = 5;
-export const FILE_TRASH_DAYS = 90;
 export const UNKNOWN_KIND = "application/octet-stream";
 export const TEXT_KIND = "text/plain";
 export const PDF_KIND = "application/pdf";

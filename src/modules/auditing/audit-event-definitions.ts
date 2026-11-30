@@ -24,6 +24,7 @@ export const auditEventDefinitions = {
   "organization.two-step-required": none,
   "organization.two-step-optional": none,
   "organization.file-limit-changed": z.strictObject({ megabytes: z.int() }),
+  "organization.trash-days-changed": z.strictObject({ days: z.int() }),
   "organization.search-language-changed": z.strictObject({ language: z.enum(["english", "simple"]) }),
   "organization.embed-site-added": z.strictObject({ siteId: z.uuid() }),
   "organization.embed-site-removed": z.strictObject({ siteId: z.uuid() }),
@@ -170,6 +171,12 @@ export const auditEventDefinitions = {
   "files.version-removed": z.strictObject({ pageId: z.uuid(), number: z.int() }),
   "files.purged": z.strictObject({ pageId: z.uuid() }),
   "files.refused-infected": none,
+  // Which filters were set, never their values (Phase 17 D4).
+  "auditing.exported": z.strictObject({
+    rows: z.int(),
+    filters: z.array(z.enum(["from", "to", "kind", "actor", "target", "sbu"])),
+    scope: z.enum(["organization", "sbu"]),
+  }),
   "spaces.access-changed": z.strictObject({
     principalType: z.enum(["user", "group", "sbu", "everyone"]),
     principalId: z.uuid().nullable(),

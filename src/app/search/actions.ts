@@ -22,7 +22,7 @@ export async function quickFindAction(input: unknown) {
   return runAction(async (actor) => ({
     message: "",
     quick: await quickFind(getDatabase(), actor, typed.parse(input)),
-  }));
+  }), {}, { person: "search" });
 }
 
 export async function findAuthorsAction(input: unknown) {

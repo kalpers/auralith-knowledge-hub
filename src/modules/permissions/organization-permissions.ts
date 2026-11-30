@@ -8,6 +8,7 @@ export const ORGANIZATION_PERMISSIONS = [
   "users.manage",
   "templates.manage",
   "spaces.manage",
+  "audit.view",
 ] as const;
 
 export type OrganizationPermission = (typeof ORGANIZATION_PERMISSIONS)[number];

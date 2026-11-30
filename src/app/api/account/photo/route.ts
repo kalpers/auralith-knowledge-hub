@@ -1,5 +1,6 @@
 import { getDatabase } from "@/db";
 import { getCurrentActor } from "@/http/current-actor";
+import { limitRequest } from "@/http/rate-limits";
 import { assertSameOrigin } from "@/http/request-origin";
 import { AppError } from "@/infrastructure/errors/app-error";
 import { createRequestId, errorResponse } from "@/infrastructure/errors/error-response";
@@ -14,6 +15,7 @@ export async function POST(request: Request) {
     assertSameOrigin(request.headers);
     const actor = await getCurrentActor();
     requestId = actor?.requestId ?? requestId;
+    limitRequest(request.headers, actor, { person: "upload" });
     if (Number(request.headers.get("content-length") ?? 0) > MAX_PHOTO_BYTES) throw new AppError("too_large");
     const photo = await setMyPhoto(
       getDatabase(),

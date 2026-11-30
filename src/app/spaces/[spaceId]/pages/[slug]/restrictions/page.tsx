@@ -6,6 +6,7 @@ import {
 } from "@/app/spaces/[spaceId]/pages/actions";
 import { ActionForm } from "@/components/action-form";
 import { Section } from "@/components/fields";
+import { AuditLinks } from "@/components/audit-links";
 import { Page } from "@/components/signed-in-page";
 import { PeopleSearch } from "@/components/people-search";
 import { requirePageAccount } from "@/http/current-actor";
@@ -74,6 +75,7 @@ export default async function RestrictionsPage({
       <Link href={`/spaces/${page.spaceId}/pages/${encodeURIComponent(page.slug)}`}>
         {page.title}
       </Link>
+      <AuditLinks actor={actor} spaceId={page.spaceId} targetId={page.id} />
       <p>Restrictions never give access to someone who can&apos;t open the space.</p>
       <PeopleSearch query={find} />
       {form("view", "Who can view", "Applies to this page and every page below it.")}

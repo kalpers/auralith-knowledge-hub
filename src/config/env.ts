@@ -34,15 +34,32 @@ function isServedFolder(directory: string): boolean {
   );
 }
 
+export function isLoopbackUrl(value: string): boolean {
+  return ["localhost", "127.0.0.1", "[::1]"].includes(new URL(value).hostname);
+}
+
 const envSchema = z.object({
   NODE_ENV: z
     .enum(["development", "test", "production"], {
       error: "must be one of development, test, production",
     })
     .default("development"),
+  // The runtime role (Phase 17 D18): no DDL, and audit rows can only be read and added.
   DATABASE_URL: postgresUrl,
-  // Only test tooling reads this.
+  // The role that owns the schema. Only migrations, db:roles, seeds and backups read it.
+  MIGRATION_DATABASE_URL: z.preprocess((value) => (value === "" ? undefined : value), postgresUrl.optional()),
+  // Only test tooling reads these.
   TEST_DATABASE_URL: postgresUrl.optional(),
+  TEST_MIGRATION_DATABASE_URL: postgresUrl.optional(),
+  // How many proxies in front of the web process add to X-Forwarded-For (Phase 17 D13).
+  TRUSTED_PROXY_HOPS: z.preprocess(
+    (value) => (value === "" ? undefined : value),
+    z.coerce.number({ error: "must be a whole number from 0 to 5" }).int({ error: "must be a whole number from 0 to 5" }).min(0, { error: "must be a whole number from 0 to 5" }).max(5, { error: "must be a whole number from 0 to 5" }).default(0),
+  ),
+  // Only browser tests turn limits off, and only on loopback (Phase 17 D14).
+  RATE_LIMITS: z.preprocess((value) => (value === "" ? undefined : value), z.enum(["on", "off"], { error: "must be on or off" }).default("on")),
+  // Where pg_dump and pg_restore are, if not on PATH (Phase 17 D24).
+  POSTGRES_BIN_DIR: optionalText,
   APP_BASE_URL: httpUrl,
   COLLAB_HOST: z.string().min(1, { error: "must not be empty" }).default("127.0.0.1"),
   COLLAB_PORT: z.coerce
@@ -103,6 +120,9 @@ const envSchema = z.object({
       path: ["COLLAB_PUBLIC_URL"],
       message: "must be wss:// when APP_BASE_URL is https://",
     });
+  }
+  if (value.RATE_LIMITS === "off" && !isLoopbackUrl(value.APP_BASE_URL)) {
+    needed("RATE_LIMITS", "may be off only when APP_BASE_URL is on loopback");
   }
   if (value.SMTP_HOST && !value.SMTP_FROM) {
     context.addIssue({ code: "custom", path: ["SMTP_FROM"], message: "must be set with SMTP_HOST" });

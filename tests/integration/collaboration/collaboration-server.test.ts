@@ -26,6 +26,7 @@ import { createPage, publishPage } from "@/modules/pages/pages";
 import { purgePage, restorePage, trashPage } from "@/modules/pages/trash";
 import type { Actor } from "@/modules/permissions/authorize";
 
+import { ownerDb } from "../../helpers/owner-database";
 import { actorFor, auditOf, createUser } from "../../helpers/accounts";
 import { connect, LiveClient, startServer, stopAll } from "../../helpers/live";
 import { draftRow, edit, key, makePage, pageRow, publish } from "../../helpers/pages";
@@ -378,16 +379,16 @@ describe("storing", () => {
         logged.push(values.map((value) => (value instanceof Error ? `${value.message} ${value.stack}` : String(value))).join(" "));
       });
     }
-    await db().execute(sql`create function refuse_store() returns trigger language plpgsql as $$ begin raise exception 'no storing: %', new.title; end $$`);
-    await db().execute(sql`create trigger refuse_store before update on page_drafts for each row execute function refuse_store()`);
+    await ownerDb().execute(sql`create function refuse_store() returns trigger language plpgsql as $$ begin raise exception 'no storing: %', new.title; end $$`);
+    await ownerDb().execute(sql`create trigger refuse_store before update on page_drafts for each row execute function refuse_store()`);
     const client = await open(editor).catch(() => undefined);
     try {
       expect(client).toBeUndefined();
     } finally {
-      await db().execute(sql`drop trigger refuse_store on page_drafts`);
+      await ownerDb().execute(sql`drop trigger refuse_store on page_drafts`);
     }
     const working = await open(editor);
-    await db().execute(sql`create trigger refuse_store before update on page_drafts for each row execute function refuse_store()`);
+    await ownerDb().execute(sql`create trigger refuse_store before update on page_drafts for each row execute function refuse_store()`);
     try {
       working.document.getText(TITLE_FIELD).insert(0, "TOPSECRET ");
       working.type("SECRETWORDS");
@@ -397,8 +398,8 @@ describe("storing", () => {
       // Still in memory with nobody connected.
       expect((await open(other)).json).toContain("SECRETWORDS");
     } finally {
-      await db().execute(sql`drop trigger refuse_store on page_drafts`);
-      await db().execute(sql`drop function refuse_store()`);
+      await ownerDb().execute(sql`drop trigger refuse_store on page_drafts`);
+      await ownerDb().execute(sql`drop function refuse_store()`);
     }
     await stored("SECRETWORDS");
     expect((await draftRow(pageId)).editorUserIds).toEqual([editorUser.id]);

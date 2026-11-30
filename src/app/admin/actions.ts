@@ -23,6 +23,7 @@ import {
   unlockUser,
   updateUser,
 } from "@/modules/organization/users";
+import { TRASH_DAYS } from "@/modules/organization/retention";
 import type { Actor } from "@/modules/permissions/authorize";
 import { deleteSpace } from "@/modules/spaces/space-admin";
 
@@ -168,6 +169,7 @@ export async function updateSettingsAction(_previous: ActionState, form: FormDat
         name: nameInput.parse(text(form, "name")),
         requireTwoStep: text(form, "requireTwoStep") === "on",
         maxFileMegabytes: z.coerce.number().int().min(1).max(500).parse(text(form, "maxFileMegabytes")),
+        trashDays: z.coerce.number().int().min(TRASH_DAYS.min).max(TRASH_DAYS.max).parse(text(form, "trashDays")),
         expectedVersion: version.parse(text(form, "version")),
       });
       refresh();

@@ -39,7 +39,7 @@ export async function addPageCommentAction(input: unknown) {
     const { threadId } = await addPageComment(getDatabase(), actor, pageCommentInput.parse(input));
     refresh();
     return { message: "Comment added.", threadId };
-  }, tooMany);
+  }, tooMany, { person: "comment" });
 }
 
 const inlineInput = z.object({
@@ -60,7 +60,7 @@ export async function startInlineThreadAction(input: unknown) {
     const { threadId } = await startInlineThread(getDatabase(), actor, inlineInput.parse(input));
     refresh();
     return { message: "Comment added.", threadId };
-  }, tooMany);
+  }, tooMany, { person: "comment" });
 }
 
 const replyInput = z.object({ threadId: z.uuid(), body: bodyInput, key: keyInput });
@@ -70,7 +70,7 @@ export async function replyAction(input: unknown) {
     await replyToThread(getDatabase(), actor, replyInput.parse(input));
     refresh();
     return { message: "Reply added." };
-  }, { ...tooMany, not_found: "This thread is no longer here." });
+  }, { ...tooMany, not_found: "This thread is no longer here." }, { person: "comment" });
 }
 
 const editInput = z.object({ commentId: z.uuid(), body: bodyInput, expectedVersion: z.int() });
@@ -80,7 +80,7 @@ export async function editCommentAction(input: unknown) {
     await editComment(getDatabase(), actor, editInput.parse(input));
     refresh();
     return { message: "Comment saved." };
-  }, { ...changed, validation_failed: "Not saved. Check the comment isn't empty or too long." });
+  }, { ...changed, validation_failed: "Not saved. Check the comment isn't empty or too long." }, { person: "comment" });
 }
 
 const deleteInput = z.object({ commentId: z.uuid(), expectedVersion: z.int() });

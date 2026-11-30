@@ -8,6 +8,7 @@ import {
 } from "@/app/sbus/actions";
 import { ActionForm } from "@/components/action-form";
 import { Field, Section } from "@/components/fields";
+import { AuditLinks } from "@/components/audit-links";
 import { Page } from "@/components/signed-in-page";
 import { PeopleSearch } from "@/components/people-search";
 import { requirePageAccount } from "@/http/current-actor";
@@ -36,6 +37,7 @@ export default async function GroupPage({
       ) : (
         <Link href="/admin/groups">Organization groups</Link>
       )}
+      <AuditLinks actor={actor} sbuId={group.sbuId} targetId={group.id} />
       <Section title="Members">
         <ul>
           {group.members.map((member) => (

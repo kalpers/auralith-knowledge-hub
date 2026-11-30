@@ -17,6 +17,7 @@ import {
 import { ActionForm } from "@/components/action-form";
 import { DeliveryChoice } from "@/components/delivery-choice";
 import { Field, Section } from "@/components/fields";
+import { AuditLinks } from "@/components/audit-links";
 import { Page } from "@/components/signed-in-page";
 import { isEmailEnabled } from "@/config/runtime";
 import type { FormAction } from "@/http/action-state";
@@ -43,6 +44,7 @@ export default async function UserPage({ params }: { params: Promise<{ userId: s
         <Link href="/admin/users">Users</Link>
         <Link href={`/people/${user.id}`}>Profile</Link>
       </p>
+      <AuditLinks actor={actor} targetId={user.id} byPerson />
       <p>
         Status: {user.status}
         {user.isAdmin ? ", admin" : ""}

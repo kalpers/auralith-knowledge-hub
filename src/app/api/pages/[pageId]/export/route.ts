@@ -2,6 +2,7 @@ import { Readable } from "node:stream";
 
 import { getDatabase } from "@/db";
 import { getCurrentActor } from "@/http/current-actor";
+import { limitRequest } from "@/http/rate-limits";
 import { importExportError } from "@/http/import-export";
 import { assertSameOrigin } from "@/http/request-origin";
 import { createRequestId } from "@/infrastructure/errors/error-response";
@@ -16,6 +17,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ pag
     assertSameOrigin(request.headers);
     const actor = await getCurrentActor();
     requestId = actor?.requestId ?? requestId;
+    limitRequest(request.headers, actor, { person: "export" });
     const input = exportInput.parse({ ...(await request.json().catch(() => ({}))), pageId: (await params).pageId });
     const result = await exportPages(getDatabase(), getFileStorage(), actor, input);
     return new Response(Readable.toWeb(Readable.from(result.body)) as ReadableStream, {

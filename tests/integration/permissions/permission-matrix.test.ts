@@ -155,6 +155,7 @@ const operations: Record<string, { level: Level; run: (actor: Actor | null) => P
         name: "Name",
         requireTwoStep: false,
         maxFileMegabytes: 100,
+        trashDays: 90,
         expectedVersion: 0,
       }),
   },

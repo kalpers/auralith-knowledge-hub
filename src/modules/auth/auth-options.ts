@@ -2,10 +2,12 @@ import type { NextAuthOptions } from "next-auth";
 import CredentialsProvider from "next-auth/providers/credentials";
 import { z } from "zod";
 
-import { configureAuthUrl, isSecureSite } from "@/config/runtime";
+import { configureAuthUrl, isSecureSite, trustedProxyHops } from "@/config/runtime";
 import { getDatabase } from "@/db";
 import { createRequestId } from "@/infrastructure/errors/error-response";
 import { logger } from "@/infrastructure/logging/logger";
+import { enforceLimit, RateLimitedError } from "@/infrastructure/rate-limit/rate-limit";
+import { addressFrom } from "@/infrastructure/rate-limit/client-address";
 
 import { endMySession } from "./account";
 import { deriveKey } from "./secrets";
@@ -13,6 +15,7 @@ import { resolveSession, SESSION_MAX_DAYS } from "./sessions";
 import { signIn } from "./sign-in";
 
 export const CODE_NEEDED = "code_needed";
+export const SIGN_IN_LIMITED = "rate_limited";
 
 const credentialsSchema = z.object({
   email: z.string().min(1).max(254),
@@ -48,8 +51,8 @@ export function createAuthOptions(): NextAuthOptions {
       // Auth.js passes messages and metadata that could hold anything.
       error: (_code, metadata) => {
         const error = metadata instanceof Error ? metadata : metadata.error;
-        // Asking for a code is not a fault.
-        if (!(error instanceof Error && error.message === CODE_NEEDED)) {
+        // Asking for a code, or refusing for too many attempts, is not a fault.
+        if (!(error instanceof Error && [CODE_NEEDED, SIGN_IN_LIMITED].includes(error.message))) {
           logger.error("Sign-in library error", { error });
         }
       },
@@ -59,7 +62,17 @@ export function createAuthOptions(): NextAuthOptions {
     providers: [
       CredentialsProvider({
         credentials: { email: {}, password: {}, code: {} },
-        async authorize(credentials) {
+        async authorize(credentials, request) {
+          // Per network address, before any work (Phase 17 D11). Account lockout still applies.
+          const forwarded = request?.headers?.["x-forwarded-for"];
+          try {
+            enforceLimit("sign-in", {
+              address: addressFrom(typeof forwarded === "string" ? forwarded : null, trustedProxyHops()),
+            });
+          } catch (error) {
+            if (error instanceof RateLimitedError) throw new Error(SIGN_IN_LIMITED);
+            throw error;
+          }
           const input = credentialsSchema.safeParse(credentials);
           if (!input.success) return null;
           const result = await signIn(getDatabase(), {

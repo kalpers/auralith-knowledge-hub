@@ -113,7 +113,7 @@ export async function sharePageAction(input: unknown) {
     {
       not_found: "Not shared. The page, or someone you chose, is no longer available.",
       validation_failed: `Choose up to ${MAX_SHARED_WITH} people or groups, and a note of up to 500 characters.`,
-    },
+    }, { person: "share" },
   );
 }
 
@@ -128,6 +128,6 @@ export async function requestAccessForAction(input: unknown) {
       });
       return { message: "Asked." };
     },
-    { conflict: "You have too many open requests. Wait until some are answered." },
+    { conflict: "You have too many open requests. Wait until some are answered." }, { person: "share" },
   );
 }

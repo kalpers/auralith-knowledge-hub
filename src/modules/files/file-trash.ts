@@ -4,6 +4,7 @@ import type { Database } from "@/db";
 import { files, pages, users } from "@/db/schema";
 import { AppError } from "@/infrastructure/errors/app-error";
 import { withTransaction, type Transaction } from "@/infrastructure/transactions/with-transaction";
+import { pastTrashPeriod } from "@/modules/organization/retention";
 import type { Actor } from "@/modules/permissions/authorize";
 import type { FileRow } from "@/modules/permissions/file-access";
 import { pageAccess, type PageRow } from "@/modules/permissions/page-access";
@@ -11,7 +12,7 @@ import { requireSpacePermission } from "@/modules/permissions/space-access";
 import { refreshFileEntry } from "@/modules/search/entries";
 
 import { auditFile } from "./file-audit";
-import { FILE_TRASH_DAYS, fileNameKey } from "./file-rules";
+import { fileNameKey } from "./file-rules";
 import { assertRoomForFile, findByName, purgeFileRows } from "./page-files";
 
 const PURGE_BATCH = 50;
@@ -125,7 +126,7 @@ export async function purgeFile(
 export async function purgeOldFiles(database: Database): Promise<number> {
   const old = and(
     isNotNull(files.trashedAt),
-    sql`${files.trashedAt} < clock_timestamp() - make_interval(days => ${FILE_TRASH_DAYS})`,
+    pastTrashPeriod(files.trashedAt, files.organizationId),
   );
   const due = await database
     .select({ id: files.id, pageId: files.pageId })

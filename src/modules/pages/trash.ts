@@ -20,6 +20,7 @@ import { updateVersioned } from "@/infrastructure/transactions/update-versioned"
 import { withTransaction, type Transaction } from "@/infrastructure/transactions/with-transaction";
 import { deleteComments } from "@/modules/comments/page-changes";
 import { purgeFilesOfPage } from "@/modules/files/page-files";
+import { pastTrashPeriod } from "@/modules/organization/retention";
 import type { Actor } from "@/modules/permissions/authorize";
 import { blockedPages, requirePagePermission, type PageRow } from "@/modules/permissions/page-access";
 import { requireSpacePermission } from "@/modules/permissions/space-access";
@@ -32,7 +33,6 @@ import { deletePageTasks } from "./tasks";
 import { assertSlugFree, slugify, takeSlug } from "./titles";
 import { ancestorIds, nextPosition } from "./tree";
 
-export const TRASH_DAYS = 90;
 const PURGE_BATCH = 50;
 
 /**
@@ -227,7 +227,7 @@ export async function purgePage(
 export async function purgeOldTrash(database: Database): Promise<number> {
   const old = and(
     isNotNull(pages.trashedAt),
-    sql`${pages.trashedAt} < clock_timestamp() - make_interval(days => ${TRASH_DAYS})`,
+    pastTrashPeriod(pages.trashedAt, pages.organizationId),
   );
   const due = await database
     .select({ id: pages.id })

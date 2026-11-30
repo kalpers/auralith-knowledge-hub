@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from "next";
+import { connection } from "next/server";
 import type { ReactNode } from "react";
 
 import { PRODUCT_NAME } from "@/config/product";
@@ -22,6 +23,8 @@ export const viewport: Viewport = {
  * nothing runs before the page draws.
  */
 export default async function RootLayout({ children }: { children: ReactNode }) {
+  // Every screen renders on request, so each gets its own script nonce (Phase 17 D15).
+  await connection();
   const appearance = await loadAppearance();
   return (
     <html lang="en" data-theme={appearance}>

@@ -35,6 +35,7 @@ const ADMIN = [
   { href: "/admin/templates", label: "Organization templates", permission: "templates.manage" },
   { href: "/admin/spaces", label: "Archived spaces", permission: "spaces.manage" },
   { href: "/admin/settings", label: "Organization settings", permission: "organization.manage-settings" },
+  { href: "/admin/audit", label: "Audit log", permission: "audit.view" },
 ];
 
 const barLink = "rounded-md px-2.5 py-1.5 text-sm font-medium text-fg hover:bg-hover";

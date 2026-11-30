@@ -4,7 +4,14 @@ type LogFields = {
   event?: string;
   eventId?: string;
   error?: unknown;
+  /** A rate limit's name, the person and the network address it applied to (Phase 17 D12). */
+  limit?: string;
+  userId?: string;
+  address?: string;
 };
+
+const ADDRESS = /^[0-9A-Fa-f:.]{1,45}$/;
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
 const SAFE_TOKEN = /^[A-Za-z0-9_]{1,100}$/;
 const FRAME = /^\s+at .+:\d+:\d+\)?$/;
@@ -47,8 +54,8 @@ export function describeError(error: unknown, depth = 0): Record<string, unknown
 }
 
 /** One JSON line. Only these fields are written, whatever else the caller passes. */
-export function formatLogLine(level: "info" | "error", message: string, fields: LogFields): string {
-  const { requestId, port, event, eventId, error } = fields;
+export function formatLogLine(level: "info" | "warn" | "error", message: string, fields: LogFields): string {
+  const { requestId, port, event, eventId, error, limit, userId, address } = fields;
   return JSON.stringify({
     time: new Date().toISOString(),
     level,
@@ -57,6 +64,10 @@ export function formatLogLine(level: "info" | "error", message: string, fields: 
     port,
     event,
     eventId,
+    limit: safeToken(limit?.replaceAll("-", "_")),
+    userId: userId && UUID.test(userId) ? userId : undefined,
+    // Only something shaped like an IP address, never whatever a header held.
+    address: address === undefined ? undefined : ADDRESS.test(address) ? address : "unreadable",
     error: error === undefined ? undefined : describeError(error),
   });
 }
@@ -65,6 +76,8 @@ export function formatLogLine(level: "info" | "error", message: string, fields: 
 export const logger = {
   info: (message: string, fields: LogFields = {}) =>
     console.log(formatLogLine("info", message, fields)),
+  warn: (message: string, fields: LogFields = {}) =>
+    console.warn(formatLogLine("warn", message, fields)),
   error: (message: string, fields: LogFields = {}) =>
     console.error(formatLogLine("error", message, fields)),
 };

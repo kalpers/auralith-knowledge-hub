@@ -4,9 +4,11 @@ import path from "node:path";
 import type { Readable } from "node:stream";
 
 import { CreateBucketCommand, S3Client } from "@aws-sdk/client-s3";
+import { and, eq, sql } from "drizzle-orm";
 
 import { testS3Settings } from "../../src/config/tooling-env";
 import { getDatabase } from "../../src/db";
+import { outboxEvents } from "../../src/db/schema";
 import { DiskStorage } from "../../src/infrastructure/files/disk-storage";
 import type { FileStorageService } from "../../src/infrastructure/files/file-storage";
 import { S3Storage } from "../../src/infrastructure/files/s3-storage";
@@ -56,4 +58,14 @@ export async function upload(
     body: body ?? parts(value),
     ...rest,
   });
+}
+
+/** Brings released bytes' removal forward from a day away to now (Phase 17 C3). */
+export async function makeReleasesDue(): Promise<number> {
+  const due = await getDatabase()
+    .update(outboxEvents)
+    .set({ availableAt: sql`clock_timestamp()` })
+    .where(and(eq(outboxEvents.event, "files.object-released"), eq(outboxEvents.status, "pending")))
+    .returning({ id: outboxEvents.id });
+  return due.length;
 }

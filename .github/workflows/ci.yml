@@ -16,12 +16,12 @@ jobs:
         image: postgres:17-alpine
         env:
           POSTGRES_DB: scribehall
-          POSTGRES_USER: scribehall_app
+          POSTGRES_USER: scribehall_owner
           POSTGRES_PASSWORD: ci_only_password
         ports:
           - 5433:5432
         options: >-
-          --health-cmd "pg_isready -U scribehall_app -d scribehall"
+          --health-cmd "pg_isready -U scribehall_owner -d scribehall"
           --health-interval 5s
           --health-timeout 5s
           --health-retries 10
@@ -30,8 +30,11 @@ jobs:
       APP_SECRET: Y2ktb25seS1zZWNyZXQtbm90LXVzZWQtYW55d2hlcmUtZWxzZQ==
       FILE_DIRECTORY: .local/files
       APP_BASE_URL: http://127.0.0.1:3100
-      DATABASE_URL: postgresql://scribehall_app:ci_only_password@127.0.0.1:5433/scribehall
-      TEST_DATABASE_URL: postgresql://scribehall_app:ci_only_password@127.0.0.1:5433/scribehall_test
+      # Phase 17 D18: the owner runs migrations and backups; everything else is the runtime role.
+      MIGRATION_DATABASE_URL: postgresql://scribehall_owner:ci_only_password@127.0.0.1:5433/scribehall
+      DATABASE_URL: postgresql://scribehall_runtime:ci_runtime_password@127.0.0.1:5433/scribehall
+      TEST_DATABASE_URL: postgresql://scribehall_runtime:ci_runtime_password@127.0.0.1:5433/scribehall_test
+      TEST_MIGRATION_DATABASE_URL: postgresql://scribehall_owner:ci_only_password@127.0.0.1:5433/scribehall_test
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -58,6 +61,14 @@ jobs:
           -e ROOT_ACCESS_KEY=scribehall -e ROOT_SECRET_KEY=local_test_only
           versity/versitygw:v1.11.0 --port :7070 --health /health --quiet posix /tmp
           && curl --retry 20 --retry-all-errors --retry-delay 1 -sf http://127.0.0.1:7071/health
+      - name: PostgreSQL 17 client tools for backup tests
+        run: |
+          sudo install -d /usr/share/postgresql-common/pgdg
+          sudo curl -fsSo /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc https://www.postgresql.org/media/keys/ACCC4CF8.asc
+          echo "deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc] https://apt.postgresql.org/pub/repos/apt $(lsb_release -cs)-pgdg main" | sudo tee /etc/apt/sources.list.d/pgdg.list
+          sudo apt-get update -q
+          sudo apt-get install -yq postgresql-client-17
+          echo "POSTGRES_BIN_DIR=/usr/lib/postgresql/17/bin" >> "$GITHUB_ENV"
       - run: npm run test:unit
       - run: npm run test:integration
       - run: npm run build

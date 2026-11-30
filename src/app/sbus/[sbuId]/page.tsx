@@ -18,10 +18,16 @@ import { requirePageAccount } from "@/http/current-actor";
 import { loadSbuPage, pageId } from "@/http/page-data";
 
 export default async function SbuPage({ params }: { params: Promise<{ sbuId: string }> }) {
-  const { actor } = await requirePageAccount();
+  const { actor, account } = await requirePageAccount();
   const { sbu, members, groups, spaces } = await loadSbuPage(actor, pageId((await params).sbuId));
   const may = new Set<string>(sbu.permissions);
   const id = <input type="hidden" name="sbuId" value={sbu.id} />;
+  // Phase 17 D3: SBU admins see their SBU's log; organization admins the whole log, filtered.
+  const auditLink = may.has("sbu.view-audit")
+    ? `/sbus/${sbu.id}/audit`
+    : account.permissions.includes("audit.view")
+      ? `/admin/audit?sbu=${sbu.id}`
+      : undefined;
 
   return (
     <Page title={sbu.name}>
@@ -29,6 +35,11 @@ export default async function SbuPage({ params }: { params: Promise<{ sbuId: str
       {may.has("sbu.manage-templates") && (
         <p className="text-link">
           <Link href={`/sbus/${sbu.id}/templates`}>Templates for this SBU</Link>
+        </p>
+      )}
+      {auditLink && (
+        <p className="text-link">
+          <Link href={auditLink}>Audit log for this SBU</Link>
         </p>
       )}
       <Section title="Spaces">

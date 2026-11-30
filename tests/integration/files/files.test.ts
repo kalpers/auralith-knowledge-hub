@@ -22,8 +22,9 @@ import { copyPage, getPage } from "@/modules/pages/pages";
 import { purgePage, restorePage, trashPage } from "@/modules/pages/trash";
 import type { Actor } from "@/modules/permissions/authorize";
 
+import { ownerDb } from "../../helpers/owner-database";
 import { actorFor, auditOf, createUser } from "../../helpers/accounts";
-import { parts, readAll, testDisk, testS3, upload } from "../../helpers/files";
+import { makeReleasesDue, parts, readAll, testDisk, testS3, upload } from "../../helpers/files";
 import { draftRow, key, makePage, pageRow, publish, restrict, write } from "../../helpers/pages";
 import { GIF, HTML, PNG, SVG } from "../../helpers/sample-files";
 import { createSbuRow, createSpaceRow, grant } from "../../helpers/spaces";
@@ -78,7 +79,9 @@ const objectOf = async (fileId: string, number = 1) =>
 const open = (actor: Actor | null, fileId: string, number = 1) =>
   openFile(db(), actor, { fileId, number });
 const deliver = (to: FileStorageService = storage) =>
-  dispatchOutbox(db(), fileEventDefinitions, createFileHandlers(to), { events: ["files.object-released"] });
+  makeReleasesDue().then(() =>
+    dispatchOutbox(db(), fileEventDefinitions, createFileHandlers(to), { events: ["files.object-released"] }),
+  );
 const stored = (objectKey: string) =>
   storage.read(objectKey).then(
     async (stream) => (await readAll(stream)).toString(),
@@ -497,6 +500,14 @@ describe("copies", () => {
     expect(await stored(shared.key)).toBe("three");
     await trashPage(db(), editor, { pageId: id, expectedVersion: (await pageRow(id)).version });
     await purgePage(db(), admin, { spaceId, pageId: copy.id });
+    // Phase 17 C3: kept for a day, so a backup running now still finds them.
+    await dispatchOutbox(db(), fileEventDefinitions, createFileHandlers(storage), { events: ["files.object-released"] });
+    expect(await stored(shared.key)).toBe("three");
+    const [held] = await db()
+      .select({ wait: sql<number>`extract(epoch from ${outboxEvents.availableAt} - clock_timestamp())::int` })
+      .from(outboxEvents)
+      .where(and(eq(outboxEvents.event, "files.object-released"), eq(outboxEvents.status, "pending")));
+    expect(held.wait).toBeGreaterThan(24 * 60 * 60 - 60);
     await deliver();
     expect(await stored(shared.key)).toBeUndefined();
   });
@@ -715,11 +726,11 @@ describe("the database", () => {
   it("rolls everything back when a step fails", async () => {
     const before = await upload(storage, editor, page.id, "a", { name: "a" });
     // Makes the transaction that attaches the file fail.
-    await db().execute(sql`alter table stored_objects add constraint test_refuse check (size <> 7) not valid`);
+    await ownerDb().execute(sql`alter table stored_objects add constraint test_refuse check (size <> 7) not valid`);
     try {
       await expect(upload(storage, editor, page.id, "1234567", { name: "a" })).rejects.toThrow();
     } finally {
-      await db().execute(sql`alter table stored_objects drop constraint test_refuse`);
+      await ownerDb().execute(sql`alter table stored_objects drop constraint test_refuse`);
     }
     expect((await fileRow(before.fileId)).newestVersion).toBe(1);
     expect(await auditOf(before.fileId)).toEqual(["files.added"]);
@@ -730,7 +741,7 @@ it("the size limit is changed by organization admins, and audited", async () => 
   const boss = await actorFor(await createUser({ admin: true }));
   const [organization] = await db().select().from(organizations);
   const { name, requireTwoStep, version } = organization;
-  await updateSettings(db(), boss, { name, requireTwoStep, maxFileMegabytes: 250, expectedVersion: version });
+  await updateSettings(db(), boss, { name, requireTwoStep, maxFileMegabytes: 250, trashDays: 90, expectedVersion: version });
   expect((await listPageFiles(db(), reader, page.id)).maxFileMegabytes).toBe(250);
   expect(await auditOf(organization.id)).toContain("organization.file-limit-changed");
   await db().update(organizations).set({ maxFileMegabytes: 100 });

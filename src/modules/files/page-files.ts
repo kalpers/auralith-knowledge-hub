@@ -10,7 +10,7 @@ import type { PagePermission } from "@/modules/permissions/page-access";
 import { deleteFileEntry, refreshFileEntry } from "@/modules/search/entries";
 
 import { auditFile } from "./file-audit";
-import { fileEventDefinitions } from "./file-events";
+import { fileEventDefinitions, RELEASE_DELAY_SECONDS } from "./file-events";
 import { fileNameKey, MAX_FILES_PER_PAGE, numberedName } from "./file-rules";
 import { fileKey, type FileReference, type FileView, type ShownFile } from "./file-views";
 
@@ -311,6 +311,7 @@ export async function releaseObjects(tx: Transaction, objectIds: string[]): Prom
       organizationId: object.organizationId,
       event: "files.object-released",
       payload: { key: object.key },
+      delaySeconds: RELEASE_DELAY_SECONDS,
     });
   }
   return released;

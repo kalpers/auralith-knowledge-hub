@@ -1,11 +1,12 @@
 import { randomUUID } from "node:crypto";
 
 import { sql, type SQL } from "drizzle-orm";
-import { beforeAll, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
 
 import { getDatabase } from "@/db";
 import { auditEvents, organizations, outboxEvents } from "@/db/schema";
 
+import { ownerDb } from "../../helpers/owner-database";
 import { getTestOrganizationId } from "../../helpers/organization";
 
 let organizationId: string;
@@ -75,10 +76,44 @@ it.each<[string, SQL]>([
   ["delete", sql`delete from audit_events`],
   ["truncate", sql`truncate audit_events`],
   ["cascading truncate", sql`truncate organizations cascade`],
-])("refuses %s of audit rows", async (_name, statement) => {
+])("the triggers refuse %s of audit rows, even for the owner", async (_name, statement) => {
   const rows = () => getDatabase().select().from(auditEvents);
   const before = await rows();
   expect(before.length).toBeGreaterThan(0);
-  expect((await failure(getDatabase().execute(statement))).code).toBe("23001");
+  expect((await failure(ownerDb().execute(statement))).code).toBe("23001");
   expect(await rows()).toEqual(before);
+});
+
+// Phase 17 D18, D20: the role both processes use.
+describe("the runtime role", () => {
+  it.each<[string, SQL]>([
+    ["update audit rows", sql`update audit_events set event = 'changed'`],
+    ["delete audit rows", sql`delete from audit_events`],
+    ["truncate audit rows", sql`truncate audit_events`],
+    ["truncate other tables", sql`truncate outbox_events`],
+    ["switch off the audit triggers", sql`alter table audit_events disable trigger user`],
+    ["drop a trigger", sql`drop trigger audit_events_append_only_row on audit_events`],
+    ["create a table", sql`create table intruder (id int)`],
+    ["create a function", sql`create function intruder() returns int language sql as 'select 1'`],
+    ["skip triggers", sql`set session_replication_role = replica`],
+    ["read migration bookkeeping", sql`select * from drizzle.__drizzle_migrations`],
+  ])("can't %s", async (_name, statement) => {
+    const rows = () => getDatabase().select().from(auditEvents);
+    const before = await rows();
+    expect((await failure(getDatabase().execute(statement))).code).toBe("42501");
+    expect(await rows()).toEqual(before);
+  });
+
+  it("can read and add audit rows", async () => {
+    await audit({});
+    expect((await getDatabase().select().from(auditEvents)).length).toBeGreaterThan(1);
+  });
+
+  it("is not a superuser and owns nothing", async () => {
+    const [role] = await getDatabase().execute<{ superuser: boolean; owned: number }>(sql`
+      select rolsuper as superuser,
+        (select count(*)::int from pg_class c where c.relowner = r.oid) as owned
+      from pg_roles r where rolname = current_user`);
+    expect(role).toEqual({ superuser: false, owned: 0 });
+  });
 });

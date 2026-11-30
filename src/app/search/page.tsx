@@ -18,7 +18,8 @@ import {
   type VerificationFilter,
 } from "@/modules/search/search-rules";
 import { formatDay } from "@/components/dates";
-import { Empty, buttonClass } from "@/components/fields";
+import { Empty, Notice, buttonClass } from "@/components/fields";
+import { waitText } from "@/http/rate-limits";
 
 type Params = Record<string, string | string[] | undefined>;
 
@@ -82,7 +83,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
   const { actor } = await requirePageAccount();
   const params = await searchParams;
   const input = read(params);
-  const { results, hasMore, options, authorName } = await loadSearchPage(actor, input);
+  const { results, hasMore, options, authorName, limitedFor } = await loadSearchPage(actor, input);
   const screenLink = (screen: number) => {
     const next = new URLSearchParams();
     for (const [name, value] of Object.entries(params)) for (const item of all(value)) next.append(name, item);
@@ -107,6 +108,9 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
           </label>
           <button className={buttonClass("primary", "h-[2.6rem]")}>Search</button>
         </div>
+        {limitedFor > 0 && (
+          <Notice kind="warning">Too many searches in a short time. Try again {waitText(limitedFor)}.</Notice>
+        )}
         <p className="mt-1 text-sm text-muted">
           Put a phrase in &quot;quotes&quot;, use <code>or</code> between choices, and <code>-word</code> to leave a word out.
         </p>

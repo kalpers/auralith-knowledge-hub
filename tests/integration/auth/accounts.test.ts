@@ -357,6 +357,7 @@ describe("administration", () => {
     const save = async () =>
       updateSettings(getDatabase(), admin, {
         maxFileMegabytes: 100,
+        trashDays: 90,
         name: "Renamed organization",
         requireTwoStep: true,
         expectedVersion: (await getSettings(getDatabase(), admin)).version,

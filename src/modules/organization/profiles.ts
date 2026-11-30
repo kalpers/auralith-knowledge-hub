@@ -14,7 +14,7 @@ import { withTransaction, type Transaction } from "@/infrastructure/transactions
 import type { AuditEventName } from "@/modules/auditing/audit-event-definitions";
 import { writeAuditEvent } from "@/modules/auditing/write-audit-event";
 import { detectKind } from "@/modules/files/detect-kind";
-import { fileEventDefinitions } from "@/modules/files/file-events";
+import { fileEventDefinitions, RELEASE_DELAY_SECONDS } from "@/modules/files/file-events";
 import { pagePath } from "@/modules/pages/page-path";
 import { requirePermission, requireUser, type Actor, type AuthorizedUser } from "@/modules/permissions/authorize";
 import { pageFilterIn } from "@/modules/permissions/page-access";
@@ -50,6 +50,7 @@ async function releasePhoto(tx: Transaction, organizationId: string, key: string
     organizationId,
     event: "files.object-released",
     payload: { key },
+    delaySeconds: RELEASE_DELAY_SECONDS,
   });
 }
 

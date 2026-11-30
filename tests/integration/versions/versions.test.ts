@@ -43,8 +43,9 @@ import { previewRemoval, removeVersions } from "@/modules/versions/removal";
 import { previewRestore, restoreVersion } from "@/modules/versions/restore";
 import { compareVersions, getVersion, listVersions } from "@/modules/versions/versions";
 
+import { ownerDb } from "../../helpers/owner-database";
 import { actorFor, auditOf, createUser } from "../../helpers/accounts";
-import { testDisk, upload } from "../../helpers/files";
+import { makeReleasesDue, testDisk, upload } from "../../helpers/files";
 import { connect, startServer, stopAll } from "../../helpers/live";
 import { contentOf, draftRow, edit, key, makePage, pageRow, publish, restrict, write } from "../../helpers/pages";
 import { createSbuRow, createSpaceRow, grant } from "../../helpers/spaces";
@@ -196,9 +197,9 @@ describe("history", () => {
 
   it("is kept however old it is (5.6)", async () => {
     await publishText("two");
-    await db().execute(sql`alter table page_versions disable trigger user`);
+    await ownerDb().execute(sql`alter table page_versions disable trigger user`);
     await db().update(pageVersions).set({ createdAt: new Date("2001-01-01") }).where(eq(pageVersions.pageId, page.id));
-    await db().execute(sql`alter table page_versions enable trigger user`);
+    await ownerDb().execute(sql`alter table page_versions enable trigger user`);
     await purgeOldTrash(db());
     await deleteOldDiscardedDrafts(db());
     await purgeOldFiles(db());
@@ -300,13 +301,13 @@ describe("restoring", () => {
 
   it("leaves nothing behind when it fails", async () => {
     await publishText("two");
-    await db().execute(sql`create function refuse_audit() returns trigger language plpgsql as $$ begin if new.event = 'pages.version-restored' then raise exception 'no'; end if; return new; end $$`);
-    await db().execute(sql`create trigger refuse_audit before insert on audit_events for each row execute function refuse_audit()`);
+    await ownerDb().execute(sql`create function refuse_audit() returns trigger language plpgsql as $$ begin if new.event = 'pages.version-restored' then raise exception 'no'; end if; return new; end $$`);
+    await ownerDb().execute(sql`create trigger refuse_audit before insert on audit_events for each row execute function refuse_audit()`);
     try {
       await expect(restore(1)).rejects.toThrow();
     } finally {
-      await db().execute(sql`drop trigger refuse_audit on audit_events`);
-      await db().execute(sql`drop function refuse_audit()`);
+      await ownerDb().execute(sql`drop trigger refuse_audit on audit_events`);
+      await ownerDb().execute(sql`drop function refuse_audit()`);
     }
     expect(await numbers(reader)).toEqual([2, 1]);
     expect((await draftRow(page.id)).generation).toBe(1);
@@ -324,9 +325,9 @@ describe("restoring", () => {
   it.each([1, 2])("writes schema version %i content as today's", async (schemaVersion) => {
     await publishText("two");
     const old = { type: "doc", content: [{ type: "orderedList", content: [{ type: "listItem", content: [{ type: "paragraph", content: [{ type: "text", text: "from long ago" }] }] }] }] };
-    await db().execute(sql`alter table page_versions disable trigger user`);
+    await ownerDb().execute(sql`alter table page_versions disable trigger user`);
     await db().update(pageVersions).set({ content: old, schemaVersion }).where(and(eq(pageVersions.pageId, page.id), eq(pageVersions.number, 1)));
-    await db().execute(sql`alter table page_versions enable trigger user`);
+    await ownerDb().execute(sql`alter table page_versions enable trigger user`);
     await restore(1);
     const rows = await versionRows();
     expect(rows[2]).toMatchObject({ schemaVersion: SCHEMA_VERSION });
@@ -571,13 +572,13 @@ describe("removing versions", () => {
     await publish(editor, page.id);
     await publishText("three");
     const fileVersionIds = (await preview([2])).files.map(({ id }) => id);
-    await db().execute(sql`create function refuse_audit() returns trigger language plpgsql as $$ begin if new.event = 'files.version-removed' then raise exception 'no'; end if; return new; end $$`);
-    await db().execute(sql`create trigger refuse_audit before insert on audit_events for each row execute function refuse_audit()`);
+    await ownerDb().execute(sql`create function refuse_audit() returns trigger language plpgsql as $$ begin if new.event = 'files.version-removed' then raise exception 'no'; end if; return new; end $$`);
+    await ownerDb().execute(sql`create trigger refuse_audit before insert on audit_events for each row execute function refuse_audit()`);
     try {
       await expect(remove([2], { fileVersionIds })).rejects.toThrow();
     } finally {
-      await db().execute(sql`drop trigger refuse_audit on audit_events`);
-      await db().execute(sql`drop function refuse_audit()`);
+      await ownerDb().execute(sql`drop trigger refuse_audit on audit_events`);
+      await ownerDb().execute(sql`drop function refuse_audit()`);
     }
     expect((await versionRows()).map(({ number }) => number)).toEqual([1, 2, 3]);
     await openFile(db(), reader, { fileId: file.fileId, number: 1 });
@@ -625,7 +626,10 @@ describe("files and removal", () => {
         .innerJoin(storedObjects, eq(storedObjects.id, fileVersions.storedObjectId))
         .where(and(eq(fileVersions.fileId, fileId), eq(fileVersions.number, number)))
     )[0].key;
-  const dispatch = () => dispatchOutbox(db(), fileEventDefinitions, createFileHandlers(storage), { events: ["files.object-released"] });
+  const dispatch = () =>
+    makeReleasesDue().then(() =>
+      dispatchOutbox(db(), fileEventDefinitions, createFileHandlers(storage), { events: ["files.object-released"] }),
+    );
   const isStored = (objectKey: string) =>
     storage.read(objectKey).then(
       (stream) => {
@@ -699,9 +703,9 @@ describe("files and removal", () => {
 
   it("is suggested unless it was added in the file list, or that isn't known", async () => {
     const [drawn, shared, unknown] = [await add("drawn"), await add("shared", "list"), await add("unknown")];
-    await db().execute(sql`alter table file_versions disable trigger user`);
+    await ownerDb().execute(sql`alter table file_versions disable trigger user`);
     await db().update(fileVersions).set({ addedIn: null }).where(eq(fileVersions.fileId, unknown.fileId));
-    await db().execute(sql`alter table file_versions enable trigger user`);
+    await ownerDb().execute(sql`alter table file_versions enable trigger user`);
     await publishFilesShown(drawn, shared, unknown);
     await publishFilesShown();
     const { files: found } = await preview([2]);
@@ -750,9 +754,9 @@ describe("files and removal", () => {
     const [row] = await db().select().from(fileVersions).where(eq(fileVersions.fileId, file.fileId));
     expect(await codeOf(remove([1], { fileVersionIds: [row.id] }))).toBe("conflict");
     // Not even when a version names one, which publishing refuses.
-    await db().execute(sql`alter table page_versions disable trigger user`);
+    await ownerDb().execute(sql`alter table page_versions disable trigger user`);
     await db().update(pageVersions).set({ content: media(file) }).where(and(eq(pageVersions.pageId, page.id), eq(pageVersions.number, 1)));
-    await db().execute(sql`alter table page_versions enable trigger user`);
+    await ownerDb().execute(sql`alter table page_versions enable trigger user`);
     expect(await offered([1])).toEqual([]);
     expect(await codeOf(remove([1], { fileVersionIds: [row.id] }))).toBe("conflict");
     await openFile(db(), reader, file);
@@ -791,8 +795,9 @@ describe("the database refuses", () => {
     await refused(db().delete(pageVersions).where(and(ofPage, eq(pageVersions.number, 2))));
     await refused(db().update(removedPageVersions).set({ note: null, reason: "other" }).where(removed));
     await refused(db().delete(removedPageVersions).where(removed));
-    await refused(db().execute(sql`truncate removed_page_versions`));
-    await refused(db().execute(sql`truncate page_versions`));
+    // As the owner, so the trigger is what refuses. The runtime role may not truncate at all.
+    await refused(ownerDb().execute(sql`truncate removed_page_versions`));
+    await refused(ownerDb().execute(sql`truncate page_versions`));
   });
 
   it("removing the current version, even when recorded", async () => {

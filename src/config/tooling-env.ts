@@ -1,3 +1,5 @@
+import path from "node:path";
+
 import { loadEnvConfig } from "@next/env";
 
 import { getEnv, parseEnv } from "./env";
@@ -30,6 +32,37 @@ export function requireTestDatabaseUrl(): string {
   return url;
 }
 
+/**
+ * The owner's URL for the test database, used to recreate it, migrate it and inject faults in
+ * tests. The same database as TEST_DATABASE_URL, under a different role.
+ */
+export function requireTestMigrationDatabaseUrl(): string {
+  const env = parseEnv(process.env);
+  const url = env.TEST_MIGRATION_DATABASE_URL;
+  if (!url) throw new Error("TEST_MIGRATION_DATABASE_URL is not set");
+  assertSafeTestDatabaseUrl(url);
+  const owner = new URL(url);
+  const runtime = new URL(requireTestDatabaseUrl());
+  if (owner.host !== runtime.host || owner.pathname !== runtime.pathname) {
+    throw new Error("TEST_MIGRATION_DATABASE_URL must name the same database as TEST_DATABASE_URL");
+  }
+  return url;
+}
+
+/** The role that owns the schema, for migrations, db:roles, seeds and backups (Phase 17 D18). */
+export function requireMigrationDatabaseUrl(): string {
+  const url = getEnv().MIGRATION_DATABASE_URL;
+  if (!url) throw new Error("MIGRATION_DATABASE_URL is not set");
+  return url;
+}
+
+/** pg_dump or pg_restore, from POSTGRES_BIN_DIR or PATH (Phase 17 D24). */
+export function postgresTool(name: "pg_dump" | "pg_restore"): string {
+  const folder = getEnv().POSTGRES_BIN_DIR;
+  const file = process.platform === "win32" ? `${name}.exe` : name;
+  return folder ? path.join(folder, file) : file;
+}
+
 /** Points this process at the test database. Must run before the first getEnv(). */
 export function switchToTestDatabase(): void {
   const url = requireTestDatabaseUrl();
@@ -53,6 +86,8 @@ export function testWebProcessEnv(mode: "dev" | "start"): NodeJS.ProcessEnv {
     FILE_STORAGE: "disk",
     FILE_DIRECTORY: ".local/test-files",
     CLAMAV_HOST: "",
+    // The suite signs in hundreds of times from one address (Phase 17 D14).
+    RATE_LIMITS: "off",
   };
 }
 
@@ -71,4 +106,9 @@ export function testS3Settings() {
 export function testClamav(): { host: string; port: number } | undefined {
   const port = Number(process.env.TEST_CLAMAV_PORT);
   return port ? { host: "127.0.0.1", port } : undefined;
+}
+
+/** The environment for pg_dump and pg_restore: this process's, plus what is given. */
+export function toolEnv(extra: Record<string, string> = {}): NodeJS.ProcessEnv {
+  return { ...process.env, ...extra };
 }

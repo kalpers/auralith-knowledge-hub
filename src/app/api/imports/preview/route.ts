@@ -1,5 +1,6 @@
 import { getDatabase } from "@/db";
 import { getCurrentActor } from "@/http/current-actor";
+import { limitRequest } from "@/http/rate-limits";
 import { importExportError, MAX_IMPORT_REQUEST_BYTES, uploadsOf } from "@/http/import-export";
 import { assertSameOrigin } from "@/http/request-origin";
 import { AppError } from "@/infrastructure/errors/app-error";
@@ -13,6 +14,7 @@ export async function POST(request: Request) {
     assertSameOrigin(request.headers);
     const actor = await getCurrentActor();
     requestId = actor?.requestId ?? requestId;
+    limitRequest(request.headers, actor, { person: "import" });
     if (!actor) throw new AppError("unauthenticated");
     if (Number(request.headers.get("content-length") ?? 0) > MAX_IMPORT_REQUEST_BYTES) throw new AppError("too_large");
     const form = await request.formData();

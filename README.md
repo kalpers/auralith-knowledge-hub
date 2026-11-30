@@ -117,6 +117,8 @@ An SBU admin creates a space. Two editors write a page together and see each oth
 
 ## 11. Local setup
 
-Needs Node 26 and Docker. Copy `.env.example` to `.env`, replace each `change_me`, then run `npm ci`, `docker compose up -d --wait`, `npm run db:migrate`, `npm run db:seed` and `npm run dev`. Create the first administrator with `npm run admin:create -- --email you@example.com --name "Your Name"` and open the link it prints, on http://127.0.0.1:3100.
+Needs Node 26 and Docker. Copy `.env.example` to `.env`, replace each `change_me` (the owner and runtime roles get different passwords), then run `npm ci`, `docker compose up -d --wait`, `npm run db:migrate`, `npm run db:seed` and `npm run dev`. `npm run db:migrate` runs migrations as the owner in `MIGRATION_DATABASE_URL`, then sets up the runtime role in `DATABASE_URL`, which both processes use (`npm run db:roles` does only the second part). Create the first administrator with `npm run admin:create -- --email you@example.com --name "Your Name"` and open the link it prints, on http://127.0.0.1:3100.
+
+Back up the database and files together with `npm run backup -- --to <folder>`, which needs the PostgreSQL 17 client tools. `docs/Backups.md` explains scheduling, checking and restoring.
 
 After upgrading an installation that has content from before Phase 11 or Phase 13, run `npm run search:reindex` once after `npm run db:migrate`, so search finds what is already there and My tasks lists tasks on pages already published. It is safe to run again.

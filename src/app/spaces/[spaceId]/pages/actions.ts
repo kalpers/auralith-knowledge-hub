@@ -427,7 +427,7 @@ export async function requestAccessAction(_previous: ActionState, form: FormData
       });
     }
     return { message: "If there is a page here, your request was sent." };
-  });
+  }, {}, { person: "share" });
 }
 
 export async function dismissRequestAction(_previous: ActionState, form: FormData) {

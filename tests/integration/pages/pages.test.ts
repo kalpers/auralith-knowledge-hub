@@ -50,6 +50,7 @@ import { listTrash, purgeOldTrash, purgePage, restorePage, trashPage } from "@/m
 import type { TreeNode } from "@/modules/pages/tree";
 import type { Actor } from "@/modules/permissions/authorize";
 
+import { ownerDb } from "../../helpers/owner-database";
 import { actorFor, auditOf, createUser } from "../../helpers/accounts";
 import { contentOf, draftRow, edit, key, makePage, pageRow, publish, restrict, write } from "../../helpers/pages";
 import { createGroupRow, createPersonalSpaceRow, createSbuRow, createSpaceRow, grant } from "../../helpers/spaces";
@@ -208,7 +209,7 @@ describe("writing and publishing", () => {
     const { id } = await page("Plan");
     const refused = async (statement: ReturnType<typeof sql>) =>
       expect(
-        await db().execute(statement).then(
+        await ownerDb().execute(statement).then(
           () => "allowed",
           (error: Error) => (error.cause as { code: string }).code,
         ),

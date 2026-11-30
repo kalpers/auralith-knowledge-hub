@@ -98,3 +98,25 @@ describe("assertSafeTestDatabaseUrl", () => {
     expect(() => assertSafeTestDatabaseUrl(url)).toThrow();
   });
 });
+
+describe("Phase 17 settings", () => {
+  it("defaults to no trusted proxy and limits on", () => {
+    expect(parseEnv(valid)).toMatchObject({ TRUSTED_PROXY_HOPS: 0, RATE_LIMITS: "on" });
+  });
+
+  it.each(["-1", "6", "1.5", "two"])("refuses TRUSTED_PROXY_HOPS=%s", (value) => {
+    expect(() => parseEnv({ ...valid, TRUSTED_PROXY_HOPS: value })).toThrow("TRUSTED_PROXY_HOPS");
+  });
+
+  it("lets rate limits be off only on loopback (D14)", () => {
+    expect(parseEnv({ ...valid, RATE_LIMITS: "off" }).RATE_LIMITS).toBe("off");
+    expect(() =>
+      parseEnv({ ...valid, RATE_LIMITS: "off", APP_BASE_URL: "https://docs.example.org", COLLAB_PUBLIC_URL: "wss://live.example.org" }),
+    ).toThrow("RATE_LIMITS");
+  });
+
+  it("checks the owner's URL is a database URL", () => {
+    expect(() => parseEnv({ ...valid, MIGRATION_DATABASE_URL: "mysql://x@y/z" })).toThrow("MIGRATION_DATABASE_URL");
+    expect(parseEnv({ ...valid, MIGRATION_DATABASE_URL: "" }).MIGRATION_DATABASE_URL).toBeUndefined();
+  });
+});

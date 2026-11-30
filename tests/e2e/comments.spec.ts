@@ -109,6 +109,8 @@ async function expectNotice(page: Page, text: string) {
 }
 
 test.beforeAll(async ({ browser }) => {
+  // Six sign-ins and five invitations through the screens take about 37 s on Windows.
+  test.setTimeout(90_000);
   const run = (script: string, ...args: string[]) =>
     execFileSync(process.execPath, ["node_modules/tsx/dist/cli.mjs", script, ...args], {
       env: testWebProcessEnv("dev"),

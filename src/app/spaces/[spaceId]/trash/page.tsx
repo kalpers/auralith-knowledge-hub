@@ -16,12 +16,12 @@ import { formatDay } from "@/components/dates";
 export default async function TrashPage({ params }: { params: Promise<{ spaceId: string }> }) {
   const { actor } = await requirePageAccount();
   const { spaceId } = await params;
-  const { pages: trashed, files } = await loadTrashPage(actor, pageId(spaceId));
+  const { pages: trashed, files, trashDays } = await loadTrashPage(actor, pageId(spaceId));
 
   return (
     <Page inSpace={await params} title="Trash">
       <Link href={`/spaces/${spaceId}`}>Space</Link>
-      <p>Pages and files are deleted for good after 90 days. A page takes its files with it.</p>
+      <p>Pages and files are deleted for good after {trashDays} days. A page takes its files with it.</p>
       <ul>
         {trashed.map((page) => {
           const name = page.title ?? "Restricted page";

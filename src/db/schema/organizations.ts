@@ -20,6 +20,8 @@ export const organizations = pgTable(
       .array()
       .notNull()
       .default(sql`'{}'::text[]`),
+    // Days pages and files stay in trash before they are purged (2.13, Phase 17 D8).
+    trashDays: integer("trash_days").notNull().default(90),
     version: integer("version").notNull().default(1),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true })
@@ -32,6 +34,7 @@ export const organizations = pgTable(
     check("organizations_singleton_check", sql`${table.singleton}`),
     check("organizations_max_file_check", sql`${table.maxFileMegabytes} between 1 and 500`),
     check("organizations_name_check", sql`length(trim(${table.name})) > 0`),
+    check("organizations_trash_days_check", sql`${table.trashDays} between 30 and 365`),
     check(
       "organizations_search_language_check",
       sql`${table.searchLanguage} in ('english', 'simple')`,

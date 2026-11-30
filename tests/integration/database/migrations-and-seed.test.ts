@@ -2,26 +2,30 @@ import { drizzle } from "drizzle-orm/postgres-js";
 import postgres from "postgres";
 import { afterAll, beforeAll, expect, it } from "vitest";
 
-import { requireTestDatabaseUrl } from "@/config/tooling-env";
 import type { Database } from "@/db";
 import * as schema from "@/db/schema";
 import { ensureOrganization } from "@/modules/organization/ensure-organization";
 
-import { migrateTestDatabase, recreateTestDatabase } from "../../helpers/test-database";
+import { migrateTestDatabase, prepareTestDatabase, siblingTestDatabase } from "../../helpers/test-database";
 
 // A separate database, because the shared one's audit rows can't be removed.
-const url = new URL(requireTestDatabaseUrl());
-url.pathname = url.pathname.replace(/_test$/, "_seed_test");
+const urls = siblingTestDatabase("seed");
 let client: postgres.Sql;
+let runtime: postgres.Sql;
 let database: Database;
 
 beforeAll(async () => {
-  await recreateTestDatabase(url.toString());
-  client = postgres(url.toString(), { max: 5, onnotice: () => {} });
-  database = drizzle(client, { schema });
+  await prepareTestDatabase(urls);
+  client = postgres(urls.ownerUrl, { max: 5, onnotice: () => {} });
+  // The seed runs as the runtime role, as `npm run db:seed` does.
+  runtime = postgres(urls.runtimeUrl, { max: 5, onnotice: () => {} });
+  database = drizzle(runtime, { schema });
 });
 
-afterAll(() => client?.end());
+afterAll(async () => {
+  await client?.end();
+  await runtime?.end();
+});
 
 it("applies migrations to an empty database, and nothing the second time", async () => {
   const state = async () => ({
@@ -78,7 +82,7 @@ it("applies migrations to an empty database, and nothing the second time", async
     "users",
     "watches",
   ]);
-  await migrateTestDatabase(url.toString());
+  await migrateTestDatabase(urls.ownerUrl);
   expect(await state()).toEqual(before);
 });
 

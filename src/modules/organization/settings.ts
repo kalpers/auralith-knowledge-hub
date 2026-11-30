@@ -19,6 +19,7 @@ export async function getSettings(database: Database, actor: Actor | null) {
         name: organizations.name,
         requireTwoStep: organizations.requireTwoStep,
         maxFileMegabytes: organizations.maxFileMegabytes,
+        trashDays: organizations.trashDays,
         searchLanguage: organizations.searchLanguage,
         version: organizations.version,
       })
@@ -39,6 +40,7 @@ export async function updateSettings(
     name: string;
     requireTwoStep: boolean;
     maxFileMegabytes: number;
+    trashDays: number;
     expectedVersion: number;
   },
 ): Promise<void> {
@@ -59,6 +61,7 @@ export async function updateSettings(
         name: input.name,
         requireTwoStep: input.requireTwoStep,
         maxFileMegabytes: input.maxFileMegabytes,
+        trashDays: input.trashDays,
       },
     );
 
@@ -87,6 +90,16 @@ export async function updateSettings(
         actor: { type: "user", userId: user.id },
         target: { type: "organization", id: user.organizationId },
         details: { megabytes: input.maxFileMegabytes },
+        requestId: actor!.requestId,
+      });
+    }
+    if (input.trashDays !== current.trashDays) {
+      await writeAuditEvent(tx, {
+        organizationId: user.organizationId,
+        event: "organization.trash-days-changed",
+        actor: { type: "user", userId: user.id },
+        target: { type: "organization", id: user.organizationId },
+        details: { days: input.trashDays },
         requestId: actor!.requestId,
       });
     }
