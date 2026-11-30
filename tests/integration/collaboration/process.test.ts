@@ -50,7 +50,9 @@ it("a killed process loses nothing a browser still has, and a second one won't s
 
   const first = start();
   await healthy();
-  const client = await connect({ port: PORT } as CollaborationServer, actor, page.id);
+  // The process takes its site address from testWebProcessEnv, which may differ from .env.
+  const origin = new URL(testWebProcessEnv("dev").APP_BASE_URL!).origin;
+  const client = await connect({ port: PORT } as CollaborationServer, actor, page.id, { origin });
   await client.synced();
   client.type("typed just before SECRETWORDS");
   await client.sent();
