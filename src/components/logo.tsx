@@ -1,4 +1,4 @@
-import { PRODUCT_NAME } from "@/config/product";
+import { PRODUCT_NAME, PRODUCT_SHORT_NAME } from "@/config/product";
 
 /** The name mark (Phase 16, D6): an open book drawn with one line, and the name. Original artwork. */
 export function LogoGlyph({ className = "h-6 w-6" }: { className?: string }) {
@@ -21,7 +21,15 @@ export function Logo({ size = "md" }: { size?: "md" | "lg" }) {
   return (
     <span className="inline-flex items-center gap-2 font-semibold tracking-tight">
       <LogoGlyph className={size === "lg" ? "h-9 w-9" : "h-7 w-7"} />
-      <span className={size === "lg" ? "text-2xl" : "text-lg"}>{PRODUCT_NAME}</span>
+      {size === "lg" ? (
+        <span className="text-2xl">{PRODUCT_NAME}</span>
+      ) : (
+        // On a phone the full name crowds out the app bar's buttons, so the short name stands in.
+        <span className="text-lg">
+          <span className="sm:hidden">{PRODUCT_SHORT_NAME}</span>
+          <span className="hidden sm:inline">{PRODUCT_NAME}</span>
+        </span>
+      )}
     </span>
   );
 }
