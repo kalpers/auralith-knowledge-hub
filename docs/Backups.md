@@ -1,6 +1,6 @@
 # Backups
 
-How to back up and restore a Scribehall installation: the database and the uploaded files, together (14.4).
+How to back up and restore a Auralith Knowledge Hub installation: the database and the uploaded files, together (14.4).
 
 ## What a backup holds
 
@@ -10,7 +10,7 @@ A backup is one folder:
 |---|---|
 | `database.dump` | The whole database, from `pg_dump` in its custom format |
 | `files/` | Every stored file the database refers to, including profile photos, named by its storage key |
-| `manifest.json` | When the backup was taken, the Scribehall version, a SHA-256 checksum of each item, and the number of rows in each table |
+| `manifest.json` | When the backup was taken, the Auralith Knowledge Hub version, a SHA-256 checksum of each item, and the number of rows in each table |
 
 **A backup holds everything:** page content, comments, files, names, email addresses and password hashes. Protect it the way you protect the server itself.
 
@@ -32,7 +32,7 @@ Backups connect as the schema owner in `MIGRATION_DATABASE_URL`, and read files 
 npm run backup -- --to D:\backups\scribehall-2026-11-29
 ```
 
-The folder must be new or empty. Scribehall can keep running while the backup is taken. The database is dumped from one snapshot, and then exactly the files that snapshot refers to are copied. Removed files stay in storage for a day before they are deleted, so none disappear while a backup runs.
+The folder must be new or empty. Auralith Knowledge Hub can keep running while the backup is taken. The database is dumped from one snapshot, and then exactly the files that snapshot refers to are copied. Removed files stay in storage for a day before they are deleted, so none disappear while a backup runs.
 
 If the command warns that some files were already missing from storage, the installation had lost them before the backup. The backup is still usable; those files show as unavailable after a restore, as they do now.
 
@@ -48,7 +48,7 @@ This checks every checksum and that `pg_restore` can read the dump. It changes n
 
 Restore into a **new, empty** database and an **empty** file store. The restore refuses a database that has tables, or a file store that already holds the backup's files, so it can't overwrite a live installation.
 
-1. Install the same or a newer Scribehall, and use the original `APP_SECRET` in `.env`.
+1. Install the same or a newer Auralith Knowledge Hub, and use the original `APP_SECRET` in `.env`.
 2. Create the empty database. With Docker Compose, a new volume does this.
 3. Point `MIGRATION_DATABASE_URL`, `DATABASE_URL` and the file storage settings at the new database and storage.
 4. Run:
@@ -58,15 +58,15 @@ Restore into a **new, empty** database and an **empty** file store. The restore 
    npm run db:migrate
    ```
 
-The restore checks the backup first, loads the dump as the owner, sets up the runtime role, gathers the tables' statistics for the query planner (`ANALYZE`), writes the files back and compares every table's row count with the manifest. `npm run db:migrate` then applies any migrations newer than the backup. A backup from a newer Scribehall than the one restoring it is refused.
+The restore checks the backup first, loads the dump as the owner, sets up the runtime role, gathers the tables' statistics for the query planner (`ANALYZE`), writes the files back and compares every table's row count with the manifest. `npm run db:migrate` then applies any migrations newer than the backup. A backup from a newer Auralith Knowledge Hub than the one restoring it is refused.
 
 A backup from disk can be restored to S3 or the other way round: set `FILE_STORAGE` for the new installation before restoring.
 
 ## Running it every day
 
-Scribehall has no schedule of its own. Use the system's:
+Auralith Knowledge Hub has no schedule of its own. Use the system's:
 
-- **Windows:** Task Scheduler, a daily task running `npm run backup -- --to <a new folder named by date>` in the Scribehall folder.
+- **Windows:** Task Scheduler, a daily task running `npm run backup -- --to <a new folder named by date>` in the Auralith Knowledge Hub folder.
 - **Linux:** a systemd timer or a cron entry, such as `30 2 * * * cd /srv/scribehall && npm run backup -- --to /var/backups/scribehall/$(date +\%F)`.
 
 Then:

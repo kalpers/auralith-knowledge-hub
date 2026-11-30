@@ -94,7 +94,7 @@ describe("the text of a notice", () => {
     const links = { page: "https://docs.example/p", choices: "https://docs.example/c" };
     expect(notificationEmail({ ...notice, kind: "share", note: "Please read\n<b>this</b>" }, links)).toEqual({
       subject: "Ann shared Plan with you",
-      text: "Ann shared Plan with you.\n\nhttps://docs.example/p\n\nNote from Ann:\nPlease read\n<b>this</b>\n\nChoose which emails Scribehall sends you:\nhttps://docs.example/c\n\n",
+      text: "Ann shared Plan with you.\n\nhttps://docs.example/p\n\nNote from Ann:\nPlease read\n<b>this</b>\n\nChoose which emails Auralith Knowledge Hub sends you:\nhttps://docs.example/c\n\n",
     });
     expect(notificationEmail({ ...notice, note: null }, links).text).not.toContain("Note");
   });

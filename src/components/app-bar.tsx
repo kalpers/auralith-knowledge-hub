@@ -50,7 +50,7 @@ export function AppBar({ account, unread, waiting }: { account: ShellAccount; un
   return (
     <header data-app-bar className="sticky top-0 z-30 border-b border-line bg-canvas">
       <div className="flex h-14 items-center gap-2 px-3 sm:px-4">
-        <Link href="/" className="mr-1 shrink-0 rounded-md p-1" aria-label="Scribehall home">
+        <Link href="/" className="mr-1 shrink-0 rounded-md p-1" aria-label="Auralith Knowledge Hub home">
           <Logo />
         </Link>
         <nav aria-label="Your places" className="hidden items-center gap-0.5 lg:flex">

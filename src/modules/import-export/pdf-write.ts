@@ -415,7 +415,7 @@ export function pdfDefinition(
   return {
     pageSize: options.paper,
     pageMargins: [MARGIN, MARGIN, MARGIN, MARGIN],
-    info: { title: plan.pages[0]?.title ?? "Export", creator: "Scribehall", producer: "Scribehall" },
+    info: { title: plan.pages[0]?.title ?? "Export", creator: "Auralith Knowledge Hub", producer: "Auralith Knowledge Hub" },
     defaultStyle: { font: "NotoSans", fontSize: 10, lineHeight: 1.2 },
     images: options.images,
     footer: (current: number, count: number) => ({

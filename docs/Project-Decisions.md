@@ -38,6 +38,6 @@ Decisions made before Phase 0. `README.md` becomes the source of truth once it i
 
 ## Open
 
-- Product name: Scribehall, replacing the working name DocSpace (2026-11-24). A trademark check is needed before release.
+- Product name: Auralith Knowledge Hub, replacing the working name DocSpace (2026-11-24). A trademark check is needed before release.
 
 Feature scope is settled: all 15 areas of `Feature-Walkthrough.md` were approved on 2026-11-24.

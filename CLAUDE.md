@@ -1,4 +1,4 @@
-# Scribehall
+# Auralith Knowledge Hub
 
 Self-hosted, open source team documentation with Confluence-like features. `README.md` is the architecture contract, `docs/Feature-Walkthrough.md` holds approved features and `docs/Roadmap.md` the phases. Read the relevant parts of all three before working.
 

@@ -10,7 +10,7 @@ Create a clean, testable foundation that runs the web and collaboration processe
 
 | ID | Question | Recommendation | Reason |
 |---|---|---|---|
-| D1 | Product name? | **Scribehall**, set in one configuration value (`src/config/product.ts`). | Chosen by the owner's request on 2026-11-24, replacing the working name DocSpace. Do a trademark check before release. |
+| D1 | Product name? | **Auralith Knowledge Hub**, set in one configuration value (`src/config/product.ts`). | Chosen by the owner's request on 2026-11-24, replacing the working name DocSpace. Do a trademark check before release. |
 | D2 | Runtime? | **Node 26**, pinned in `.nvmrc`. | Matches `restaurant-operations`; installed here as 26.13.0. |
 | D3 | One package or a workspace? | **One npm package, two entry points.** | Both processes share the same modules and permission rules. |
 | D4 | Local ports? | Web **3100**, collaboration **3101**, PostgreSQL **5433**, all on loopback. | `restaurant-operations` uses 5432 and Next.js defaults to 3000, so both projects can run together. |

@@ -300,7 +300,7 @@ function toEntry(row: Row, label: (kind: Kind, id: string) => string): AuditEntr
     label: AUDIT_EVENT_LABELS[row.event as AuditEventName] ?? row.event,
     actor: row.actorUserId
       ? { id: row.actorUserId, label: label("user", row.actorUserId) }
-      : { id: null, label: "Scribehall" },
+      : { id: null, label: "Auralith Knowledge Hub" },
     sbu: row.sbuId ? label("sbu", row.sbuId) : null,
     target: {
       type: row.targetType,

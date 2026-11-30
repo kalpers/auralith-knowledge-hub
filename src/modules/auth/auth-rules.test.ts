@@ -31,21 +31,27 @@ describe("password rules", () => {
     ["PasswordPassword", "common"],
     ["jordan.lee@example.com", "personal"],
     ["jordanlee123", "personal"],
-    ["Scribehall2026", "personal"],
+    ["Auralith2026", "personal"],
+    ["AuralithKnowledgeHub1", "personal"],
   ])("refuses %s", (password, reason) => {
     expect(checkPassword(password, user)).toBe(reason);
   });
 
-  it.each(["correct horse battery", "ünïcödé wörds!", "x9".repeat(64)])("accepts %s", (password) => {
-    expect(checkPassword(password, user)).toBeUndefined();
-  });
+  it.each(["correct horse battery", "ünïcödé wörds!", "x9".repeat(64)])(
+    "accepts %s",
+    (password) => {
+      expect(checkPassword(password, user)).toBeUndefined();
+    },
+  );
 
   it("counts characters, not code units", () => {
     expect(checkPassword("😀".repeat(11), user)).toBe("too_short");
   });
 
   it("throws a validation error with the reason only", () => {
-    expect(() => assertPasswordAllowed("short", user)).toThrow("The request is not valid.");
+    expect(() => assertPasswordAllowed("short", user)).toThrow(
+      "The request is not valid.",
+    );
   });
 });
 
@@ -71,14 +77,18 @@ describe("password hashing", () => {
   it("finishes many at once", async () => {
     const stored = await hashPassword("correct horse battery");
     const results = await Promise.all(
-      Array.from({ length: 12 }, () => verifyPassword("correct horse battery", stored)),
+      Array.from({ length: 12 }, () =>
+        verifyPassword("correct horse battery", stored),
+      ),
     );
     expect(results.every(Boolean)).toBe(true);
   });
 });
 
 it("doubles locks up to a day", () => {
-  expect([1, 2, 3, 7, 8, 50].map(lockMinutes)).toEqual([15, 30, 60, 960, 1440, 1440]);
+  expect([1, 2, 3, 7, 8, 50].map(lockMinutes)).toEqual([
+    15, 30, 60, 960, 1440, 1440,
+  ]);
 });
 
 it("sets link lifetimes and keeps tokens in the fragment", () => {
@@ -103,7 +113,9 @@ describe("two-step codes", () => {
     [2000000000, "279037"],
     [20000000000, "353130"],
   ])("matches the standard at %i seconds", (seconds, code) => {
-    expect(matchTimeStep(secret, code, seconds * 1000)).toBe(Math.floor(seconds / 30));
+    expect(matchTimeStep(secret, code, seconds * 1000)).toBe(
+      Math.floor(seconds / 30),
+    );
   });
 
   it("allows one step either side only", () => {
@@ -150,9 +162,9 @@ describe("secrets", () => {
   it("reads recovery codes however they are typed", () => {
     const code = createRecoveryCode();
     expect(code).toMatch(/^[a-z2-9]{4}(-[a-z2-9]{4}){3}$/);
-    expect(hashRecoveryCode(` ${code.toUpperCase().replaceAll("-", " ")}`)).toBe(
-      hashRecoveryCode(code),
-    );
+    expect(
+      hashRecoveryCode(` ${code.toUpperCase().replaceAll("-", " ")}`),
+    ).toBe(hashRecoveryCode(code));
   });
 });
 

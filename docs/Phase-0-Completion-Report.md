@@ -4,7 +4,7 @@
 
 ## Summary
 
-The project was renamed from DocSpace to Scribehall after the first validation run; see "After the rename" below.
+The project was renamed from DocSpace to Auralith Knowledge Hub after the first validation run; see "After the rename" below.
 
 The web and collaboration processes run with PostgreSQL, tests and a CI workflow. There are no product features and no tables. D1 to D7 were built as recommended.
 
@@ -69,7 +69,7 @@ Root configuration, `LICENSE`, `.github/workflows/ci.yml`, `.claude/commands/pha
 
 - Confirm that the GitHub repository is private.
 - Rename the local folder from `docspace`.
-- Trademark check on the name Scribehall, before release (D1).
+- Trademark check on the name Auralith Knowledge Hub, before release (D1).
 
 ## Next-phase readiness
 
@@ -77,4 +77,4 @@ Ready to plan Phase 1 after owner review.
 
 ## After the rename
 
-The name, database, and Compose project were changed to Scribehall, with a new, empty database volume. Lint, typecheck, build, 16 unit, 6 integration and 2 browser tests (`next dev`) passed again. The other checks were not repeated. The old, empty Docker volume `docspace_postgres_data` remains.
+The name, database, and Compose project were changed to Auralith Knowledge Hub, with a new, empty database volume. Lint, typecheck, build, 16 unit, 6 integration and 2 browser tests (`next dev`) passed again. The other checks were not repeated. The old, empty Docker volume `docspace_postgres_data` remains.

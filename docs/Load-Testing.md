@@ -1,6 +1,6 @@
 # Load Testing
 
-How to check that Scribehall holds 100 people at once, with 12 of them editing one page (4.6). The test was set up in Phase 18 (`docs/Phase-18-Implementation-Plan.md`, D1 to D9). It runs by hand on a developer's machine, not in CI.
+How to check that Auralith Knowledge Hub holds 100 people at once, with 12 of them editing one page (4.6). The test was set up in Phase 18 (`docs/Phase-18-Implementation-Plan.md`, D1 to D9). It runs by hand on a developer's machine, not in CI.
 
 ## What it needs
 

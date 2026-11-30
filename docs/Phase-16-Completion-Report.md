@@ -4,7 +4,7 @@
 
 ## Summary
 
-Every screen now has one designed look: a top bar, a collapsible space sidebar with the page tree on every space and page screen, and a page screen with breadcrumbs, a byline and an action bar (Edit, Create, Share, Watch, favorite, Export and a More menu). The look is original: the Scribehall name mark, a deep teal palette on warm grays, `lucide-react` icons and our own wording (C1). Each person chooses Light, Dark or Same as device, kept on their account (D2). Every screen passes axe's WCAG 2.2 A and AA rules in both modes, and the keyboard and a phone-sized screen are tested (D10, D12, D19). C1, C2 and D1 to D22 were built as approved, apart from the differences below. The owner approved the palette and layout from sample screens at the D3 checkpoint on 2026-11-29.
+Every screen now has one designed look: a top bar, a collapsible space sidebar with the page tree on every space and page screen, and a page screen with breadcrumbs, a byline and an action bar (Edit, Create, Share, Watch, favorite, Export and a More menu). The look is original: the Auralith Knowledge Hub name mark, a deep teal palette on warm grays, `lucide-react` icons and our own wording (C1). Each person chooses Light, Dark or Same as device, kept on their account (D2). Every screen passes axe's WCAG 2.2 A and AA rules in both modes, and the keyboard and a phone-sized screen are tested (D10, D12, D19). C1, C2 and D1 to D22 were built as approved, apart from the differences below. The owner approved the palette and layout from sample screens at the D3 checkpoint on 2026-11-29.
 
 ## Environment
 

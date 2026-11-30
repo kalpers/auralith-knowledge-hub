@@ -2,7 +2,7 @@ import type { PageContent } from "@/modules/pages/content";
 
 import type { StarterKey } from "./starter-keys";
 
-// The ten starter templates (11.2, D18), written for Scribehall. Checked against the content schema
+// The ten starter templates (11.2, D18), written for Auralith Knowledge Hub. Checked against the content schema
 // by a test. A page made from one is a copy (11.3).
 
 type Json = Record<string, unknown>;

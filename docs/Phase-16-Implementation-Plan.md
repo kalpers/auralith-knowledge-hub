@@ -4,7 +4,7 @@
 
 ## Purpose
 
-Scribehall gets one designed look across every screen: a layout and workflow that people who know Confluence find familiar (top bar, space sidebar with the page tree, a page with its actions above the text), with an original name mark, colors, icons and text (`README.md` 1, Project Decisions "Design"). Every screen works in light and dark modes, meets WCAG 2.2 AA, and is usable on phones for reading and commenting (3.11).
+Auralith Knowledge Hub gets one designed look across every screen: a layout and workflow that people who know Confluence find familiar (top bar, space sidebar with the page tree, a page with its actions above the text), with an original name mark, colors, icons and text (`README.md` 1, Project Decisions "Design"). Every screen works in light and dark modes, meets WCAG 2.2 AA, and is usable on phones for reading and commenting (3.11).
 
 ## Starting state, checked 2026-11-29
 
@@ -23,7 +23,7 @@ Scribehall gets one designed look across every screen: a layout and workflow tha
 
 | ID | Conflict | Recommendation | Reason |
 |---|---|---|---|
-| C1 | "Confluence-like" layout versus "original design, no Atlassian branding, icons or copy" (`README.md` 1, `CLAUDE.md`). A close copy of Confluence's screens could read as imitating its trade dress. | **Follow the familiar structure only: top bar, collapsible space sidebar with the tree, breadcrumbs, title, a primary Edit button and a "More" menu. Everything visible is ours: the Scribehall name mark, a palette away from Atlassian blue (D3), an open icon set (D5), our own wording, spacing and shapes. No Atlassian product names, icon shapes or phrases.** | Common documentation-tool conventions are not anyone's brand. The visible identity stays original. |
+| C1 | "Confluence-like" layout versus "original design, no Atlassian branding, icons or copy" (`README.md` 1, `CLAUDE.md`). A close copy of Confluence's screens could read as imitating its trade dress. | **Follow the familiar structure only: top bar, collapsible space sidebar with the tree, breadcrumbs, title, a primary Edit button and a "More" menu. Everything visible is ours: the Auralith Knowledge Hub name mark, a palette away from Atlassian blue (D3), an open icon set (D5), our own wording, spacing and shapes. No Atlassian product names, icon shapes or phrases.** | Common documentation-tool conventions are not anyone's brand. The visible identity stays original. |
 | C2 | The rule "every new read path joins the permission matrix". Showing the page tree in the sidebar of every page screen (D7) is a new use of the space tree on a screen that didn't show it. | **Reuse the existing filtered tree query unchanged, and add the page screen's sidebar to the page tree matrix: a restricted page never appears in it, for every kind of actor.** | No new query, but the new place is tested as the rule asks. |
 
 ## Decisions for the owner
@@ -37,7 +37,7 @@ Scribehall gets one designed look across every screen: a layout and workflow tha
 | D3 | Palette? | **An original palette: deep teal accent (about `#0f6b66` in light, a lighter teal in dark), warm neutral grays, and the existing eight content colors adjusted so every pair reaches the contrast in D10. Shown to the owner as a sample screen before the screens are rebuilt.** | Clearly distinct from Atlassian blue. A sample lets you change it cheaply before 60 screens use it. |
 | D4 | Fonts? | **The system font stack (Segoe UI, San Francisco, Roboto, Noto and fallbacks) and a system monospace stack. No web font is downloaded.** | Free, fast, and covers every script titles may use (2.12), unlike a bundled Latin font. |
 | D5 | Icons? | **`lucide-react` (ISC), imported per icon. Every icon is decorative next to a text label, or has an accessible name when alone.** | Free, original, AGPL-compatible, small when tree-shaken. Not Atlassian shapes. |
-| D6 | Name mark? | **"Scribehall" in the system font with a simple original glyph (an open book outline drawn as one SVG), used in the top bar, sign-in screens and the browser tab icon.** | Gives the product an identity with no trademark borrowed. The name itself still needs the trademark check noted in Project Decisions. |
+| D6 | Name mark? | **"Auralith Knowledge Hub" in the system font with a simple original glyph (an open book outline drawn as one SVG), used in the top bar, sign-in screens and the browser tab icon.** | Gives the product an identity with no trademark borrowed. The name itself still needs the trademark check noted in Project Decisions. |
 
 ### Layout and workflow
 

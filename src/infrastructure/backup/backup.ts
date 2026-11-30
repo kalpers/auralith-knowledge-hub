@@ -210,7 +210,7 @@ export async function verifyBackup(settings: Pick<BackupSettings, "tools">, fold
   try {
     manifest = JSON.parse(await readFile(path.join(folder, MANIFEST), "utf8")) as Manifest;
   } catch {
-    throw new BackupError("manifest.json is missing or unreadable, so this is not a Scribehall backup.");
+    throw new BackupError("manifest.json is missing or unreadable, so this is not a Auralith Knowledge Hub backup.");
   }
   if (manifest.format !== FORMAT) throw new BackupError(`Backup format ${manifest.format} is not one this version reads.`);
 
@@ -243,7 +243,7 @@ export async function restoreBackup(settings: BackupSettings, folder: string): P
   const damaged = problems.filter((problem) => !problem.includes("already missing"));
   if (damaged.length > 0) throw new BackupError(`The backup failed its checks:\n${damaged.join("\n")}`);
   if (manifest.migrations > (await migrationsKnown(projectDirectory))) {
-    throw new BackupError("This backup is from a newer Scribehall. Restore it with that version or later.");
+    throw new BackupError("This backup is from a newer Auralith Knowledge Hub. Restore it with that version or later.");
   }
 
   const sql = postgres(settings.ownerUrl, { max: 1, connect_timeout: 10, onnotice: () => {} });

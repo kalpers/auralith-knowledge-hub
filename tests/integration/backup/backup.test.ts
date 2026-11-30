@@ -168,6 +168,6 @@ describe("a damaged backup", () => {
   });
 
   it("is not a backup without its manifest", async () => {
-    await expect(verifyBackup({ tools }, folder())).rejects.toThrow(/not a Scribehall backup/);
+    await expect(verifyBackup({ tools }, folder())).rejects.toThrow(/not a Auralith Knowledge Hub backup/);
   });
 });
