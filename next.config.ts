@@ -1,9 +1,12 @@
 import type { NextConfig } from "next";
 
+import { devOriginHosts, loadLocalEnv } from "./src/config/tooling-env";
 import { STATIC_SECURITY_HEADERS } from "./src/http/security-headers";
 
+loadLocalEnv();
+
 const nextConfig: NextConfig = {
-  allowedDevOrigins: ["127.0.0.1"],
+  allowedDevOrigins: ["127.0.0.1", ...devOriginHosts()],
   // Loaded by Node as published, rather than bundled: pdfmake reads its fonts' parsers at run time,
   // and Piscina starts worker threads from a file (D25). Yjs is loaded once, rather than once for
   // server components and once for rendering, which breaks its type checks (Phase 18).

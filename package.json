@@ -10,6 +10,8 @@
   "scripts": {
     "dev": "concurrently -k -n web,collab \"npm:dev:web\" \"npm:dev:collab\"",
     "dev:web": "next dev -H 127.0.0.1 -p 3100",
+    "dev:network": "concurrently -k -n web,collab \"npm:dev:web:network\" \"npm:dev:collab\"",
+    "dev:web:network": "next dev -H 0.0.0.0 -p 3100",
     "dev:collab": "tsx watch src/collaboration-server/main.ts",
     "build": "next build",
     "start:web": "next start -H 127.0.0.1 -p 3100",

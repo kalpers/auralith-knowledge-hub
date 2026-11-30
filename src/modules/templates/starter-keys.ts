@@ -1,4 +1,4 @@
-/** The six starter templates (11.2). Their content is in starters.ts. */
+/** The ten starter templates (11.2). Their content is in starters.ts. */
 export const STARTER_KEYS = [
   "meeting-notes",
   "how-to",
@@ -6,6 +6,10 @@ export const STARTER_KEYS = [
   "project-plan",
   "decision",
   "troubleshooting",
+  "retrospective",
+  "requirements",
+  "runbook",
+  "status-report",
 ] as const;
 export type StarterKey = (typeof STARTER_KEYS)[number];
 

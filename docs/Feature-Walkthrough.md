@@ -189,7 +189,7 @@ Approved by the owner as recommended, 2026-11-24:
 | ID | Decision |
 |---|---|
 | 11.1 | Templates are made by space admins for a space, SBU admins for an SBU and organization admins for everyone. |
-| 11.2 | Six original starter templates: meeting notes, how-to, policy, project plan, decision and troubleshooting. |
+| 11.2 | Ten original starter templates: meeting notes, how-to, policy, project plan, decision, troubleshooting, retrospective, requirements, runbook and status report (four added with owner approval, 2026-11-30). |
 | 11.3 | Changing a template doesn't change existing pages. |
 | 11.4 | Macros in v1: table of contents, child pages, include page, pages by label, recently updated and file list. Each shows only what the reader can view. |
 

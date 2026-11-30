@@ -10,6 +10,14 @@ export function loadLocalEnv(): void {
   loadEnvConfig(process.cwd(), process.env.NODE_ENV !== "production");
 }
 
+/** The host next dev must accept besides 127.0.0.1 when .env gives the site a network address. */
+export function devOriginHosts(): string[] {
+  const value = process.env.APP_BASE_URL;
+  if (!value || !URL.canParse(value)) return [];
+  const { hostname } = new URL(value);
+  return hostname === "127.0.0.1" ? [] : [hostname];
+}
+
 export function isCi(): boolean {
   return Boolean(process.env.CI);
 }
@@ -88,6 +96,11 @@ export function testWebProcessEnv(mode: "dev" | "start"): NodeJS.ProcessEnv {
     CLAMAV_HOST: "",
     // The suite signs in hundreds of times from one address (Phase 17 D14).
     RATE_LIMITS: "off",
+    // Browser tests run on this machine, whatever address .env gives the site.
+    APP_BASE_URL: "http://127.0.0.1:3100",
+    COLLAB_HOST: "127.0.0.1",
+    COLLAB_PUBLIC_URL: "ws://127.0.0.1:3101",
+    COLLAB_INTERNAL_URL: "http://127.0.0.1:3101",
   };
 }
 
