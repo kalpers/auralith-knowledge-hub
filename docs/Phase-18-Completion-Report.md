@@ -73,6 +73,7 @@ Node 26.13.0, PostgreSQL 17 (`postgres:17-alpine` in Docker), Windows 11, Chromi
 - The first HTTP sign-ins were refused because the driver looked for Auth.js's default cookie name; the session cookie is `scribehall.session`.
 - The process sampler first recorded nothing: PowerShell's `-Command` appends extra arguments to the script text instead of passing them as `$args`.
 - The data generator sealed every leaf of a small space that had no sealed pages planned, because `slice(-0)` returns the whole array. Fixed. The full set is unaffected: it has exactly 500 sealed pages, as planned. The small trial set has 33.
+- **That fix failed the generator test in GitHub Actions**: with 50 pages, the spaces chosen for sealed pages had no third level, so none were sealed (3 view restrictions instead of at least 4). My last full local run had been before the fix. Sealed pages are now chosen from pages with nothing below them, which in a full-size space are exactly the third-level pages, in the same order, so the full set is unchanged. The test passes locally (3 of 3).
 - Browser tests run while the data build loaded PostgreSQL to 350% timed out in their setup. They passed once it finished.
 - My first version of the A1 integration test expected two things the design doesn't do (see Policies) and was corrected. The rejected-load case moved to a unit test.
 - After the breaks on purpose, the production build held a broken copy of the code. It was rebuilt from the restored files, and `git diff` shows only the intended changes.

@@ -230,10 +230,12 @@ async function main() {
       const slots = treeSlots(plan.count);
       const ids: string[] = [];
       const levelTwo = slots.filter((slot) => slot.depth === 1).map((slot) => slot.index);
-      const leaves = slots.filter((slot) => slot.depth === 2).map((slot) => slot.index);
+      // Pages with nothing below them: the third level in a full-size space, the second in a tiny one.
+      const parents = new Set(slots.map((slot) => slot.parent));
+      const leaves = slots.filter((slot) => slot.parent !== null && !parents.has(slot.index)).map((slot) => slot.index);
       const groupPages = new Set(order >= 0 ? levelTwo.slice(0, groupTotal[order]) : []);
-      // Sealed pages sit under open parents, which the keeper can view.
-      const openLeaves = leaves.filter((index) => !groupPages.has(slots[index].parent!));
+      // Sealed pages sit under open parents, which the keeper can view, and are never group pages.
+      const openLeaves = leaves.filter((index) => !groupPages.has(index) && !groupPages.has(slots[index].parent!));
       // slice(-0) would take every leaf.
       const sealedPages = new Set(order >= 0 && sealedTotal[order] > 0 ? openLeaves.slice(-sealedTotal[order]) : []);
       const allowedUnder = new Map<number, number[]>();
