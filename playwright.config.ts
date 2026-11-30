@@ -11,6 +11,8 @@ const baseURL = "http://127.0.0.1:3100";
 
 export default defineConfig({
   testDir: "./tests/e2e",
+  // Runs once the servers are up: under `next dev`, compiles the editor before the first test.
+  globalSetup: "./tests/helpers/e2e-warm-up.ts",
   // Every file shares one database.
   workers: 1,
   // `next dev` compiles each page when it is first opened.

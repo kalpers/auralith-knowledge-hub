@@ -8,7 +8,7 @@ export default defineConfig({
     projects: [
       {
         extends: true,
-        test: { name: "unit", environment: "node", include: ["src/**/*.test.{ts,tsx}"] },
+        test: { name: "unit", environment: "node", include: ["src/**/*.test.{ts,tsx}", "tests/load/**/*.test.ts"] },
       },
       {
         extends: true,

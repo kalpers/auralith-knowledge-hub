@@ -3,13 +3,13 @@ import { execFileSync } from "node:child_process";
 import { expect, test, type Browser, type Locator, type Page } from "@playwright/test";
 
 import { testWebProcessEnv } from "../../src/config/tooling-env";
+import { hydrated } from "../helpers/hydrated";
 
 const PASSWORD = "correct horse battery";
 
 // Tests share one database and build on each other. A retry would find the accounts already there.
 test.describe.configure({ mode: "serial", retries: 0 });
 
-let admin: Page;
 let lead: Page; // SBU and space admin
 let writer: Page;
 let editor: Page; // A second person editing
@@ -17,33 +17,14 @@ let commenter: Page; // From another SBU, with view and comment
 let reader: Page; // From a third SBU, with view only
 let spaceUrl: string;
 
-async function acceptAndSignIn(browser: Browser, link: string, email: string, viewport?: { width: number; height: number }) {
+async function signIn(browser: Browser, email: string, viewport?: { width: number; height: number }) {
   const page = await (await browser.newContext(viewport && { viewport })).newPage();
-  await page.goto(link);
-  await page.getByLabel(/New password/).fill(PASSWORD);
-  await page.getByRole("button", { name: "Set password" }).click();
-  await page.getByRole("link", { name: "Sign in" }).click();
+  await page.goto("/sign-in");
   await page.getByLabel("Email").fill(email);
   await page.getByLabel("Password").fill(PASSWORD);
   await page.getByRole("button", { name: "Sign in" }).click();
   await expect(page.getByText(/^Signed in as/)).toBeVisible();
   return page;
-}
-
-async function openSbu(page: Page, name: string) {
-  await page.goto("/sbus");
-  await page.getByRole("link", { name, exact: true }).click();
-  await expect(page.getByRole("heading", { name, level: 1 })).toBeVisible();
-}
-
-async function invite(browser: Browser, sbu: string, name: string, email: string, viewport?: { width: number; height: number }) {
-  await openSbu(admin, sbu);
-  const form = admin.locator("form", { has: admin.getByRole("button", { name: "Add or invite" }) });
-  await form.getByLabel("Name", { exact: true }).fill(name);
-  await form.getByLabel("Email").fill(email);
-  await form.getByRole("button", { name: "Add or invite" }).click();
-  const link = await admin.getByLabel("Link", { exact: true }).inputValue();
-  return acceptAndSignIn(browser, link, email, viewport);
 }
 
 const pageUrl = (slug: string) => `${spaceUrl}/pages/${slug}`;
@@ -76,6 +57,8 @@ async function openEditor(page: Page, slug: string) {
 
 /** Selects text the way a person drags across it, or puts the cursor before it. */
 async function select(page: Page, within: Locator, text: string, collapsed = false) {
+  // Selecting before the page hydrates goes unseen under `next dev` (Phase 18 D17).
+  await hydrated(within);
   await within.evaluate((root, [wanted, before]) => {
     const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
     for (let node = walker.nextNode(); node; node = walker.nextNode()) {
@@ -109,47 +92,43 @@ async function expectNotice(page: Page, text: string) {
 }
 
 test.beforeAll(async ({ browser }) => {
-  // Six sign-ins and five invitations through the screens take about 37 s on Windows.
-  test.setTimeout(90_000);
-  const run = (script: string, ...args: string[]) =>
-    execFileSync(process.execPath, ["node_modules/tsx/dist/cli.mjs", script, ...args], {
-      env: testWebProcessEnv("dev"),
-      encoding: "utf8",
-    });
-  run("tests/helpers/reset-accounts.ts");
-  const output = run("src/cli/create-admin.ts", "--email", "pat6@example.com", "--name", "Pat Admin");
-  admin = await acceptAndSignIn(browser, /http\S+/.exec(output)![0], "pat6@example.com");
-  for (const name of ["Authors", "Reviewers", "Lookers"]) {
-    await admin.goto("/sbus");
-    await admin.getByLabel("Name").fill(name);
-    await admin.getByRole("button", { name: "Create SBU" }).click();
-    await expect(admin.getByRole("link", { name, exact: true })).toBeVisible();
-  }
-  lead = await invite(browser, "Authors", "Lou Lead", "lou6@example.com");
-  writer = await invite(browser, "Authors", "Wes Writer", "wes6@example.com");
-  editor = await invite(browser, "Authors", "Eve Editor", "eve6@example.com");
-  // On a phone (3.11).
-  commenter = await invite(browser, "Reviewers", "Cam Commenter", "cam6@example.com", { width: 390, height: 844 });
-  reader = await invite(browser, "Lookers", "Rae Reader", "rae6@example.com");
-  await openSbu(admin, "Authors");
-  await admin
-    .getByRole("listitem", { name: "Lou Lead" })
-    .getByRole("button", { name: "Make SBU administrator" })
-    .click();
-  await expect(admin.getByText("(lou6@example.com), admin, active")).toBeVisible();
-  await openSbu(lead, "Authors");
-  await lead.getByLabel("Space name").fill("Drafting room");
-  await lead.getByRole("button", { name: "Create space" }).click();
-  await lead.getByRole("link", { name: "Drafting room" }).click();
-  await expect(lead.getByRole("heading", { name: "Drafting room" })).toBeVisible();
-  spaceUrl = new URL(lead.url()).pathname;
-  await lead.goto(`${spaceUrl}/settings`);
-  const reviewers = lead.getByRole("listitem", { name: "Give access: Reviewers" });
-  await reviewers.getByLabel("Comment").check();
-  await reviewers.getByRole("button", { name: "Give access to Reviewers" }).click();
-  await expect(lead.getByRole("listitem", { name: "Access: Reviewers", exact: true })).toContainText("View, Comment");
-  await lead.getByRole("button", { name: "Give access to Lookers" }).click();
-  await expect(lead.getByRole("listitem", { name: "Access: Lookers", exact: true })).toBeVisible();
+  // The people are made directly, as invitations are tested elsewhere, and each signs in (Phase 18
+  // D17). Through invitations this took about 37 s on Windows.
+  const output = execFileSync(
+    process.execPath,
+    [
+      "node_modules/tsx/dist/cli.mjs",
+      "tests/helpers/e2e-people.ts",
+      JSON.stringify({
+        sbus: ["Authors", "Reviewers", "Lookers"],
+        people: [
+          { name: "Lou Lead", email: "lou6@example.com", sbu: "Authors", admin: true },
+          { name: "Wes Writer", email: "wes6@example.com", sbu: "Authors" },
+          { name: "Eve Editor", email: "eve6@example.com", sbu: "Authors" },
+          { name: "Cam Commenter", email: "cam6@example.com", sbu: "Reviewers" },
+          { name: "Rae Reader", email: "rae6@example.com", sbu: "Lookers" },
+        ],
+        space: {
+          name: "Drafting room",
+          sbu: "Authors",
+          grants: [
+            { sbu: "Reviewers", permissions: ["space.view", "space.comment"] },
+            { sbu: "Lookers", permissions: ["space.view"] },
+          ],
+        },
+      }),
+    ],
+    { env: testWebProcessEnv("dev"), encoding: "utf8" },
+  );
+  spaceUrl = `/spaces/${(JSON.parse(output) as { spaceId: string }).spaceId}`;
+  [lead, writer, editor, commenter, reader] = await Promise.all([
+    signIn(browser, "lou6@example.com"),
+    signIn(browser, "wes6@example.com"),
+    signIn(browser, "eve6@example.com"),
+    // On a phone (3.11).
+    signIn(browser, "cam6@example.com", { width: 390, height: 844 }),
+    signIn(browser, "rae6@example.com"),
+  ]);
 });
 
 test("a commenter comments on a page, the writer is told and replies, and a reader only reads", async () => {

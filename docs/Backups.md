@@ -58,7 +58,7 @@ Restore into a **new, empty** database and an **empty** file store. The restore 
    npm run db:migrate
    ```
 
-The restore checks the backup first, loads the dump as the owner, sets up the runtime role, writes the files back and compares every table's row count with the manifest. `npm run db:migrate` then applies any migrations newer than the backup. A backup from a newer Scribehall than the one restoring it is refused.
+The restore checks the backup first, loads the dump as the owner, sets up the runtime role, gathers the tables' statistics for the query planner (`ANALYZE`), writes the files back and compares every table's row count with the manifest. `npm run db:migrate` then applies any migrations newer than the backup. A backup from a newer Scribehall than the one restoring it is refused.
 
 A backup from disk can be restored to S3 or the other way round: set `FILE_STORAGE` for the new installation before restoring.
 

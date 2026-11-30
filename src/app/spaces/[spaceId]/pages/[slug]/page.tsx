@@ -33,6 +33,7 @@ import { PageContent } from "@/components/page-content";
 import { TemplateField } from "@/components/template-field";
 import { VerificationTag } from "@/components/verification-tag";
 import { requirePageAccount } from "@/http/current-actor";
+import { loadShell } from "@/http/shell";
 import { withAnchors } from "@/modules/comments/anchors";
 import {
   loadPage,
@@ -54,16 +55,23 @@ export default async function PagePage({
   params: Promise<{ spaceId: string; slug: string }>;
 }) {
   const { actor } = await requirePageAccount();
+  // The top bar's counts load beside the page's own data (Phase 18 D11).
+  // Any failure shows when the top bar awaits it.
+  loadShell().catch(() => undefined);
   const { spaceId, slug } = await params;
   const result = await loadPage(actor, pageId(spaceId), pageSlug(slug));
   const { page, content, links, people, embeds, files, breadcrumbs, children, copiedFrom, verification } = result;
   const mayEdit = result.permissions.includes("page.edit");
-  const requests = page.isOwner ? await loadPageRequests(actor, page.id) : [];
-  const watch = await loadPageWatch(actor, page.id);
-  const listed = await loadPageFiles(actor, page.id);
-  const comments = await loadPageComments(actor, page.id);
-  const extras = await loadPageExtras(actor, page.id);
-  const sidebar = await loadSpaceSidebar(actor, page.spaceId);
+  // Independent of each other, so loaded at the same time; each checks access itself (Phase 18 D11).
+  const [requests, watch, listed, comments, extras, sidebar] = await Promise.all([
+    page.isOwner ? loadPageRequests(actor, page.id) : [],
+    loadPageWatch(actor, page.id),
+    loadPageFiles(actor, page.id),
+    loadPageComments(actor, page.id),
+    loadPageExtras(actor, page.id),
+    // The page's own load has the space's tree for this person already.
+    loadSpaceSidebar(actor, page.spaceId, result.tree),
+  ]);
   await markVisited(actor, { pageId: page.id });
   // Open threads on the text, highlighted where the reader may see them.
   const highlighted = comments.threads

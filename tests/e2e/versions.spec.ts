@@ -3,6 +3,7 @@ import { execFileSync } from "node:child_process";
 import { expect, test, type Browser, type Page } from "@playwright/test";
 
 import { testWebProcessEnv } from "../../src/config/tooling-env";
+import { hydrated } from "../helpers/hydrated";
 import { PNG } from "../helpers/sample-files";
 
 const PASSWORD = "correct horse battery";
@@ -160,6 +161,7 @@ test("two versions are compared, and changes are reached by keyboard", async () 
   await expect(result.locator("ins.change-block")).toContainText("AddedBring a pen");
   await expect(result).toContainText("We meet on");
 
+  await hydrated(reader.getByRole("button", { name: "Next change" }));
   await reader.getByRole("button", { name: "Next change" }).focus();
   await reader.keyboard.press("Enter");
   await expect(reader.getByText("Change 1 of 3")).toBeVisible();

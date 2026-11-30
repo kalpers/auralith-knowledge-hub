@@ -208,3 +208,44 @@ test("a person sets a title and photo, and others see them on the profile", asyn
   const signedOut = await (await writer.context().browser()!.newContext()).newPage();
   expect((await signedOut.request.get(new URL(source, writer.url()).toString())).status()).toBe(401);
 });
+
+test("home lists my drafts, watched updates, recent items and favorites, and drops a page once restricted (12.1)", async () => {
+  await create("Petty cash", "Kept in the blue tin.");
+  await reader.goto(pageUrl("petty-cash"));
+  await reader.getByRole("button", { name: "Watch", exact: true }).click();
+  await expect(reader.getByRole("button", { name: "Stop watching" })).toBeVisible();
+  await reader.getByRole("button", { name: "Add to favorites" }).click();
+  await expect(reader.getByText("Added to your favorites.")).toBeVisible();
+
+  // An unpublished change is the writer's draft, until it is published.
+  await writer.goto(`${pageUrl("petty-cash")}/edit`);
+  await expect(textOf(writer)).toBeVisible();
+  await textOf(writer).click();
+  await writer.keyboard.press("Control+End");
+  await writer.keyboard.type(" Count it on Fridays.");
+  await expect(writer.getByText("All changes saved.")).toBeVisible();
+  // The collaboration process stores the draft a moment after it has the change.
+  await expect(async () => {
+    await writer.goto("/");
+    await expect(section(writer, "My drafts").getByRole("link", { name: "Petty cash" })).toBeVisible({ timeout: 1_000 });
+  }).toPass({ timeout: 15_000 });
+  await writer.goto(`${pageUrl("petty-cash")}/edit`);
+  await publish(writer, "Petty cash");
+  await writer.goto("/");
+  await expect(section(writer, "My drafts").getByRole("link", { name: "Petty cash" })).toHaveCount(0);
+
+  await reader.goto("/");
+  for (const name of ["Watched updates", "Recent", "Favorites"]) {
+    await expect(section(reader, name).getByRole("link", { name: "Petty cash" })).toBeVisible();
+  }
+
+  await writer.goto(`${pageUrl("petty-cash")}/restrictions`);
+  await writer.getByRole("button", { name: "Restrict viewing" }).click();
+  await expect(writer.getByText("Restriction saved.")).toBeVisible();
+  await reader.goto("/");
+  for (const name of ["Watched updates", "Recent", "Favorites"]) {
+    await expect(section(reader, name)).toBeVisible();
+    await expect(section(reader, name).getByRole("link", { name: "Petty cash" })).toHaveCount(0);
+  }
+  await expect(reader.locator("main")).not.toContainText("Petty cash");
+});

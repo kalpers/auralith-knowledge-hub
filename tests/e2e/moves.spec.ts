@@ -83,6 +83,8 @@ const treeItem = (page: Page, title: string) =>
   page.getByRole("navigation", { name: "Pages" }).getByRole("listitem", { name: title, exact: true });
 
 test.beforeAll(async ({ browser }) => {
+  // Five invitations, sign-ins and two spaces through the screens take about 30 s on Windows.
+  test.setTimeout(90_000);
   const run = (script: string, ...args: string[]) =>
     execFileSync(process.execPath, ["node_modules/tsx/dist/cli.mjs", script, ...args], {
       env: testWebProcessEnv("dev"),

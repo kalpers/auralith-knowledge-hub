@@ -224,7 +224,7 @@ export function Toolbar({ editor, tree, ownId }: { editor: Editor; tree: TreeNod
           title={{ emoji: "Emoji", markdown: "Insert Markdown", keys: "Keyboard shortcuts" }[dialog]}
           onClose={() => {
             setDialog(undefined);
-            editor.commands.focus();
+            if (!editor.isDestroyed) editor.commands.focus();
           }}
         >
           {dialog === "emoji" ? (

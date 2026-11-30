@@ -16,6 +16,7 @@ import {
   lockSpaceOfPage,
   lockSpaces,
   pageFilter,
+  pageFilterIn,
   requirePagePermission,
   requirePlacement,
   type PagePermission,
@@ -281,6 +282,17 @@ export async function getPage(
 
     const ancestors = await ancestorIds(tx, page.id);
     const related = [...ancestors, ...(page.copiedFromPageId ? [page.copiedFromPageId] : [])];
+    // Access is worked out only in the spaces these pages are in, not in every space (Phase 18 D11).
+    const relatedSpaces =
+      related.length === 0
+        ? []
+        : [
+            ...new Set(
+              (await tx.select({ spaceId: pages.spaceId }).from(pages).where(inArray(pages.id, related))).map(
+                (row) => row.spaceId,
+              ),
+            ),
+          ];
     const visible =
       related.length === 0
         ? []
@@ -292,7 +304,7 @@ export async function getPage(
               spaceId: pages.spaceId,
             })
             .from(pages)
-            .where(and(inArray(pages.id, related), pageFilter(user.id, "page.view")));
+            .where(and(inArray(pages.id, related), pageFilterIn(user.id, "page.view", relatedSpaces)));
     const byId = new Map(visible.map((row) => [row.id, { title: row.title, path: pagePath(row) }]));
     const tree = await loadTree(tx, user.id, page.spaceId);
     const find = (nodes: TreeNode[]): TreeNode | undefined => {

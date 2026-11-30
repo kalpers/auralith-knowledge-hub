@@ -14,13 +14,40 @@ export type PagePermission =
   | "page.delete"
   | "page.export";
 
+/**
+ * Where access is worked out: every space, one space (an ID or SQL), or one page. The result for
+ * the pages in scope is always the same; a smaller scope only does less work.
+ */
+export type AccessScope = string | SQL | { pageId: string } | undefined;
+
+function isPageScope(scope: AccessScope): scope is { pageId: string } {
+  return typeof scope === "object" && scope !== null && "pageId" in scope;
+}
+
+/** The page and every page above it, which are the only restrictions that can apply to it. */
+function chainOf(pageId: string): SQL {
+  return sql`(
+    with recursive chain as (
+      select id, parent_id from pages where id = ${pageId}
+      union all
+      select p.id, p.parent_id from pages p join chain c on p.id = c.parent_id
+    )
+    select id from chain
+  )`;
+}
+
 /** The restrictions that exclude a user, as (page_id, kind). */
-export function blockedPages(userId: string, spaceId?: string | SQL): SQL {
+export function blockedPages(userId: string, scope?: AccessScope): SQL {
+  const where = isPageScope(scope)
+    ? sql`r.page_id in ${chainOf(scope.pageId)}`
+    : scope
+      ? sql`p.space_id = ${scope}`
+      : sql`true`;
   return sql`(
     select r.page_id, r.kind
     from page_restrictions r
     join pages p on p.id = r.page_id
-    where ${spaceId ? sql`p.space_id = ${spaceId}` : sql`true`} and not exists (
+    where ${where} and not exists (
       select 1 from page_restriction_members m
       where m.restriction_id = r.id and (
         m.user_id = ${userId}
@@ -38,19 +65,29 @@ export function blockedPages(userId: string, spaceId?: string | SQL): SQL {
  * - An edit restriction applies to its own page only. Deleting needs edit.
  * - A page that was never published is visible only to people who can edit it.
  *
- * Giving a space limits the work to it. The result for its pages is the same.
+ * Giving a space or a page limits the work to it. The result for the pages in scope is the same: a
+ * single page only needs the restrictions on itself and the pages above it (Phase 18 D10).
  */
-export function pageAccess(userId: string, spaceId?: string | SQL): SQL {
-  const inSpace = spaceId ? sql`p.space_id = ${spaceId}` : sql`true`;
+export function pageAccess(userId: string, scope?: AccessScope): SQL {
+  const inScope = isPageScope(scope)
+    ? sql`p.id = ${scope.pageId}`
+    : scope
+      ? sql`p.space_id = ${scope}`
+      : sql`true`;
+  const spaceOfScope = isPageScope(scope)
+    ? sql`where a.space_id = (select space_id from pages where id = ${scope.pageId})`
+    : scope
+      ? sql`where a.space_id = ${scope}`
+      : sql``;
   return sql`(
     with recursive
-      blocked as materialized ${blockedPages(userId, spaceId)},
+      blocked as materialized ${blockedPages(userId, scope)},
       hidden as (
         select b.page_id from blocked b where b.kind = 'view'
         union
         select p.id from pages p join hidden h on p.parent_id = h.page_id
       ),
-      space_rights as materialized (select a.space_id, a.permission from ${spaceAccess(userId)} a),
+      space_rights as materialized (select a.space_id, a.permission from ${spaceAccess(userId)} a ${spaceOfScope}),
       visible as (
         select
           p.id as page_id,
@@ -63,7 +100,7 @@ export function pageAccess(userId: string, spaceId?: string | SQL): SQL {
             select 1 from blocked b where b.page_id = p.id and b.kind = 'edit'
           ) as can_edit
         from pages p
-        where p.trashed_at is null and ${inSpace} and not exists (
+        where p.trashed_at is null and ${inScope} and not exists (
           select 1 from hidden h where h.page_id = p.id
         )
       )
@@ -96,7 +133,7 @@ export async function getPagePermissions(
   pageId: string,
 ): Promise<Set<PagePermission>> {
   const rows = await tx.execute<{ permission: PagePermission }>(
-    sql`select a.permission from ${pageAccess(userId, sql`(select space_id from pages where id = ${pageId})`)} a where a.page_id = ${pageId}`,
+    sql`select a.permission from ${pageAccess(userId, { pageId })} a where a.page_id = ${pageId}`,
   );
   return new Set(rows.map((row) => row.permission));
 }
@@ -120,15 +157,21 @@ export async function requirePagePermission(
   options: { lock?: "space" | "page" } = {},
 ): Promise<AuthorizedPage> {
   if (options.lock === "space") await lockSpaceOfPage(tx, pageId);
-  const query = tx.select().from(pages).where(eq(pages.id, pageId)).$dynamic();
-  const [page] = options.lock ? await query.for("no key update") : await query;
-  const user = await requireUser(tx, actor);
-  if (!page || page.organizationId !== user.organizationId) throw new AppError("not_found");
-
-  const permissions = await getPagePermissions(tx, user.id, page.id);
-  if (!permissions.has("page.view")) throw new AppError("not_found");
-  if (!permissions.has(permission)) throw new AppError("forbidden");
-  return { user, page, permissions };
+  const load = async () => {
+    const query = tx.select().from(pages).where(eq(pages.id, pageId)).$dynamic();
+    const [page] = options.lock ? await query.for("no key update") : await query;
+    const user = await requireUser(tx, actor);
+    if (!page || page.organizationId !== user.organizationId) throw new AppError("not_found");
+    return { user, page, permissions: await getPagePermissions(tx, user.id, page.id) };
+  };
+  // A screen reading several things about one page checks it once (Phase 18 A1). Locks never reuse.
+  const found =
+    !options.lock && actor?.readChecks
+      ? await actor.readChecks.remember(`page:${actor.userId}:${actor.sessionId}:${pageId}`, load)
+      : await load();
+  if (!found.permissions.has("page.view")) throw new AppError("not_found");
+  if (!found.permissions.has(permission)) throw new AppError("forbidden");
+  return found;
 }
 
 /**

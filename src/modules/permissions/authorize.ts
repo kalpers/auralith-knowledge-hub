@@ -15,9 +15,16 @@ import {
   permissionsForRoles,
   type OrganizationPermission,
 } from "./organization-permissions";
+import type { ReadChecks } from "./read-checks";
 
 /** Who a request says it is. Nothing is allowed until it is checked in the transaction. */
-export type Actor = { userId: string; sessionId: string; requestId: string };
+export type Actor = {
+  userId: string;
+  sessionId: string;
+  requestId: string;
+  /** Only on a signed-in screen's actor: checks without a lock are made once per request (Phase 18 A1). */
+  readChecks?: ReadChecks;
+};
 
 export type AuthorizedUser = {
   id: string;
@@ -30,14 +37,27 @@ export type AuthorizedUser = {
   permissions: Set<OrganizationPermission>;
 };
 
-/** Loads the current state of the actor. Throws unless they are active with a live session. */
+/**
+ * Loads the current state of the actor. Throws unless they are active with a live session. Without
+ * a lock, a screen's actor reuses the answer from earlier in the same request.
+ */
 async function loadActor(
   tx: Transaction,
   actor: Actor | null,
   lock: "share" | "no key update" | undefined,
 ): Promise<AuthorizedUser> {
   if (!actor) throw new AppError("unauthenticated");
+  if (!lock && actor.readChecks) {
+    return actor.readChecks.remember(`user:${actor.userId}:${actor.sessionId}`, () => loadFresh(tx, actor, lock));
+  }
+  return loadFresh(tx, actor, lock);
+}
 
+async function loadFresh(
+  tx: Transaction,
+  actor: Actor,
+  lock: "share" | "no key update" | undefined,
+): Promise<AuthorizedUser> {
   const query = tx.select().from(users).where(eq(users.id, actor.userId)).$dynamic();
   const [user] = lock ? await query.for(lock) : await query;
   if (user?.status !== "active") throw new AppError("unauthenticated");

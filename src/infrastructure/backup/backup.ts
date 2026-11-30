@@ -269,6 +269,9 @@ export async function restoreBackup(settings: BackupSettings, folder: string): P
       env,
     );
     await applyRoles(settings.ownerUrl, settings.runtimeUrl);
+    // pg_restore leaves the tables without statistics, so queries are planned blind until
+    // autovacuum gets to each table. Gathered at once instead (Phase 18).
+    await sql`analyze`;
 
     for (const file of manifest.files) {
       const size = (await stat(path.join(folder, FILES, file.key))).size;

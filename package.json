@@ -28,6 +28,8 @@
     "backup:verify": "tsx src/cli/backup.ts verify",
     "backup:restore": "tsx src/cli/backup.ts restore",
     "search:reindex": "tsx src/cli/reindex-search.ts",
+    "load:data": "tsx tests/load/make-data.ts",
+    "load": "tsx tests/load/run-load.ts",
     "admin:create": "tsx src/cli/create-admin.ts",
     "admin:recover": "tsx src/cli/recover-admin.ts"
   },

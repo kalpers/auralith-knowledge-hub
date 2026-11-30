@@ -79,7 +79,8 @@ export function CommentEditor(props: {
       return;
     }
     key.current = "";
-    editor.commands.setContent(EMPTY);
+    // A reply box may have closed while the comment was sent, taking its editor with it.
+    if (!editor.isDestroyed) editor.commands.setContent(EMPTY);
   }
 
   const [address, setAddress] = useState("");

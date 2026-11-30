@@ -114,6 +114,9 @@ async function announce(
   event: { id: string; pageId: string; number: number },
   emailEnabled: boolean,
 ): Promise<void> {
+  // Notices are delivered side by side (Phase 18 A3). Publishes of one page take turns, so repeated
+  // publishes still group into one notice (9.5). Nothing else waits on this lock.
+  await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${`announce:${event.pageId}`}, 0))`);
   const [page] = await tx.select().from(pages).where(eq(pages.id, event.pageId));
   const [version] = await tx
     .select()

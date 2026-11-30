@@ -9,6 +9,7 @@ import { listAccessRequests, listMyPageRequests } from "@/modules/pages/access-r
 import { listDiscardedDrafts } from "@/modules/pages/discarded-drafts";
 import { getDraft, getPage, getTree, listPossibleParents } from "@/modules/pages/pages";
 import { getSpaceSidebar, type SpaceSidebar } from "@/modules/pages/space-sidebar";
+import type { TreeNode } from "@/modules/pages/tree";
 import { getRestrictions, listHiddenRestrictions } from "@/modules/pages/restrictions";
 import { findPeopleForPage } from "@/modules/pages/page-people";
 import { pagePath } from "@/modules/pages/page-path";
@@ -158,7 +159,8 @@ export const loadSpacePage = (actor: Actor, spaceId: string) =>
  * The space sidebar on space and page screens (Phase 16, D7, C2): the space and the same filtered
  * tree as the space home.
  */
-export const loadSpaceSidebar = (actor: Actor, spaceId: string) => loadForPage(() => spaceSidebar(actor, spaceId));
+export const loadSpaceSidebar = (actor: Actor, spaceId: string, tree?: TreeNode[]) =>
+  loadForPage(() => spaceSidebar(actor, spaceId, tree));
 
 /**
  * The sidebar for a screen that belongs to a space but that some people may open without viewing
@@ -173,7 +175,7 @@ export async function loadOptionalSpaceSidebar(actor: Actor, spaceId: string) {
   }
 }
 
-const spaceSidebar = (actor: Actor, spaceId: string) => getSpaceSidebar(getDatabase(), actor, spaceId);
+const spaceSidebar = (actor: Actor, spaceId: string, tree?: TreeNode[]) => getSpaceSidebar(getDatabase(), actor, spaceId, tree);
 
 export type SpaceSidebarData = SpaceSidebar;
 

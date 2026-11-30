@@ -10,6 +10,7 @@ import { getMyAccount } from "@/modules/auth/account";
 import { sessionCookieName, sessionSecret } from "@/modules/auth/auth-options";
 import { resolveSession } from "@/modules/auth/sessions";
 import type { Actor } from "@/modules/permissions/authorize";
+import { ReadChecks } from "@/modules/permissions/read-checks";
 
 /** Who the session cookie belongs to. Commands check it again in their own transaction. */
 export const getCurrentActor = cache(async (): Promise<Actor | null> => {
@@ -28,10 +29,14 @@ export const getCurrentActor = cache(async (): Promise<Actor | null> => {
   return live ? { ...live, requestId: createRequestId() } : null;
 });
 
-/** For pages. Sends people who aren't signed in, or must set up two-step sign-in, elsewhere. */
+/**
+ * For pages. Sends people who aren't signed in, or must set up two-step sign-in, elsewhere. The
+ * actor it gives makes its read-only checks once for the request (Phase 18 A1); screens only read.
+ */
 export const requirePageAccount = cache(async () => {
-  const actor = await getCurrentActor();
-  if (!actor) redirect("/sign-in");
+  const found = await getCurrentActor();
+  if (!found) redirect("/sign-in");
+  const actor: Actor = { ...found, readChecks: new ReadChecks() };
   const account = await loadForPage(() => getMyAccount(getDatabase(), actor));
   if (account.mustSetUpTwoStep) redirect("/two-step-setup");
   return { actor, account };
