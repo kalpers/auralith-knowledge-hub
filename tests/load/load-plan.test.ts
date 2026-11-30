@@ -67,11 +67,11 @@ describe("roles in a run", () => {
 
 describe("guards", () => {
   it("refuses anything but the load database", () => {
-    expect(() => assertLoadDatabaseUrl("postgresql://a:b@127.0.0.1:5433/scribehall_load_test")).not.toThrow();
-    expect(() => assertLoadDatabaseUrl("postgresql://a:b@127.0.0.1:5433/scribehall_load_gen_test")).not.toThrow();
-    expect(() => assertLoadDatabaseUrl("postgresql://a:b@127.0.0.1:5433/scribehall_test")).toThrow();
-    expect(() => assertLoadDatabaseUrl("postgresql://a:b@127.0.0.1:5433/scribehall")).toThrow();
-    expect(() => assertLoadDatabaseUrl("postgresql://a:b@db.example.com/scribehall_load_test")).toThrow();
+    expect(() => assertLoadDatabaseUrl("postgresql://a:b@127.0.0.1:5433/auralith_load_test")).not.toThrow();
+    expect(() => assertLoadDatabaseUrl("postgresql://a:b@127.0.0.1:5433/auralith_load_gen_test")).not.toThrow();
+    expect(() => assertLoadDatabaseUrl("postgresql://a:b@127.0.0.1:5433/auralith_test")).toThrow();
+    expect(() => assertLoadDatabaseUrl("postgresql://a:b@127.0.0.1:5433/auralith")).toThrow();
+    expect(() => assertLoadDatabaseUrl("postgresql://a:b@db.example.com/auralith_load_test")).toThrow();
   });
 
   it("refuses an app that isn't on this machine", () => {

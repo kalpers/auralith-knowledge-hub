@@ -9,16 +9,16 @@ export type Database = PostgresJsDatabase<typeof schema>;
 type Connection = { client: postgres.Sql; database: Database };
 
 // Stored on globalThis so dev-server hot reloads reuse one connection pool.
-const store = globalThis as typeof globalThis & { scribehallConnection?: Connection };
+const store = globalThis as typeof globalThis & { auralithConnection?: Connection };
 
 /** The application database. Connections open on the first query. */
 export function getDatabase(): Database {
-  if (!store.scribehallConnection) {
+  if (!store.auralithConnection) {
     const client = postgres(getEnv().DATABASE_URL, { max: 10, connect_timeout: 10 });
-    store.scribehallConnection = { client, database: drizzle(client, { schema }) };
+    store.auralithConnection = { client, database: drizzle(client, { schema }) };
   }
 
-  return store.scribehallConnection.database;
+  return store.auralithConnection.database;
 }
 
 /** One connection of its own that is never recycled, for listening and locks. */
@@ -35,7 +35,7 @@ export function createDedicatedClient(onclose?: () => void): postgres.Sql {
 
 /** Closes the pool so short-lived processes can exit. */
 export async function closeDatabase(): Promise<void> {
-  const connection = store.scribehallConnection;
-  store.scribehallConnection = undefined;
+  const connection = store.auralithConnection;
+  store.auralithConnection = undefined;
   await connection?.client.end();
 }

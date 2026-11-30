@@ -53,7 +53,7 @@ export class ResourceSampler {
     private readonly roots: Record<string, number>,
     private readonly owner: ReturnType<typeof postgres>,
     private readonly databaseName: string,
-    private readonly containerName = "scribehall-postgres-1",
+    private readonly containerName = "auralith-postgres-1",
   ) {}
 
   start(): void {

@@ -220,7 +220,7 @@ describe("writing and publishing", () => {
     await refused(sql`truncate pages cascade`);
     // The purge setting for one page doesn't open another's versions.
     const other = await page("Other");
-    await refused(sql`with s as (select set_config('scribehall.purging_page', ${other.id}, true)) delete from page_versions where page_id = ${id} and (select true from s)`);
+    await refused(sql`with s as (select set_config('auralith.purging_page', ${other.id}, true)) delete from page_versions where page_id = ${id} and (select true from s)`);
   });
 
   it("rolls back a publish that fails late", async () => {

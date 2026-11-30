@@ -10,7 +10,7 @@ import type { TreeNode } from "@/modules/pages/tree";
 
 import { newRequestKey } from "./request-key";
 
-const TYPE = "application/x-scribehall-page";
+const TYPE = "application/x-auralith-page";
 
 /** The pages leading to a page, and the page itself. */
 export function pathTo(nodes: TreeNode[], pageId: string): string[] {

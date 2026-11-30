@@ -29,7 +29,7 @@ export type BackupTools = { pgDump: string; pgRestore: string };
 export type Manifest = {
   format: number;
   createdAt: string;
-  scribehallVersion: string;
+  appVersion: string;
   migrations: number;
   database: { file: string; bytes: number; sha256: string };
   files: { key: string; bytes: number; sha256: string }[];
@@ -187,7 +187,7 @@ export async function takeBackup(settings: BackupSettings, folder: string): Prom
     const manifest: Manifest = {
       format: FORMAT,
       createdAt: new Date().toISOString(),
-      scribehallVersion: await projectVersion(projectDirectory),
+      appVersion: await projectVersion(projectDirectory),
       migrations,
       database: { file: DUMP, ...(await checksumOf(path.join(folder, DUMP))) },
       files,
@@ -210,7 +210,7 @@ export async function verifyBackup(settings: Pick<BackupSettings, "tools">, fold
   try {
     manifest = JSON.parse(await readFile(path.join(folder, MANIFEST), "utf8")) as Manifest;
   } catch {
-    throw new BackupError("manifest.json is missing or unreadable, so this is not a Auralith Knowledge Hub backup.");
+    throw new BackupError("manifest.json is missing or unreadable, so this is not an Auralith Knowledge Hub backup.");
   }
   if (manifest.format !== FORMAT) throw new BackupError(`Backup format ${manifest.format} is not one this version reads.`);
 

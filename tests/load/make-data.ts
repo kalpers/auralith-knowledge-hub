@@ -65,7 +65,7 @@ import {
  *   npm run load:data                     the full set, about 10,000 pages
  *   npm run load:data -- --pages 50 --people 20 --suffix gen --no-backup
  *
- * Into `scribehall_load_test` (or `scribehall_load_<suffix>_test`) beside the test database, with
+ * Into `auralith_load_test` (or `auralith_load_<suffix>_test`) beside the test database, with
  * files in `.local/load/<name>/files`. Never anywhere else.
  */
 

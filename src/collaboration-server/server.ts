@@ -26,7 +26,7 @@ import { withoutCommentMarks } from "@/modules/comments/anchors";
 import { SCHEMA_VERSION } from "@/modules/pages/content";
 import type { Actor } from "@/modules/permissions/authorize";
 
-export const ACCESS_CHANNEL = "scribehall_access";
+export const ACCESS_CHANNEL = "auralith_access";
 const PING = "ping";
 
 const limits = {

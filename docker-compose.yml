@@ -1,4 +1,4 @@
-name: scribehall
+name: auralith
 
 services:
   postgres:
@@ -24,7 +24,7 @@ services:
   test-s3:
     image: versity/versitygw:v1.11.0
     environment:
-      ROOT_ACCESS_KEY: scribehall
+      ROOT_ACCESS_KEY: auralith
       ROOT_SECRET_KEY: local_test_only
     command: ["--port", ":7070", "--health", "/health", "--quiet", "posix", "/data"]
     ports:

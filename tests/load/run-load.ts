@@ -243,7 +243,7 @@ class Run {
               return user.search(this.word(), SEALED_MARKER);
             case "upload": {
               const size = Math.round(between(100_000, 10_000_000));
-              return user.upload(this.pageUrl(page), `load-${person}-${Date.now()}.txt`, Buffer.alloc(size, "scribehall load test\n"));
+              return user.upload(this.pageUrl(page), `load-${person}-${Date.now()}.txt`, Buffer.alloc(size, "auralith load test\n"));
             }
             case "share":
               return user.share(this.pageUrl(page), nameOf(pick(random, colleagues)));

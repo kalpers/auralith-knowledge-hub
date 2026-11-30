@@ -42,7 +42,7 @@ export class HttpPerson {
     });
     this.keep(response);
     await response.arrayBuffer();
-    if (![...this.cookies.keys()].some((name) => name.endsWith("scribehall.session"))) {
+    if (![...this.cookies.keys()].some((name) => name.endsWith("auralith.session"))) {
       throw new StepError(response.status === 429 ? "429" : "sign-in-refused");
     }
   }

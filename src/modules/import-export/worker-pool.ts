@@ -29,10 +29,10 @@ export class WorkTooLongError extends AppError {
 type Pool = { piscina: Piscina<WorkerTask, WorkerOutcome>; running: number; waiting: (() => void)[] };
 
 // On globalThis, so a dev-server reload keeps one pool rather than starting another.
-const store = globalThis as typeof globalThis & { scribehallWorkers?: Pool };
+const store = globalThis as typeof globalThis & { auralithWorkers?: Pool };
 
 function pool(): Pool {
-  store.scribehallWorkers ??= {
+  store.auralithWorkers ??= {
     piscina: new Piscina({
       filename: pathToFileURL(path.join(process.cwd(), "src", "modules", "import-export", "worker-entry.mjs")).href,
       minThreads: 0,
@@ -42,7 +42,7 @@ function pool(): Pool {
     running: 0,
     waiting: [],
   };
-  return store.scribehallWorkers;
+  return store.auralithWorkers;
 }
 
 async function slot(work: Pool): Promise<() => void> {

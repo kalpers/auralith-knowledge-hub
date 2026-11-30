@@ -37,8 +37,8 @@ export type UploadInput = {
 };
 
 // Exactly one web process runs, so counting here is enough. On globalThis for dev-server reloads.
-const store = globalThis as typeof globalThis & { scribehallUploads?: Map<string, number> };
-const running = (store.scribehallUploads ??= new Map<string, number>());
+const store = globalThis as typeof globalThis & { auralithUploads?: Map<string, number> };
+const running = (store.auralithUploads ??= new Map<string, number>());
 
 /** Adds a file to a page, or a new version of the file with that name. */
 export async function uploadFile(

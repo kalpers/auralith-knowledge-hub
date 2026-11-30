@@ -34,7 +34,7 @@ import { createEmptyTestDatabase, siblingTestDatabase } from "../../helpers/test
 
 const tools = { pgDump: postgresTool("pg_dump"), pgRestore: postgresTool("pg_restore") };
 const restored = siblingTestDatabase("restore");
-const folder = () => mkdtempSync(path.join(tmpdir(), "scribehall-backup-"));
+const folder = () => mkdtempSync(path.join(tmpdir(), "auralith-backup-"));
 
 let source: FileStorageService;
 let editor: Actor;
@@ -168,6 +168,6 @@ describe("a damaged backup", () => {
   });
 
   it("is not a backup without its manifest", async () => {
-    await expect(verifyBackup({ tools }, folder())).rejects.toThrow(/not a Auralith Knowledge Hub backup/);
+    await expect(verifyBackup({ tools }, folder())).rejects.toThrow(/not an Auralith Knowledge Hub backup/);
   });
 });
