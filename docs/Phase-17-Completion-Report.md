@@ -1,6 +1,6 @@
 # Phase 17 Completion Report
 
-**Status: built, awaiting owner review. Not committed.**
+**Status: approved by the owner, 2026-11-29. Committed in `ff0e40a`; GitHub Actions passed.**
 
 ## Summary
 
@@ -84,7 +84,7 @@ On a new installation, `.env.example` names the owner `scribehall_owner`. To ren
 | Rules broken on purpose | Caught by tests: an SBU admin reading another SBU's events (refused), a restricted title shown to an organization or SBU admin (hidden in list and CSV), a hidden page told apart from a missing one (same label), the runtime role updating, deleting or truncating audit rows or dropping a trigger (refused), a limit not enforced (each of the 12 refuses past its limit and allows after its window), an inline script or CSP violation on any screen (none, both modes) |
 | D6, 1,000,000 events | Median (slowest of 7): newest 48 (77) ms, one month 36 (48), kind 35 (38), one person 30 (34), one item 190 (238), person named in details 186 (201), SBU filter 32 (34), SBU admin's own log 30 (36), kind and month 28 (34). All within 300 ms |
 | Headers | Checked by the browser test on the production build: a different nonce per request on Home, the audit log and sign-in, matching `nonce` attributes in the HTML, `X-Frame-Options`, `nosniff`, `no-referrer`, COOP, `Permissions-Policy`, no HSTS over http, and the export's sandboxed policy |
-| GitHub Actions | Not run: nothing is committed or pushed. The workflow now uses the two roles and installs `postgresql-client-17` |
+| GitHub Actions | Passed on `ff0e40a`, with the two roles and `postgresql-client-17` |
 
 ## Known limits and follow-ups
 
