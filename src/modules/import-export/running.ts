@@ -6,8 +6,8 @@ import { AppError } from "@/infrastructure/errors/app-error";
 const MAX_PER_PERSON = 2;
 const MAX_IN_ALL = 4;
 
-const store = globalThis as typeof globalThis & { scribehallImportExport?: Map<string, number> };
-const running = (store.scribehallImportExport ??= new Map<string, number>());
+const store = globalThis as typeof globalThis & { auralithImportExport?: Map<string, number> };
+const running = (store.auralithImportExport ??= new Map<string, number>());
 
 /** Counts one more for the person, or refuses as busy. The returned function ends it, once. */
 export function claimRun(userId: string): () => void {

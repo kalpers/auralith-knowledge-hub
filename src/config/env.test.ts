@@ -4,7 +4,7 @@ import { parseEnv } from "./env";
 import { assertSafeTestDatabaseUrl } from "./test-database-url";
 
 const valid = {
-  DATABASE_URL: "postgresql://user:secret-value@127.0.0.1:5433/scribehall",
+  DATABASE_URL: "postgresql://user:secret-value@127.0.0.1:5433/auralith",
   APP_BASE_URL: "http://127.0.0.1:3100",
   APP_SECRET: Buffer.alloc(32, 1).toString("base64"),
   FILE_DIRECTORY: "/srv/files",
@@ -20,7 +20,7 @@ describe("parseEnv", () => {
   });
 
   it.each([
-    ["DATABASE_URL", "mysql://user@localhost/scribehall"],
+    ["DATABASE_URL", "mysql://user@localhost/auralith"],
     ["APP_BASE_URL", "not a url"],
     ["COLLAB_PORT", "70000"],
     ["COLLAB_PUBLIC_URL", "http://127.0.0.1:3101"],
@@ -86,14 +86,14 @@ describe("parseEnv", () => {
 describe("assertSafeTestDatabaseUrl", () => {
   it("accepts a loopback database ending in _test", () => {
     expect(() =>
-      assertSafeTestDatabaseUrl("postgresql://u:p@127.0.0.1:5433/scribehall_test"),
+      assertSafeTestDatabaseUrl("postgresql://u:p@127.0.0.1:5433/auralith_test"),
     ).not.toThrow();
   });
 
   it.each([
-    "postgresql://u:p@db.example.com/scribehall_test",
-    "postgresql://u:p@127.0.0.1/scribehall",
-    "postgresql://u:p@127.0.0.1/scribehall_test?host=db.example.com",
+    "postgresql://u:p@db.example.com/auralith_test",
+    "postgresql://u:p@127.0.0.1/auralith",
+    "postgresql://u:p@127.0.0.1/auralith_test?host=db.example.com",
   ])("refuses %s", (url) => {
     expect(() => assertSafeTestDatabaseUrl(url)).toThrow();
   });

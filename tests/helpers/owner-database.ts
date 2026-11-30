@@ -7,7 +7,7 @@ import * as schema from "@/db/schema";
 
 // Stored on globalThis so every test file in a worker shares one pool, closed after each file.
 const store = globalThis as typeof globalThis & {
-  scribehallOwner?: { client: postgres.Sql; database: Database };
+  auralithOwner?: { client: postgres.Sql; database: Database };
 };
 
 /**
@@ -15,15 +15,15 @@ const store = globalThis as typeof globalThis & {
  * or check what the triggers refuse. The application itself never connects this way (Phase 17 D18).
  */
 export function ownerDb(): Database {
-  if (!store.scribehallOwner) {
+  if (!store.auralithOwner) {
     const client = postgres(requireTestMigrationDatabaseUrl(), { max: 2, onnotice: () => {} });
-    store.scribehallOwner = { client, database: drizzle(client, { schema }) };
+    store.auralithOwner = { client, database: drizzle(client, { schema }) };
   }
-  return store.scribehallOwner.database;
+  return store.auralithOwner.database;
 }
 
 export async function closeOwnerDb(): Promise<void> {
-  const owner = store.scribehallOwner;
-  store.scribehallOwner = undefined;
+  const owner = store.auralithOwner;
+  store.auralithOwner = undefined;
   await owner?.client.end();
 }

@@ -184,10 +184,10 @@ async function purge(tx: Transaction, actor: Actor | "system", page: PageRow): P
   await forgetPage(tx, page.id);
   await purgeFilesOfPage(tx, actor, page);
   // Lets the append-only trigger accept deletions for this page, in this transaction only.
-  await tx.execute(sql`select set_config('scribehall.purging_page', ${page.id}, true)`);
+  await tx.execute(sql`select set_config('auralith.purging_page', ${page.id}, true)`);
   await tx.delete(pageVersions).where(eq(pageVersions.pageId, page.id));
   await tx.delete(removedPageVersions).where(eq(removedPageVersions.pageId, page.id));
-  await tx.execute(sql`select set_config('scribehall.purging_page', '', true)`);
+  await tx.execute(sql`select set_config('auralith.purging_page', '', true)`);
 
   const restrictions = await tx
     .select({ id: pageRestrictions.id })

@@ -818,7 +818,7 @@ describe("the database refuses", () => {
     const rows = await db().select().from(fileVersions).where(inArray(fileVersions.fileId, [a.fileId, b.fileId]));
     await refused(
       db().transaction(async (tx) => {
-        await tx.execute(sql`select set_config('scribehall.removing_file_version', ${rows[0].id}, true)`);
+        await tx.execute(sql`select set_config('auralith.removing_file_version', ${rows[0].id}, true)`);
         await tx.delete(fileVersions).where(eq(fileVersions.id, rows[1].id));
       }),
     );

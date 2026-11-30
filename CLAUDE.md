@@ -40,7 +40,7 @@ npm run dev                   # web 3100 and collaboration 3101
 npm run lint
 npm run typecheck
 npm run test:unit
-npm run test:integration      # recreates scribehall_test
+npm run test:integration      # recreates auralith_test
 npm run test:e2e              # stop npm run dev first
 npm run build
 npm run db:generate

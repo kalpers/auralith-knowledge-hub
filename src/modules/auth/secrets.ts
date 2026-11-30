@@ -12,7 +12,7 @@ import { getEnv } from "@/config/env";
 /** Derives a separate key for each use from APP_SECRET. */
 export function deriveKey(use: "session" | "two-step" | "recovery-code" | "collaboration"): Buffer {
   const secret = Buffer.from(getEnv().APP_SECRET, "base64");
-  return Buffer.from(hkdfSync("sha256", secret, "", `scribehall:${use}`, 32));
+  return Buffer.from(hkdfSync("sha256", secret, "", `auralith:${use}`, 32));
 }
 
 /** A random 256-bit token. Only its hash is stored. */

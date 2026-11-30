@@ -17,7 +17,7 @@ import { uploadFile, type UploadInput } from "../../src/modules/files/uploads";
 import type { Actor } from "../../src/modules/permissions/authorize";
 
 export function makeDirectory(): string {
-  return mkdtempSync(path.join(tmpdir(), "scribehall-files-"));
+  return mkdtempSync(path.join(tmpdir(), "auralith-files-"));
 }
 
 export const testDisk = () => new DiskStorage(makeDirectory());

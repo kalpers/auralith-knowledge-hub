@@ -24,7 +24,7 @@ import { MAX_MEDIA_WIDTH, MIN_MEDIA_WIDTH } from "@/modules/pages/content-option
 import type { FileInfos } from "./file-infos";
 
 /** Opens the file chooser. */
-export const CHOOSE_FILES = "scribehall-choose-files";
+export const CHOOSE_FILES = "auralith-choose-files";
 
 const referenceOf = (node: Node): FileReference => ({
   fileId: String(node.attrs.fileId),

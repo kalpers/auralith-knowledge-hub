@@ -174,7 +174,7 @@ test("an invited person signs in and out, and can't reach admin pages", async ({
   }
 
   const cookies = await person.context().cookies();
-  const session = cookies.find(({ name }) => name === "scribehall.session")!;
+  const session = cookies.find(({ name }) => name === "auralith.session")!;
   expect(session).toMatchObject({ httpOnly: true, sameSite: "Lax" });
   expect(await (await person.request.get("/api/auth/session")).text()).not.toMatch(
     /sessionToken|uma@/,

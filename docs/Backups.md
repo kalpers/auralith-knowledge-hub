@@ -29,7 +29,7 @@ Backups connect as the schema owner in `MIGRATION_DATABASE_URL`, and read files 
 ## Taking a backup
 
 ```
-npm run backup -- --to D:\backups\scribehall-2026-11-29
+npm run backup -- --to D:\backups\auralith-2026-11-29
 ```
 
 The folder must be new or empty. Auralith Knowledge Hub can keep running while the backup is taken. The database is dumped from one snapshot, and then exactly the files that snapshot refers to are copied. Removed files stay in storage for a day before they are deleted, so none disappear while a backup runs.
@@ -39,7 +39,7 @@ If the command warns that some files were already missing from storage, the inst
 ## Checking a backup
 
 ```
-npm run backup:verify -- --from D:\backups\scribehall-2026-11-29
+npm run backup:verify -- --from D:\backups\auralith-2026-11-29
 ```
 
 This checks every checksum and that `pg_restore` can read the dump. It changes nothing. Check a backup after copying it somewhere else.
@@ -54,7 +54,7 @@ Restore into a **new, empty** database and an **empty** file store. The restore 
 4. Run:
 
    ```
-   npm run backup:restore -- --from D:\backups\scribehall-2026-11-29
+   npm run backup:restore -- --from D:\backups\auralith-2026-11-29
    npm run db:migrate
    ```
 
@@ -67,7 +67,7 @@ A backup from disk can be restored to S3 or the other way round: set `FILE_STORA
 Auralith Knowledge Hub has no schedule of its own. Use the system's:
 
 - **Windows:** Task Scheduler, a daily task running `npm run backup -- --to <a new folder named by date>` in the Auralith Knowledge Hub folder.
-- **Linux:** a systemd timer or a cron entry, such as `30 2 * * * cd /srv/scribehall && npm run backup -- --to /var/backups/scribehall/$(date +\%F)`.
+- **Linux:** a systemd timer or a cron entry, such as `30 2 * * * cd /srv/auralith && npm run backup -- --to /var/backups/auralith/$(date +\%F)`.
 
 Then:
 

@@ -31,7 +31,7 @@ const REMINDERS_MS = 60 * 60 * 1000;
 const SPACE_DELETION_MS = 60 * 1000;
 
 // Stored on globalThis so dev-server reloads don't start a second worker.
-const store = globalThis as typeof globalThis & { scribehallOutboxWorker?: true };
+const store = globalThis as typeof globalThis & { auralithOutboxWorker?: true };
 
 const definitions = {
   ...accountEventDefinitions,
@@ -96,8 +96,8 @@ function repeat(name: string, work: () => Promise<boolean | void>, interval: num
 }
 
 export function startOutboxWorker(): void {
-  if (store.scribehallOutboxWorker) return;
-  store.scribehallOutboxWorker = true;
+  if (store.auralithOutboxWorker) return;
+  store.auralithOutboxWorker = true;
   // Separate, so a slow mail server delays neither notices nor password resets.
   repeat("outbox", runLocal, POLL_MS);
   repeat("account-email", runAccountEmail, POLL_MS);

@@ -320,12 +320,12 @@ export async function releaseObjects(tx: Transaction, objectIds: string[]): Prom
 async function deleteFileRow(tx: Transaction, fileId: string): Promise<string[]> {
   await deleteFileEntry(tx, fileId);
   // Lets the append-only trigger accept deletions for this file, in this transaction only.
-  await tx.execute(sql`select set_config('scribehall.purging_file', ${fileId}, true)`);
+  await tx.execute(sql`select set_config('auralith.purging_file', ${fileId}, true)`);
   const removed = await tx
     .delete(fileVersions)
     .where(eq(fileVersions.fileId, fileId))
     .returning({ objectId: fileVersions.storedObjectId });
-  await tx.execute(sql`select set_config('scribehall.purging_file', '', true)`);
+  await tx.execute(sql`select set_config('auralith.purging_file', '', true)`);
   await tx.delete(files).where(eq(files.id, fileId));
   return removed.map(({ objectId }) => objectId);
 }
@@ -343,12 +343,12 @@ export async function removeFileVersions(
   const objectIds: string[] = [];
   for (const { id, fileId, number } of versions) {
     // Lets the append-only trigger accept deletion of this version, in this transaction only.
-    await tx.execute(sql`select set_config('scribehall.removing_file_version', ${id}, true)`);
+    await tx.execute(sql`select set_config('auralith.removing_file_version', ${id}, true)`);
     const removed = await tx
       .delete(fileVersions)
       .where(eq(fileVersions.id, id))
       .returning({ objectId: fileVersions.storedObjectId });
-    await tx.execute(sql`select set_config('scribehall.removing_file_version', '', true)`);
+    await tx.execute(sql`select set_config('auralith.removing_file_version', '', true)`);
     objectIds.push(...removed.map(({ objectId }) => objectId));
     await auditFile(tx, actor, { type: "file", id: fileId }, page, "files.version-removed", {
       pageId: page.id,

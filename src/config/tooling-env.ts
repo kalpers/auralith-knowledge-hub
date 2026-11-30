@@ -170,10 +170,10 @@ export function loadProcessEnv(target: LoadTarget): NodeJS.ProcessEnv {
 export function testS3Settings() {
   return {
     type: "s3" as const,
-    bucket: "scribehall-test",
+    bucket: "auralith-test",
     region: "us-east-1",
     endpoint: getEnv().TEST_S3_ENDPOINT,
-    credentials: { accessKeyId: "scribehall", secretAccessKey: "local_test_only" },
+    credentials: { accessKeyId: "auralith", secretAccessKey: "local_test_only" },
   };
 }
 

@@ -86,11 +86,11 @@ export class RateLimiter {
 }
 
 // Stored on globalThis so the proxy, route handlers, actions and dev-server reloads share one.
-const store = globalThis as typeof globalThis & { scribehallRateLimiter?: RateLimiter };
+const store = globalThis as typeof globalThis & { auralithRateLimiter?: RateLimiter };
 
 export function getRateLimiter(): RateLimiter {
-  store.scribehallRateLimiter ??= new RateLimiter();
-  return store.scribehallRateLimiter;
+  store.auralithRateLimiter ??= new RateLimiter();
+  return store.auralithRateLimiter;
 }
 
 /**

@@ -30,7 +30,7 @@ This builds the data through the app's own commands, so it is as real as data ma
 | Files | 5,000 notes and pictures |
 | Also | Labels on a third of the pages; each person watches and stars 5 pages and watches a space; a waiting request to copy the 2,000-page space |
 
-It goes into `scribehall_load_test`, with files in `.local/load/load/files`, and ends with a backup in `.local/load/load/backup`. `.local/load/load/data.json` tells the driver who may view what. It holds the run's one password, made at random for each build, so keep it on this machine.
+It goes into `auralith_load_test`, with files in `.local/load/load/files`, and ends with a backup in `.local/load/load/backup`. `.local/load/load/data.json` tells the driver who may view what. It holds the run's one password, made at random for each build, so keep it on this machine.
 
 Sealed pages carry the made-up word `quillfeather` in their title and text. Nobody in the run may view them, so any response that holds the word is a leak.
 

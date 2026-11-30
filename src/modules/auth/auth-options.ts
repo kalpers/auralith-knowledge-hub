@@ -25,7 +25,7 @@ const credentialsSchema = z.object({
 });
 
 export function sessionCookieName(): string {
-  return isSecureSite() ? "__Host-scribehall.session" : "scribehall.session";
+  return isSecureSite() ? "__Host-auralith.session" : "auralith.session";
 }
 
 export function sessionSecret(): string {
