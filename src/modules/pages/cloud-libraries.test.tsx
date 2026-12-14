@@ -1,3 +1,6 @@
+import { readFileSync } from "node:fs";
+import path from "node:path";
+
 import { getSchema } from "@tiptap/core";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
@@ -8,8 +11,8 @@ import type { IconView } from "@/modules/drawing-icons/icon-tree";
 import { pageText } from "@/modules/search/search-rules";
 
 import { drawCanvas, ICON_PATHS } from "./canvas-drawing";
-import { canvasMermaid, canvasOutline, canvasSvg } from "./canvas-export";
-import { SERVICES, serviceName, VENDOR_KEYS, VENDORS } from "./cloud-services";
+import { canvasMermaid, canvasOutline, canvasSvg, vendorTagColor } from "./canvas-export";
+import { mixColors, SERVICES, serviceName, TAG_BRAND_SHARE, VENDOR_COLORS, VENDOR_KEYS, VENDORS } from "./cloud-services";
 import { parseContent, uploadedIconIds, type Canvas } from "./content";
 import { CATEGORY_ICONS, SHAPE_ICONS } from "./content-options";
 import { editorExtensions } from "./editor-extensions";
@@ -153,6 +156,50 @@ describe("drawing services and uploaded icons", () => {
     expect(drawn.tag!.lines).toEqual(["Google Cloud"]);
     expect(drawn.icon!.y).toBeGreaterThan(drawn.box.y);
     expect(drawn.icon!.y + drawn.icon!.size).toBeLessThanOrEqual(drawn.text.y);
+  });
+});
+
+describe("vendor colors (owner, 2026-12-14)", () => {
+  const css = readFileSync(path.join(process.cwd(), "src", "app", "globals.css"), "utf8");
+  const token = (name: string) => new RegExp(`--${name}:\\s*light-dark\\((#[0-9a-f]{6}),\\s*(#[0-9a-f]{6})\\)`).exec(css)!;
+  const [, lightInk, darkInk] = token("color-fg");
+  const [, lightPaper, darkPaper] = token("color-canvas");
+  const luminance = (hex: string) => {
+    const [r, g, b] = [1, 3, 5].map((index) => {
+      const value = parseInt(hex.slice(index, index + 2), 16) / 255;
+      return value <= 0.03928 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
+    });
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  };
+  const contrast = (a: string, b: string) => {
+    const [high, low] = [luminance(a), luminance(b)].sort((x, y) => y - x);
+    return (high + 0.05) / (low + 0.05);
+  };
+
+  it("are the same on screen as in code", () => {
+    for (const vendor of VENDOR_KEYS) expect(css).toContain(`--vendor-${vendor}: ${VENDOR_COLORS[vendor]};`);
+    const content = readFileSync(path.join(process.cwd(), "src", "app", "content.css"), "utf8");
+    expect(content).toContain(`color-mix(in srgb, var(--vendor) ${Math.round(TAG_BRAND_SHARE * 100)}%, var(--color-fg))`);
+    for (const vendor of VENDOR_KEYS) expect(content).toContain(`[data-vendor="${vendor}"] { --vendor: var(--vendor-${vendor}); }`);
+  });
+
+  it.each(VENDOR_KEYS)("keep %s's name readable in light and dark mode, and in the PDF", (vendor) => {
+    const color = VENDOR_COLORS[vendor];
+    expect(contrast(mixColors(color, lightInk, TAG_BRAND_SHARE), lightPaper)).toBeGreaterThanOrEqual(4.5);
+    expect(contrast(mixColors(color, darkInk, TAG_BRAND_SHARE), darkPaper)).toBeGreaterThanOrEqual(4.5);
+    expect(contrast(vendorTagColor(vendor), "#ffffff")).toBeGreaterThanOrEqual(4.5);
+  });
+
+  it("mark a service's shape with its vendor on screen, and color it in the PDF", () => {
+    const html = renderToStaticMarkup(
+      PageContent({ content: parseContent(doc(canvas([shape("a", { service: "snowflake.snowpipe" }), shape("b", { icon: "server", x: 200 })]))), links: {}, people: {}, embeds: {}, files: {}, icons: {} }),
+    );
+    expect(html.match(/data-vendor="snowflake"/g)).toHaveLength(1);
+    const { svg } = canvasSvg(parsedCanvas(canvas([shape("a", { service: "snowflake.snowpipe" }), shape("b", { service: "aws.s3", color: "green", x: 200 })])), PALETTE, {});
+    expect(svg).toContain(`stroke="${VENDOR_COLORS.snowflake}"`);
+    expect(svg).toContain(`fill="${vendorTagColor("snowflake")}">Snowflake</text>`);
+    // A color the writer picked wins over the vendor's.
+    expect(svg).not.toContain(`stroke="${VENDOR_COLORS.aws}"`);
   });
 });
 

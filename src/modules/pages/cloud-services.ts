@@ -16,6 +16,33 @@ export const VENDORS = {
 export type Vendor = keyof typeof VENDORS;
 export const VENDOR_KEYS = Object.keys(VENDORS) as Vendor[];
 
+/**
+ * Each vendor's brand color, for its service icons and its swatch in the palette (owner, 2026-12-14,
+ * changing Phase 22 C1). `globals.css` holds the same values for the screen; a test keeps them alike.
+ */
+export const VENDOR_COLORS: Record<Vendor, string> = {
+  aws: "#ff9900",
+  azure: "#0078d4",
+  microsoft: "#7fba00",
+  databricks: "#ff3621",
+  snowflake: "#29b5e8",
+  gcp: "#4285f4",
+  kubernetes: "#326ce5",
+};
+
+/**
+ * How much of the brand color a vendor's name above its icon takes; the rest is the text color, so
+ * the name stays readable (4.5:1) in light and dark mode. `content.css` mixes the same.
+ */
+export const TAG_BRAND_SHARE = 0.55;
+
+/** `color` mixed with `other`, `share` of the first: as CSS `color-mix(in srgb, ...)` does. */
+export function mixColors(color: string, other: string, share: number): string {
+  const parts = (hex: string) => [1, 3, 5].map((index) => parseInt(hex.slice(index, index + 2), 16));
+  const [a, b] = [parts(color), parts(other)];
+  return `#${a.map((value, index) => Math.round(value * share + b[index] * (1 - share)).toString(16).padStart(2, "0")).join("")}`;
+}
+
 /** Each vendor's services: key, name, and the category icon it is drawn with. */
 const LIBRARIES: Record<Vendor, [key: string, name: string, icon: ShapeIcon][]> = {
   aws: [

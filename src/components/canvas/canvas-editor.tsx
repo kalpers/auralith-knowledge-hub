@@ -533,6 +533,7 @@ function CanvasDialog({ editor, canvasId, pages, onClose }: Props) {
                       onClick={() => addShape(item)}
                     >
                       <PaletteIcon item={item} />
+                      <span className="canvas-palette-name">{item.label}</span>
                     </button>
                   ))}
                 </div>

@@ -144,8 +144,18 @@ test("a writer places a Snowflake service and an uploaded icon, and a reader see
   await openDrawing(writer);
   await expect(nodes(writer)).toHaveCount(5);
 
+  // Every item in the palette shows its name, and a library's items show their vendor's color.
+  await expect(dialogOf(writer).getByRole("button", { name: "Add Database icon" })).toContainText("Database");
+  await libraries(writer).getByText("Snowflake", { exact: true }).click();
+  const inLibrary = libraries(writer).getByRole("button", { name: "Add Snowpipe (Snowflake)" });
+  await expect(inLibrary).toHaveText("Snowpipe");
+  expect(await inLibrary.locator(".canvas-icon").evaluate((icon) => getComputedStyle(icon).stroke)).toBe("rgb(41, 181, 232)");
+  await libraries(writer).getByText("Snowflake", { exact: true }).click();
+
+  // Found items name their library too.
   const search = libraries(writer).getByRole("searchbox", { name: "Find a service or icon" });
   await search.fill("snowpipe");
+  await expect(libraries(writer).getByRole("button", { name: "Add Snowpipe (Snowflake)" })).toHaveText("Snowpipe (Snowflake)");
   await libraries(writer).getByRole("button", { name: "Add Snowpipe (Snowflake)" }).click();
   await expect(node(writer, "Snowpipe")).toBeVisible();
   await expect(node(writer, "Snowpipe")).toHaveAccessibleName("Snowpipe (Snowflake): Snowpipe");
@@ -180,6 +190,9 @@ test("a writer places a Snowflake service and an uploaded icon, and a reader see
   await expect(figure).toContainText("Snowflake");
   await expect(figure).toContainText("Ingest Robot");
   await expect(figure.locator(".canvas-icon-missing")).toHaveCount(0);
+  // The service is drawn in its vendor's color.
+  const service = figure.locator('.canvas-shape[data-vendor="snowflake"]');
+  expect(await service.locator(".canvas-icon").evaluate((icon) => getComputedStyle(icon).stroke)).toBe("rgb(41, 181, 232)");
   await article(reader).getByText("Shapes and connections").click();
   await expect(article(reader).getByText("Snowpipe (Snowflake)", { exact: false }).first()).toBeVisible();
   for (const mode of ["light", "dark"] as const) {

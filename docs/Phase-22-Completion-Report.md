@@ -1,13 +1,12 @@
 # Phase 22 Completion Report
 
-**Status: ready for owner review.** Built as planned: C1, C2 and D1 to D16. The small differences are listed below.
+**Status: ready for owner review.** Built as planned: C1, C2 and D1 to D16, plus D17 and D18, which the owner added during review on 2026-12-14. D18 changes C1 for colors. The small differences are listed below.
 
-The work was committed as `3aa7d98` on `feat/changes` during validation. Later test fixes are not committed:
-- the table list in `migrations-and-seed.test.ts`;
-- the screen lists in `accounts.spec.ts` and `look-and-feel.spec.ts`;
-- the account reset in `drawing-icons.spec.ts`.
+The owner committed the work on `feat/changes` during validation:
+- `3aa7d98`: the phase;
+- `ef24b30`: the test-list fixes and a draft of this report.
 
-This report is also not committed.
+Not committed yet: D17 and D18 (palette names and vendor colors), with their tests, the plan's record of them, and this final report.
 
 ## Summary
 
@@ -37,6 +36,22 @@ This report is also not committed.
   - **Libraries section:** the palette has a "Libraries" section with one search box over the built-in services and the uploaded packs. Each library and pack also has an expandable section.
   - **Starting sets:** "Add a starting set" in the drawing's own panel adds an AWS, Azure, Databricks or Snowflake group of four connected services.
   - **Generic icons:** a service or uploaded icon can be swapped for a generic icon.
+- **Names in the palette (D17).** Every palette item shows its name under its picture, two to a row. Found items also name their library or pack, for example "Snowpipe (Snowflake)".
+- **Vendor colors (D18).**
+  - **Palette:** each library has a swatch in its vendor's brand color.
+  - **Drawings:** service icons are drawn in the brand color, on screen and in the PDF. The vendor's name above the icon mixes 55% brand color with the text color, so it reads at 4.5:1 or more in light and dark mode.
+  - **What stays the same:** a color the writer picks for a shape still wins, and uploaded icons keep their own colors.
+  - **Where the values live:** the colors are tokens in `globals.css` and `VENDOR_COLORS` in code, and a test keeps them alike:
+
+    | Vendor | Color |
+    |---|---|
+    | AWS | `#ff9900` |
+    | Azure | `#0078d4` |
+    | Microsoft | `#7fba00` |
+    | Databricks | `#ff3621` |
+    | Snowflake | `#29b5e8` |
+    | Google Cloud | `#4285f4` |
+    | Kubernetes | `#326ce5` |
 - **Reading, export and search (D10, D15).**
   - **Readers:** they receive only the uploaded icons the drawing uses, from their own organization. The same holds for the page, draft, history, compare and include page views.
   - **PDF:** draws service and uploaded icons.
@@ -125,6 +140,7 @@ Both are free and compatible with AGPL-3.0.
 - **First full browser run on the production build.** Three failures, all in test setup or test lists:
   - `accounts.spec.ts` and `look-and-feel.spec.ts` list every screen, and needed `/admin/drawing-icons`. The new screen is now in the sign-in check and in the axe check, in light and dark.
   - `drawing-icons.spec.ts` couldn't create its organization admin, because an earlier file already had one. Like 13 other files, it now runs `reset-accounts.ts` first.
+- **`notifications.spec.ts` is slow to set up.** In the final production-build run, its first test didn't see a notice within 25 seconds, and the other 7 then didn't run. Run alone three times, it failed each time at a different point in its `beforeAll`. That hook creates an admin, two SBUs and four invited accounts within Playwright's default 30 seconds. With `--timeout=120000` it passes 8 of 8. It passed in the earlier full run. No Phase 22 code is involved, and the file was not changed.
 - **Commit during validation.** The owner committed the work as `3aa7d98` while the suites ran. Nothing was lost.
 
 ## Migrations
@@ -148,10 +164,10 @@ Both are free and compatible with AGPL-3.0.
 | `npm audit --omit=dev` | 0 vulnerabilities |
 | `npm audit` (with development packages) | 6 (1 low, 4 moderate, 1 critical: `cross-spawn`, `esbuild`, `minimatch`), the same as Phase 21. Not fixed, and no `--force` |
 | `npm run db:generate` | No changes |
-| Unit tests | 37 files, 1,064 pass (second full run; see Incidents) |
-| Integration tests, full, PowerShell | 50 files: 4,868 pass, 1 skipped (as before), 1 failed (the table list). After the fix, that file passes 2 of 2 |
-| Browser tests, production build (`CI=1`) | 140 tests. Full run: 119 pass, 3 failed, 18 did not run (see Incidents). After the fixes, the three files involved (`accounts`, `drawing-icons`, `look-and-feel`) pass 22 of 22, covering every test that failed or didn't run |
-| Browser tests, `next dev` | BROWSER_DEV |
+| Unit tests | 37 files, 1,073 pass, after D17 and D18. Before them, 1,064 passed on the second full run (see Incidents) |
+| Integration tests, full, PowerShell | 50 files, 4,869 pass, 1 skipped (as before), after D17 and D18. The first full run had 1 failure, the table list (see Incidents) |
+| Browser tests, production build (`CI=1`) | 140 tests.<br>Final full run, after D17 and D18: 132 pass, 1 failed, 7 did not run, all in `notifications.spec.ts`, which Phase 22 doesn't touch (see Incidents). That file then passes 8 of 8 with a longer timeout (`--timeout=120000`).<br>The first full run, before D17 and D18, had 3 failures from screen lists and setup (see Incidents), fixed and passing |
+| Browser tests, `next dev` | 140 tests, after D17 and D18. Full run: 132 pass, 1 failed, 7 did not run, all in `versions.spec.ts`, which Phase 22 doesn't touch. Its `beforeAll` was cut off while signing in, the same slow-setup pattern as `notifications.spec.ts` (see Incidents). Run alone, it passes 8 of 8. `notifications.spec.ts` passed 8 of 8 in this run. Both drawing specs passed 9 of 9 under `next dev` on their own as well |
 | Rules broken on purpose | All 4 caught, see below |
 
 **Rules broken on purpose, all caught:**
@@ -170,7 +186,13 @@ Both are free and compatible with AGPL-3.0.
     - class rules;
     - stored trees checked again, and PDF XML escaping and prefixes;
     - packs: folders, files that aren't SVG, duplicates, broken and unsafe files, `__MACOSX`, single SVGs, too many icons, a ZIP bomb, and names.
-  - `src/modules/pages/cloud-libraries.test.tsx`, 23 tests:
+  - `src/modules/pages/cloud-libraries.test.tsx`, 32 tests, including 9 for vendor colors:
+    - the screen and code colors match;
+    - each vendor's name reads at 4.5:1 or more in light mode, dark mode and the PDF;
+    - the shape carries `data-vendor`;
+    - the PDF uses the colors, and the writer's color wins.
+
+    The other tests cover:
     - the catalog;
     - schema accepts and refuses;
     - rendering of the vendor tag, uploaded icons with prefixes, placeholders and tampered trees;
@@ -194,7 +216,7 @@ Both are free and compatible with AGPL-3.0.
   - `migrations-and-seed.test.ts` lists the two new tables.
 - **Browser:** `tests/e2e/drawing-icons.spec.ts`, 4 tests:
   - an organization admin uploads a pack and sees the skipped file, with axe on the screen. An SBU admin gets no link and a 404;
-  - a writer finds and places a Snowflake service and an uploaded icon, connects them and publishes. The reader sees both in light and dark, with axe on the editor and the reader;
+  - a writer sees each palette item's name and the vendor's color, then finds and places a Snowflake service and an uploaded icon, connects them and publishes. The reader sees both in light and dark, the service in Snowflake's color, with axe on the editor and the reader;
   - a Snowflake starting set;
   - a retired pack leaves the palette but stays in drawings, and a deleted one leaves a placeholder.
 - **Docs:**
@@ -205,13 +227,16 @@ Both are free and compatible with AGPL-3.0.
 
 1. **Upload is the only way SVG gets in, and it never comes out as SVG.** Readers and the editor receive checked JSON trees. The PDF writer escapes every value.
 2. **Deleting a pack changes no page version.** Drawings keep the icon ID and show a placeholder, so history stays append-only. Re-uploading the pack gives new IDs, so the placeholders stay until a writer places the icons again.
-3. **Overlapping shapes have no visible line.** This is Phase 21 behavior. New palette shapes land 16 px apart, so a writer who connects two just-added shapes from the panel sees no line until one is moved. The browser test connects shapes that are clear of each other.
+3. **Some brand colors are light.** As icon strokes on white, AWS orange (2.1:1), Microsoft green (2.4:1) and Snowflake cyan (2.4:1) are under the 3:1 that WCAG asks of graphics. The service name and the vendor tag, both readable at 4.5:1 or more, carry the meaning, so the color is an extra cue. Azure and Kubernetes are under 4:1 in dark mode for the same reason. Axe passes on the reader and the editor in both modes.
+4. **Overlapping shapes have no visible line.** This is Phase 21 behavior. New palette shapes land 16 px apart, so a writer who connects two just-added shapes from the panel sees no line until one is moved. The browser test connects shapes that are clear of each other.
 
 ## Decisions for the owner
 
 | Item | Recommendation | Reason |
 |---|---|---|
-| Overlapping new shapes (finding 3) | **Place each new shape beside the last one, not 16 px from it, in a later small change.** | Avoids a line that seems not to appear. Not a Phase 22 rule, so not changed here |
+| `notifications.spec.ts` and `versions.spec.ts` timing | **Give their `beforeAll` hooks a longer timeout (`test.setTimeout(120_000)`), as `look-and-feel.spec.ts` does for its long tests, in a small separate change.** | Their setup is near the 30-second default, so each failed once in a full run (52 minutes under `next dev`) and passed alone. Outside Phase 22, so not changed here |
+| The Microsoft color (D18) | **Confirm `#7fba00`, the green of the Microsoft logo.** | Microsoft's own blue, `#0078d4`, is Azure's, so the two libraries would look the same |
+| Overlapping new shapes (finding 4) | **Place each new shape beside the last one, not 16 px from it, in a later small change.** | Avoids a line that seems not to appear. Not a Phase 22 rule, so not changed here |
 | Next phase | **Phase 19, as in `docs/Roadmap.md`.** | Phases 21 and 22 were taken out of order (C3) |
 
 ## Files changed
@@ -241,7 +266,7 @@ Both are free and compatible with AGPL-3.0.
     - in `src/components/canvas/`: `canvas-editor.tsx`, `canvas-model.ts` and `canvas-starters.ts`;
     - `src/components/editor/canvas-view.tsx`;
     - the page and draft routes under `src/app/spaces/[spaceId]/pages/[slug]/`.
-  - Styles: `src/app/content.css`.
+  - Styles: `src/app/content.css` and `src/app/globals.css` (vendor color tokens).
   - Database: `src/db/schema/index.ts` and `drizzle/migrations/meta/_journal.json`.
   - Packages: `package.json` and `package-lock.json`.
   - Tests: `import-export.test.ts`, `macro-rules.test.tsx`, `tests/integration/database/migrations-and-seed.test.ts`, and `tests/e2e/accounts.spec.ts` and `look-and-feel.spec.ts`.

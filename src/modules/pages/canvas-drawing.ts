@@ -1,4 +1,4 @@
-import { SERVICES, VENDORS } from "./cloud-services";
+import { SERVICES, VENDORS, type Vendor } from "./cloud-services";
 import type { Canvas, CanvasLine, CanvasShape, LineAttrs, ShapeAttrs } from "./content";
 import { HOLDER_KINDS, type LineSide, type ShapeIcon } from "./content-options";
 
@@ -32,6 +32,8 @@ export type DrawnShape = {
   icon?: { x: number; y: number; size: number; paths?: string; uploaded?: string };
   /** The vendor's name above a cloud service's icon, as plain text (D2). */
   tag?: TextBlock;
+  /** A cloud service's vendor, whose color its icon and name take. */
+  vendor?: Vendor;
 };
 
 export type DrawnLine = {
@@ -272,6 +274,7 @@ export function drawShape(node: CanvasShape): DrawnShape {
       ...(attrs.iconId ? { uploaded: attrs.iconId } : { paths: ICON_PATHS[service?.icon ?? attrs.icon ?? "server"] }),
     };
     if (service) {
+      shape.vendor = service.vendor;
       shape.tag = { x: x + width / 2, y: y - 1, size: TAG, bold: false, anchor: "middle", lines: wrapText(VENDORS[service.vendor], width, TAG * LINE_HEIGHT, TAG) };
     }
   }

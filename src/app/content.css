@@ -332,6 +332,29 @@ input[type="radio"] {
   font-size: 0.875rem;
   color: var(--color-muted);
 }
+/*
+ * A cloud service's vendor color (owner, 2026-12-14, changing Phase 22 C1). Icons take the brand
+ * color; the vendor's name mixes in the text color (TAG_BRAND_SHARE in cloud-services.ts) so it
+ * stays readable in light and dark mode. A color the writer picks comes after, so it wins.
+ */
+[data-vendor="aws"] { --vendor: var(--vendor-aws); }
+[data-vendor="azure"] { --vendor: var(--vendor-azure); }
+[data-vendor="microsoft"] { --vendor: var(--vendor-microsoft); }
+[data-vendor="databricks"] { --vendor: var(--vendor-databricks); }
+[data-vendor="snowflake"] { --vendor: var(--vendor-snowflake); }
+[data-vendor="gcp"] { --vendor: var(--vendor-gcp); }
+[data-vendor="kubernetes"] { --vendor: var(--vendor-kubernetes); }
+.canvas-shape[data-vendor] .canvas-icon { stroke: var(--vendor); }
+.canvas-shape[data-vendor] text.canvas-tag { fill: color-mix(in srgb, var(--vendor) 55%, var(--color-fg)); }
+.vendor-swatch {
+  display: inline-block;
+  width: 0.625rem;
+  height: 0.625rem;
+  margin-right: 0.375rem;
+  border-radius: 2px;
+  background: var(--vendor);
+  vertical-align: baseline;
+}
 .canvas-shape[data-color="gray"] .canvas-edge { fill: var(--soft-gray); stroke: var(--text-gray); }
 .canvas-shape[data-color="gray"] .canvas-detail, .canvas-shape[data-color="gray"] .canvas-icon, .canvas-line[data-color="gray"] path { stroke: var(--text-gray); }
 .canvas-line[data-color="gray"] polygon { fill: var(--text-gray); }
@@ -395,15 +418,30 @@ input[type="radio"] {
   position: relative;
   min-width: 0;
 }
+/* Two to a row, each with its picture and its name, so writers see what they add. */
 .canvas-palette-item {
   display: inline-flex;
+  flex-direction: column;
   align-items: center;
-  justify-content: center;
-  width: 3rem;
-  height: 2.5rem;
+  justify-content: flex-start;
+  gap: 0.125rem;
+  width: calc(50% - 0.125rem);
+  min-height: 3.75rem;
+  padding: 0.25rem 0.125rem;
   border: 1px solid var(--color-line);
   border-radius: 0.25rem;
   background: var(--color-canvas);
+}
+.canvas-palette-name {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  max-width: 100%;
+  font-size: 0.75rem;
+  line-height: 1.15;
+  text-align: center;
+  overflow-wrap: anywhere;
 }
 .canvas-palette-item:hover {
   background: var(--color-hover);

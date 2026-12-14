@@ -34,7 +34,11 @@ function ItemPicture({ item }: { item: PaletteItem }) {
   );
 }
 
-function Items({ items, onAdd }: { items: PaletteItem[]; onAdd: (item: PaletteItem) => void }) {
+/**
+ * Each item with its picture and name. Inside a library or pack the name alone is enough; found
+ * items, which may come from anywhere, show their library or pack too.
+ */
+function Items({ items, onAdd, full = false }: { items: PaletteItem[]; onAdd: (item: PaletteItem) => void; full?: boolean }) {
   return (
     <div className="flex flex-wrap gap-1">
       {items.map((item) => (
@@ -47,6 +51,7 @@ function Items({ items, onAdd }: { items: PaletteItem[]; onAdd: (item: PaletteIt
           onClick={() => onAdd(item)}
         >
           <ItemPicture item={item} />
+          <span className="canvas-palette-name">{full ? item.label : item.text}</span>
         </button>
       ))}
     </div>
@@ -150,7 +155,7 @@ export function LibraryPalette({ onAdd }: { onAdd: (item: PaletteItem) => void }
       </label>
       {words.length > 0 ? (
         <div role="region" aria-label="Found" aria-live="polite">
-          <Items items={[...builtIn.slice(0, shown), ...uploaded.icons.map(asItem)]} onAdd={onAdd} />
+          <Items items={[...builtIn.slice(0, shown), ...uploaded.icons.map(asItem)]} onAdd={onAdd} full />
           {builtIn.length === 0 && uploaded.icons.length === 0 && <p className="text-sm text-muted">Nothing found.</p>}
           {(builtIn.length > shown || uploaded.more) && (
             <button
@@ -169,7 +174,10 @@ export function LibraryPalette({ onAdd }: { onAdd: (item: PaletteItem) => void }
         <>
           {LIBRARIES.map((library) => (
             <details key={library.vendor}>
-              <summary className="min-h-6 py-1 text-sm">{library.name}</summary>
+              <summary className="min-h-6 py-1 text-sm">
+                <span className="vendor-swatch" data-vendor={library.vendor} aria-hidden />
+                {library.name}
+              </summary>
               <Items items={library.items} onAdd={onAdd} />
             </details>
           ))}

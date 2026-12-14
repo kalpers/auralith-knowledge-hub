@@ -57,7 +57,13 @@ export function ShapeFigure({
 }) {
   const { outline, box } = shape;
   return (
-    <g className="canvas-shape" data-kind={shape.attrs.kind} data-color={shape.attrs.color} data-linked={linked || undefined}>
+    <g
+      className="canvas-shape"
+      data-kind={shape.attrs.kind}
+      data-color={shape.attrs.color}
+      data-vendor={shape.vendor}
+      data-linked={linked || undefined}
+    >
       {outline.type === "rect" && (
         <rect className="canvas-edge" x={box.x} y={box.y} width={box.width} height={box.height} rx={outline.radius} strokeDasharray={shape.dashed ? "6 4" : undefined} />
       )}

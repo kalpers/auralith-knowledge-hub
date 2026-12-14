@@ -1,6 +1,6 @@
 # Phase 22: Cloud Service Libraries and Icon Packs Implementation Plan
 
-**Status: approved by the owner, 2026-12-14. C1, C2 and D1 to D16 as recommended; schema version 6 is changed in place (D4).**
+**Status: approved by the owner, 2026-12-14. C1, C2 and D1 to D16 as recommended; schema version 6 is changed in place (D4). D17 and D18 were added by the owner during review the same day; D18 changes C1 for colors.**
 
 ## Purpose
 
@@ -22,7 +22,7 @@ None found with `README.md` or the approved features. Two points rest on earlier
 
 | ID | Point | How the plan keeps to it |
 |---|---|---|
-| C1 | Vendor icons belong to their vendors (Phase 21 C4). | The repository ships only icons we draw ourselves. Vendor and product names appear only as plain text labels naming the service. No vendor logos, colors or trade dress. Official packs live only in the installation that uploads them. |
+| C1 | Vendor icons belong to their vendors (Phase 21 C4). | The repository ships only icons we draw ourselves. Vendor and product names appear only as plain text labels naming the service. No vendor logos or trade dress. Vendor colors were excluded too, until the owner chose to use them on 2026-12-14 (D18). Official packs live only in the installation that uploads them. |
 | C2 | No raw HTML or scripts in content (3.9). Uploaded SVG can hold scripts. | Uploaded SVG is never stored or served as SVG. The server parses it and keeps only an allow-listed tree of shapes, which React draws (D8). |
 
 ## Decisions
@@ -44,6 +44,8 @@ None found with `README.md` or the approved features. Two points rest on earlier
 | D13 | Finding icons in the editor? | **The palette gets a "Libraries" panel: a search box over every library, then collapsible sections for each library and uploaded pack.** The 16 generic icons stay where they are. | Several hundred icons need search. |
 | D14 | Starters? | **The Architecture starter offers a choice of library: generic (as now), AWS, Azure, Databricks or Snowflake, each with a few connected shapes.** | Quick start for the common case. No new insert menu items. |
 | D15 | Export and search? | **PDF draws service and uploaded icons. Markdown writes the shape's text and, for a service, its name ("Lambda (AWS)"). Search indexes the service name as well as the shape's text.** | Same outputs as Phase 21. Searching "Snowflake" finds the diagrams that use it. |
+| D17 | Names in the palette? Added by the owner, 2026-12-14, during review. | **Every palette item shows its name under its picture, two to a row. Inside a library or pack, the name alone; found items add their library or pack ("Snowpipe (Snowflake)").** | Writers see what an icon is before placing it. The button's accessible name still holds the full name, and contains the visible text. |
+| D18 | Vendor colors? Decided by the owner, 2026-12-14, during review. **This changes C1** for colors only: vendor logos, artwork and trade dress other than color stay out of the repository. | **Each vendor's brand color marks its library in the palette (a swatch) and tints its service icons on screen and in the PDF. The vendor's name above the icon mixes 55% brand color with the text color, so it reads at 4.5:1 or more in both modes.** A color the writer picks for a shape still wins. Uploaded icons keep their own colors. Uploading stays with organization admins (D6, confirmed). | The owner's choice. AWS orange, Microsoft green and Snowflake cyan are under 3:1 against white as icon strokes; the service name and vendor tag carry the meaning, so the icon's color is a help, not the only cue. |
 | D16 | C4, org charts and data models? | **Not in this phase. Add them to Later in `Feature-Walkthrough.md`.** | They need new shape kinds and layouts, not icons. Keeps Phase 22 to the roadmap's "cloud service libraries and icon packs". |
 
 ## License check, 2026-12-14

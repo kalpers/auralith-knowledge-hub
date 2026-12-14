@@ -1,7 +1,7 @@
 import { iconTreeXml, type IconView } from "@/modules/drawing-icons/icon-tree";
 
 import { baseline, drawCanvas, shapeName, type DrawnLine, type DrawnShape, type Outline, type TextBlock } from "./canvas-drawing";
-import { serviceName } from "./cloud-services";
+import { mixColors, serviceName, TAG_BRAND_SHARE, VENDOR_COLORS, type Vendor } from "./cloud-services";
 import type { Canvas, CanvasLine, CanvasShape, ShapeAttrs } from "./content";
 import { HOLDER_KINDS, SHAPE_NAMES, type Color } from "./content-options";
 
@@ -150,6 +150,9 @@ const EDGE = "#868279";
 const FILL = "#ffffff";
 const HOLDER = "#f6f5f2";
 
+/** A vendor's name above its icon: its brand color with the ink mixed in, readable on white. */
+export const vendorTagColor = (vendor: Vendor) => mixColors(VENDOR_COLORS[vendor], INK, TAG_BRAND_SHARE);
+
 function outlineXml(outline: Outline, shape: DrawnShape, paint: string): string {
   const { x, y, width, height } = shape.box;
   switch (outline.type) {
@@ -177,7 +180,7 @@ function iconXml(shape: DrawnShape, palette: Palette, icons: Icons, prefix: stri
   const { icon } = shape;
   if (!icon) return "";
   const lines = (paths: string, dashed = "") =>
-    `<g transform="translate(${icon.x} ${icon.y}) scale(${icon.size / 24})" fill="none" stroke="${shape.attrs.color ? palette.text[shape.attrs.color] : INK}" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"${dashed}><path d="${paths}"/></g>`;
+    `<g transform="translate(${icon.x} ${icon.y}) scale(${icon.size / 24})" fill="none" stroke="${shape.attrs.color ? palette.text[shape.attrs.color] : shape.vendor ? VENDOR_COLORS[shape.vendor] : INK}" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"${dashed}><path d="${paths}"/></g>`;
   if (!icon.uploaded) return lines(icon.paths ?? "");
   const found = icons[icon.uploaded];
   // A gone icon is a placeholder, as on screen (Phase 22 D7).
@@ -190,7 +193,7 @@ function shapeXml(shape: DrawnShape, palette: Palette, icons: Icons, prefix: str
   const stroke = color ? palette.text[color] : EDGE;
   const paint = ` fill="${fill}" stroke="${stroke}" stroke-width="${kind === "central" ? 2 : 1.25}"${shape.dashed ? ' stroke-dasharray="6 4"' : ""}`;
   const details = shape.details.map((d) => `<path d="${d}" fill="none" stroke="${stroke}" stroke-width="1.25"/>`).join("");
-  const tag = shape.tag ? textXml(shape.tag, EDGE) : "";
+  const tag = shape.tag ? textXml(shape.tag, shape.vendor ? vendorTagColor(shape.vendor) : EDGE) : "";
   return outlineXml(shape.outline, shape, paint) + details + iconXml(shape, palette, icons, prefix) + tag + textXml(shape.text, INK);
 }
 
