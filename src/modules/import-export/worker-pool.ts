@@ -4,6 +4,7 @@ import { pathToFileURL } from "node:url";
 import { Piscina } from "piscina";
 
 import { AppError } from "@/infrastructure/errors/app-error";
+import { IconPackRefusedError, type PackRead, type PackUpload } from "@/modules/drawing-icons/icon-pack-read";
 
 import { ImportRefusedError, type ImportPlan, type Upload } from "./import-plan";
 import type { DrawPdfTask, Refusal, WorkerOutcome, WorkerTask } from "./worker-tasks";
@@ -60,7 +61,9 @@ async function slot(work: Pool): Promise<() => void> {
 }
 
 function refusalError(refused: Refusal): Error {
-  return refused.kind === "zip" ? new ZipRefusedError(refused.problem) : new ImportRefusedError(refused.problem);
+  if (refused.kind === "zip") return new ZipRefusedError(refused.problem);
+  if (refused.kind === "icon-pack") return new IconPackRefusedError(refused.problem);
+  return new ImportRefusedError(refused.problem);
 }
 
 async function run(task: WorkerTask, seconds: number): Promise<Extract<WorkerOutcome, { ok: true }>["value"]> {
@@ -90,6 +93,11 @@ export async function readUploadsInWorker(
   seconds = WORKER_SECONDS,
 ): Promise<ImportPlan> {
   return (await run({ task: "read-uploads", uploads, fileBytes }, seconds)) as ImportPlan;
+}
+
+/** An uploaded icon pack, read and cleaned in a worker thread (Phase 22 D8). */
+export async function readIconPackInWorker(uploads: PackUpload[], seconds = WORKER_SECONDS): Promise<PackRead> {
+  return (await run({ task: "read-icon-pack", uploads }, seconds)) as PackRead;
 }
 
 /** A PDF, drawn in a worker thread. */

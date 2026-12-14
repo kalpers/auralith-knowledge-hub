@@ -3,6 +3,7 @@ import Link from "next/link";
 import { Fragment, type ReactNode } from "react";
 
 import { textblocks } from "@/modules/comments/anchors";
+import type { IconView } from "@/modules/drawing-icons/icon-tree";
 import { fileKey, fileUrl, sizeText, type FileView } from "@/modules/files/file-views";
 import type { Player } from "@/modules/organization/embed-rules";
 import type {
@@ -30,6 +31,10 @@ export type References = {
   people: Record<string, string>;
   embeds: Record<string, Player>;
   files: Record<string, FileView>;
+  /** Uploaded icons that drawings use, by ID (Phase 22 D10). */
+  icons?: Record<string, IconView>;
+  /** Set inside an included page, to keep its names apart from the page's own. */
+  prefix?: string;
   /** Open inline threads the reader may see, which are highlighted. */
   threads?: readonly string[];
   /** Each text block's number, for finding a selection again (see modules/comments/anchors.ts). */
@@ -387,7 +392,7 @@ function BlockNode({ node, to }: { node: Block; to: References }): ReactNode {
       return <Media attrs={node.attrs} file={to.files[fileKey(node.attrs)]} />;
     case "canvas":
       // Links to pages the reader can't view are left out, as in text (D10).
-      return <CanvasPicture canvas={node} links={to.links} />;
+      return <CanvasPicture canvas={node} links={to.links} icons={to.icons} prefix={to.prefix} />;
     default:
       return <MacroBlock node={node} to={to} />;
   }
@@ -590,6 +595,7 @@ function ContentBody({
         ...to,
         macroNumbers: macroNumbers(content),
         headings: headingsOf(content, prefix),
+        prefix,
       }}
     />
   );

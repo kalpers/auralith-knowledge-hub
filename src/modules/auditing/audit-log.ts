@@ -1,7 +1,7 @@
 import { and, asc, desc, eq, inArray, or, sql, type SQL } from "drizzle-orm";
 
 import type { Database } from "@/db";
-import { auditEvents, embedSites, files, groups, organizations, pages, sbus, spaces, users } from "@/db/schema";
+import { auditEvents, drawingIconPacks, embedSites, files, groups, organizations, pages, sbus, spaces, users } from "@/db/schema";
 import { withTransaction, type Transaction } from "@/infrastructure/transactions/with-transaction";
 import { requirePermission, requireUser, type Actor, type AuthorizedUser } from "@/modules/permissions/authorize";
 import { pageFilterIn } from "@/modules/permissions/page-access";
@@ -25,7 +25,7 @@ import { writeAuditEvent } from "./write-audit-event";
 /** Organization admins see every event; SBU admins their own SBU's (13.7, Phase 17 D1). */
 export type AuditScope = { type: "organization" } | { type: "sbu"; sbuId: string };
 
-type Kind = "user" | "sbu" | "group" | "space" | "page" | "file" | "template" | "organization" | "site";
+type Kind = "user" | "sbu" | "group" | "space" | "page" | "file" | "template" | "organization" | "site" | "pack";
 
 /** What a viewer may not see is labeled by kind only, the same whether hidden or gone (C2). */
 const HIDDEN: Record<Kind, string> = {
@@ -38,6 +38,7 @@ const HIDDEN: Record<Kind, string> = {
   template: "A template",
   organization: "The organization",
   site: "An embed site",
+  pack: "A drawing icon pack",
 };
 
 /** Detail fields that hold IDs, and what kind of thing each names. */
@@ -61,6 +62,7 @@ const ID_FIELDS: Record<string, Kind> = {
   fromFileId: "file",
   templateId: "template",
   siteId: "site",
+  packId: "pack",
 };
 
 /** Detail fields that are IDs with nothing to show: the label is enough. */
@@ -274,6 +276,16 @@ async function resolveLabels(tx: Transaction, user: AuthorizedUser, ids: Map<Kin
       .from(embedSites)
       .where(and(eq(embedSites.organizationId, user.organizationId), inArray(embedSites.id, siteIds)))) {
       labels.set(row.id, row.host);
+    }
+  }
+
+  const packIds = list("pack");
+  if (packIds.length > 0 && user.permissions.has("drawing-icons.manage")) {
+    for (const row of await tx
+      .select({ id: drawingIconPacks.id, name: drawingIconPacks.name })
+      .from(drawingIconPacks)
+      .where(and(eq(drawingIconPacks.organizationId, user.organizationId), inArray(drawingIconPacks.id, packIds)))) {
+      labels.set(row.id, row.name);
     }
   }
 

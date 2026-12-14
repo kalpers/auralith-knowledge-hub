@@ -8,7 +8,8 @@ import { useEffect, useState } from "react";
 import { Canvas } from "@/modules/pages/editor-extensions";
 
 import { CanvasPicture } from "../canvas-picture";
-import { canvasOf } from "../canvas/canvas-model";
+import { useUploadedIcons } from "../canvas/drawing-icon-store";
+import { canvasOf, uploadedIconsOf } from "../canvas/canvas-model";
 import { ToolButton } from "./toolbar";
 
 /** Asks the editor's host to open a drawing, by its name. */
@@ -28,6 +29,7 @@ const CanvasEditor = dynamic(() => import("../canvas/canvas-editor").then((modul
 function CanvasView({ node, editor, selected }: ReactNodeViewProps) {
   const canvas = canvasOf(node);
   const count = canvas.content?.filter(({ type }) => type === "canvasShape").length ?? 0;
+  const icons = useUploadedIcons(uploadedIconsOf(canvas));
   return (
     <NodeViewWrapper className="canvas-block" data-selected={selected || undefined} data-drag-handle="">
       <div className="flex flex-wrap items-center gap-2 text-sm text-muted" contentEditable={false}>
@@ -44,7 +46,7 @@ function CanvasView({ node, editor, selected }: ReactNodeViewProps) {
           </span>
         )}
       </div>
-      <CanvasPicture canvas={canvas} />
+      <CanvasPicture canvas={canvas} icons={icons} prefix="ed-" />
     </NodeViewWrapper>
   );
 }

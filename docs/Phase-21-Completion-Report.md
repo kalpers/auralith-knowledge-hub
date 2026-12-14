@@ -1,6 +1,6 @@
 # Phase 21 Completion Report
 
-**Status: built, waiting for owner review. Not committed.** Built as planned: C1 to C4 and D1 to D16. The differences are small and listed below.
+**Status: approved by the owner, 2026-12-14. Not committed.** Built as planned: C1 to C4 and D1 to D16. The differences are small and listed below.
 
 ## Summary
 

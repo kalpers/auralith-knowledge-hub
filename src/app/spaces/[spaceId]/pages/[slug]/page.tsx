@@ -60,7 +60,7 @@ export default async function PagePage({
   loadShell().catch(() => undefined);
   const { spaceId, slug } = await params;
   const result = await loadPage(actor, pageId(spaceId), pageSlug(slug));
-  const { page, content, links, people, embeds, files, breadcrumbs, children, copiedFrom, verification } = result;
+  const { page, content, links, people, embeds, files, icons, breadcrumbs, children, copiedFrom, verification } = result;
   const mayEdit = result.permissions.includes("page.edit");
   // Independent of each other, so loaded at the same time; each checks access itself (Phase 18 D11).
   const [requests, watch, listed, comments, extras, sidebar] = await Promise.all([
@@ -246,6 +246,7 @@ export default async function PagePage({
             people={people}
             embeds={embeds}
             files={files}
+            icons={icons}
             macros={result.macros}
             threads={highlighted}
           />

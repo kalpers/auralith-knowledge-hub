@@ -21,7 +21,7 @@ import {
   type LineArrows,
   type LineDash,
   type LineSide,
-  type ShapeIcon,
+  type GenericIcon,
   type ShapeKind,
   isAlignment,
   isChildDepth,
@@ -65,6 +65,7 @@ import {
   type StatusColor,
   type TocLevel,
 } from "./content-options";
+import { isServiceKey } from "./cloud-services";
 import { parseContentV1 } from "./content-v1";
 import { parseContentV2 } from "./content-v2";
 import { parseContentV3 } from "./content-v3";
@@ -130,8 +131,13 @@ export type ShapeAttrs = {
   height: number;
   text?: string;
   color?: Color;
-  /** Drawn on icon shapes only. */
-  icon?: ShapeIcon;
+  /**
+   * Drawn on icon shapes only, which have at most one of these: one of our generic icons, a
+   * built-in cloud service such as "aws.lambda", or an icon an admin uploaded (Phase 22 D3, D7).
+   */
+  icon?: GenericIcon;
+  service?: string;
+  iconId?: string;
   pageId?: string;
 };
 /** A line between two shapes. One whose shape is gone is kept and not drawn (D4). */
@@ -674,10 +680,14 @@ function canvasText(value: unknown): string | undefined {
 }
 
 function parseShape(raw: Raw): CanvasShape {
-  const attrs = attributes(raw.attrs, ["id", "kind", "x", "y", "width", "height", "text", "color", "icon", "pageId"]);
+  const attrs = attributes(raw.attrs, ["id", "kind", "x", "y", "width", "height", "text", "color", "icon", "service", "iconId", "pageId"]);
   if (!isShapeKind(attrs.kind)) refuse();
   if (attrs.color !== undefined && !isColor(attrs.color)) refuse();
   if (attrs.icon !== undefined && !isShapeIcon(attrs.icon)) refuse();
+  if (attrs.service !== undefined && !isServiceKey(attrs.service)) refuse();
+  // One source of icon at most (Phase 22 D3). An uploaded icon is checked for its form only, and
+  // drawn as a placeholder if it is gone (D7).
+  if ([attrs.icon, attrs.service, attrs.iconId].filter((value) => value !== undefined).length > 1) refuse();
   return {
     type: "canvasShape",
     attrs: present({
@@ -689,7 +699,9 @@ function parseShape(raw: Raw): CanvasShape {
       height: whole(attrs.height, MIN_SHAPE_SIZE, MAX_SHAPE_SIZE),
       text: canvasText(attrs.text),
       color: attrs.color as Color | undefined,
-      icon: attrs.icon as ShapeIcon | undefined,
+      icon: attrs.icon as GenericIcon | undefined,
+      service: attrs.service as string | undefined,
+      iconId: attrs.iconId === undefined ? undefined : uuid(attrs.iconId),
       pageId: attrs.pageId === undefined ? undefined : uuid(attrs.pageId),
     }),
   };
@@ -796,6 +808,15 @@ export function linkedPageIds(content: PageContent): string[] {
     for (const mark of node.marks ?? []) {
       if (mark.type === "pageLink") found.add(mark.attrs.pageId);
     }
+  });
+  return [...found];
+}
+
+/** The uploaded icons that drawings in content use (Phase 22 D7, D10). */
+export function uploadedIconIds(content: PageContent): string[] {
+  const found = new Set<string>();
+  visitContent(content, (node) => {
+    if (node.type === "canvasShape" && node.attrs.iconId) found.add(node.attrs.iconId);
   });
   return [...found];
 }

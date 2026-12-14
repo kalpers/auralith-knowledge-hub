@@ -1,6 +1,12 @@
+import { iconTreeXml, type IconView } from "@/modules/drawing-icons/icon-tree";
+
 import { baseline, drawCanvas, shapeName, type DrawnLine, type DrawnShape, type Outline, type TextBlock } from "./canvas-drawing";
+import { serviceName } from "./cloud-services";
 import type { Canvas, CanvasLine, CanvasShape, ShapeAttrs } from "./content";
 import { HOLDER_KINDS, SHAPE_NAMES, type Color } from "./content-options";
+
+/** Drawn where an uploaded icon is gone. The same as on screen. */
+export const MISSING_ICON = "M4 4h16v16H4z M4 4l16 16 M20 4L4 20";
 
 // A drawing as text: a list for people who can't see it, Mermaid for Markdown, and SVG for the PDF
 // (D7, D8). Nothing here is run; every piece of text is escaped for where it goes.
@@ -13,12 +19,21 @@ const shapesOf = (canvas: Canvas) =>
 const linesOf = (canvas: Canvas) =>
   (canvas.content ?? []).filter((node): node is CanvasLine => node.type === "canvasLine");
 
+type Icons = Readonly<Record<string, IconView>>;
+
+/** What kind of shape it is in words: a service or uploaded icon is named (Phase 22 D15). */
+function kindName(attrs: ShapeAttrs, icons: Icons): string {
+  if (attrs.service) return serviceName(attrs.service) ?? SHAPE_NAMES[attrs.kind];
+  if (attrs.iconId) return icons[attrs.iconId] ? `Icon, ${icons[attrs.iconId].name}` : SHAPE_NAMES[attrs.kind];
+  return SHAPE_NAMES[attrs.kind];
+}
+
 /** The shapes, then each connection between shapes that are still there. */
-export function canvasOutline(canvas: Canvas): { shapes: OutlineShape[]; lines: OutlineLine[] } {
+export function canvasOutline(canvas: Canvas, icons: Icons = {}): { shapes: OutlineShape[]; lines: OutlineLine[] } {
   const shapes = shapesOf(canvas).map(({ attrs }) => ({
     id: attrs.id,
     name: shapeName(attrs),
-    kind: SHAPE_NAMES[attrs.kind],
+    kind: kindName(attrs, icons),
     ...(attrs.pageId && { pageId: attrs.pageId }),
   }));
   const names = new Map(shapes.map((shape) => [shape.id, shape.name]));
@@ -42,8 +57,16 @@ export function mermaidText(text: string): string {
     .trim();
 }
 
+/** A shape's words in Markdown: its text, and for a service which one, unless the text says so. */
+function mermaidLabel(attrs: ShapeAttrs): string {
+  const text = attrs.text?.replaceAll("\n", " ").trim() ?? "";
+  const service = attrs.service ? serviceName(attrs.service) : undefined;
+  if (!service) return text;
+  return text && !service.startsWith(`${text} (`) ? `${text}, ${service}` : service;
+}
+
 function mermaidShape(attrs: ShapeAttrs): string {
-  const text = `"${mermaidText(attrs.text ?? "") || " "}"`;
+  const text = `"${mermaidText(mermaidLabel(attrs)) || " "}"`;
   switch (attrs.kind) {
     case "rounded":
     case "topic":
@@ -150,16 +173,25 @@ function textXml(text: TextBlock, color: string): string {
     .join("");
 }
 
-function shapeXml(shape: DrawnShape, palette: Palette): string {
+function iconXml(shape: DrawnShape, palette: Palette, icons: Icons, prefix: string): string {
+  const { icon } = shape;
+  if (!icon) return "";
+  const lines = (paths: string, dashed = "") =>
+    `<g transform="translate(${icon.x} ${icon.y}) scale(${icon.size / 24})" fill="none" stroke="${shape.attrs.color ? palette.text[shape.attrs.color] : INK}" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"${dashed}><path d="${paths}"/></g>`;
+  if (!icon.uploaded) return lines(icon.paths ?? "");
+  const found = icons[icon.uploaded];
+  // A gone icon is a placeholder, as on screen (Phase 22 D7).
+  return found ? iconTreeXml(found.tree, icon, `${prefix}${shape.attrs.id}-`) : lines(MISSING_ICON, ' stroke-dasharray="2 2"');
+}
+
+function shapeXml(shape: DrawnShape, palette: Palette, icons: Icons, prefix: string): string {
   const { color, kind } = shape.attrs;
   const fill = color ? palette.soft[color] : kind === "note" ? palette.soft.yellow : HOLDER_KINDS.includes(kind) ? HOLDER : FILL;
   const stroke = color ? palette.text[color] : EDGE;
   const paint = ` fill="${fill}" stroke="${stroke}" stroke-width="${kind === "central" ? 2 : 1.25}"${shape.dashed ? ' stroke-dasharray="6 4"' : ""}`;
-  const icon = shape.icon
-    ? `<g transform="translate(${shape.icon.x} ${shape.icon.y}) scale(${shape.icon.size / 24})" fill="none" stroke="${color ? palette.text[color] : INK}" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="${shape.icon.paths}"/></g>`
-    : "";
   const details = shape.details.map((d) => `<path d="${d}" fill="none" stroke="${stroke}" stroke-width="1.25"/>`).join("");
-  return outlineXml(shape.outline, shape, paint) + details + icon + textXml(shape.text, INK);
+  const tag = shape.tag ? textXml(shape.tag, EDGE) : "";
+  return outlineXml(shape.outline, shape, paint) + details + iconXml(shape, palette, icons, prefix) + tag + textXml(shape.text, INK);
 }
 
 function lineXml(line: DrawnLine, palette: Palette): string {
@@ -176,15 +208,20 @@ function lineXml(line: DrawnLine, palette: Palette): string {
 }
 
 /** The drawing as an SVG document, for pdfmake. Its size is the drawing's own. */
-export function canvasSvg(canvas: Canvas, palette: Palette): { svg: string; width: number; height: number } {
+export function canvasSvg(
+  canvas: Canvas,
+  palette: Palette,
+  icons: Icons = {},
+): { svg: string; width: number; height: number } {
   const drawing = drawCanvas(canvas);
   const { x, y, width, height } = drawing.view;
+  const prefix = `ic-${canvas.attrs.id}-`;
   const body = drawing.empty
     ? `<text x="${x + width / 2}" y="${y + height / 2}" font-size="14" text-anchor="middle" fill="${EDGE}">Empty drawing</text>`
     : [
-        ...drawing.holders.map((shape) => shapeXml(shape, palette)),
+        ...drawing.holders.map((shape) => shapeXml(shape, palette, icons, prefix)),
         ...drawing.lines.map((line) => lineXml(line, palette)),
-        ...drawing.shapes.map((shape) => shapeXml(shape, palette)),
+        ...drawing.shapes.map((shape) => shapeXml(shape, palette, icons, prefix)),
       ].join("");
   return {
     svg: `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="${x} ${y} ${width} ${height}" font-family="NotoSans">${body}</svg>`,

@@ -8,7 +8,7 @@ The sections below the table hold the approved decisions. Where they differ from
 |---|---|---|---|
 | 1. Spaces and SBUs | SBUs, SBU admins, spaces, space home, share a space with another SBU, archive, personal spaces | Space templates | Yes, 2026-11-24 (see below) |
 | 2. Pages and page tree | Create, nest, drag to move, copy, drafts, publish, trash and restore, page links that survive renames, verified and outdated tags with a valid-to date | Folders, live docs without publishing, page approvals | Yes, 2026-11-24 (see below) |
-| 3. Editor | Text formatting, lists, tasks, tables, media, code, panels, expand, columns, status labels, links, emoji, slash menu, keyboard shortcuts, rich paste, allow-listed embeds, Mermaid diagrams | Equations, table formulas, smart link previews | Yes, 2026-11-24 (see below) |
+| 3. Editor | Text formatting, lists, tasks, tables, media, code, panels, expand, columns, status labels, links, emoji, slash menu, keyboard shortcuts, rich paste, allow-listed embeds, Mermaid diagrams | Equations, table formulas, smart link previews, C4 diagrams, org charts, data models | Yes, 2026-11-24 (see below) |
 | 4. Live editing | Shared drafts, initials markers, presence, reconnect | Suggested edits | Yes, 2026-11-24 (see below) |
 | 5. Versions | History, compare, restore, change notes | Scheduled publishing | Yes, 2026-11-24 (see below) |
 | 6. Comments | Page comments, inline comments, replies, resolve, reactions | Comment export | Yes, 2026-11-24 (see below) |
@@ -86,7 +86,7 @@ Approved by the owner as recommended, 2026-11-24:
 | 3.9 | No raw HTML or scripts in pages. |
 | 3.10 | Mermaid diagrams in v1; equations later. |
 | 3.11 | On phones, reading and commenting work fully, with basic editing. Full editing on tablets and desktops. |
-| 3.12 | Drawn diagrams: a block in a page where shapes are placed and connected, for flowcharts, mind maps and architecture, edited live by several people. Cloud service libraries (AWS, Azure, Microsoft, Databricks and others) use our own icons; organization admins may upload official icon packs. Added by the owner, 2026-12-13 (Phases 21 and 22). It is not a whiteboard (15.2). |
+| 3.12 | Drawn diagrams: a block in a page where shapes are placed and connected, for flowcharts, mind maps and architecture, edited live by several people. Cloud service libraries (AWS, Azure, Microsoft, Databricks and others) use our own icons; organization admins may upload official icon packs. Added by the owner, 2026-12-13 (Phases 21 and 22). It is not a whiteboard (15.2). C4 diagrams, org charts and data models come later (owner, 2026-12-14, Phase 22 D16). |
 
 ## Area 4: Live editing
 

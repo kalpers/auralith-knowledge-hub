@@ -48,6 +48,11 @@ export function canvasOf(node: ProseMirrorNode): Canvas {
   };
 }
 
+/** The uploaded icons the drawing's shapes use (Phase 22 D7). */
+export function uploadedIconsOf(canvas: Canvas | undefined): string[] {
+  return (canvas?.content ?? []).flatMap((node) => (node.type === "canvasShape" && node.attrs.iconId ? [node.attrs.iconId] : []));
+}
+
 export type CanvasEdit = {
   /** The drawing's own settings. */
   canvas?: Record<string, unknown>;

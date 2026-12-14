@@ -103,7 +103,7 @@ export const SHAPE_KINDS = [
 export type ShapeKind = (typeof SHAPE_KINDS)[number];
 /** Drawn under everything else. Moving one moves what is inside it (D13). */
 export const HOLDER_KINDS: readonly ShapeKind[] = ["container", "lane"];
-/** Our own icons (D11). Phase 22 adds cloud services to this list. */
+/** Our own generic IT icons, offered in the palette (D11). */
 export const SHAPE_ICONS = [
   "server",
   "database",
@@ -122,7 +122,49 @@ export const SHAPE_ICONS = [
   "containerImage",
   "key",
 ] as const;
-export type ShapeIcon = (typeof SHAPE_ICONS)[number];
+/**
+ * Our own category icons, which cloud services are drawn with (Phase 22 D2). Not offered on their
+ * own: a service shape names one through its service.
+ */
+export const CATEGORY_ICONS = [
+  "virtualMachine",
+  "cluster",
+  "disk",
+  "fileShare",
+  "documentStore",
+  "cache",
+  "warehouse",
+  "lake",
+  "pipeline",
+  "stream",
+  "topic",
+  "eventBus",
+  "workflow",
+  "schedule",
+  "contentDelivery",
+  "nameService",
+  "identity",
+  "shield",
+  "monitoring",
+  "model",
+  "ai",
+  "notebook",
+  "dashboard",
+  "table",
+  "catalog",
+  "email",
+  "chat",
+  "documents",
+  "app",
+  "share",
+  "device",
+  "schema",
+  "settings",
+  "scale",
+  "namespace",
+] as const;
+export type GenericIcon = (typeof SHAPE_ICONS)[number];
+export type ShapeIcon = GenericIcon | (typeof CATEGORY_ICONS)[number];
 export const SHAPE_NAMES: Record<ShapeKind, string> = {
   rectangle: "Rectangle",
   rounded: "Rounded rectangle",
@@ -141,7 +183,7 @@ export const SHAPE_NAMES: Record<ShapeKind, string> = {
   topic: "Topic",
   icon: "Icon",
 };
-export const ICON_NAMES: Record<ShapeIcon, string> = {
+export const ICON_NAMES: Record<GenericIcon, string> = {
   server: "Server",
   database: "Database",
   queue: "Queue",
@@ -230,6 +272,7 @@ export const isMediaAlignment = isOneOf(MEDIA_ALIGNMENTS);
 export const isMacroScope = isOneOf(MACRO_SCOPES);
 export const isCanvasLayout = isOneOf(CANVAS_LAYOUTS);
 export const isShapeKind = isOneOf(SHAPE_KINDS);
+/** Only the generic icons may be stored as a shape's icon; services bring their own (D3). */
 export const isShapeIcon = isOneOf(SHAPE_ICONS);
 export const isLineSide = isOneOf(LINE_SIDES);
 export const isLineDash = isOneOf(LINE_DASHES);

@@ -1,12 +1,13 @@
 import type { JSONContent } from "@tiptap/core";
 
+import { SERVICES, servicesOf, VENDOR_KEYS, VENDORS, type CloudService, type Vendor } from "@/modules/pages/cloud-services";
 import {
   ICON_NAMES,
   newCanvasId,
   SHAPE_ICONS,
   SHAPE_NAMES,
   type CanvasLayout,
-  type ShapeIcon,
+  type GenericIcon,
   type ShapeKind,
 } from "@/modules/pages/content-options";
 
@@ -15,11 +16,40 @@ export type PaletteItem = {
   key: string;
   label: string;
   kind: ShapeKind;
-  icon?: ShapeIcon;
+  icon?: GenericIcon;
+  /** A built-in cloud service (Phase 22 D3). */
+  service?: string;
+  /** An icon an admin uploaded (D7). */
+  iconId?: string;
   width: number;
   height: number;
   text: string;
 };
+
+/** A cloud service as a shape: its icon, its vendor above and its name below (D2). */
+export function serviceItem(service: CloudService): PaletteItem {
+  return {
+    key: `service:${service.key}`,
+    label: `${service.name} (${VENDORS[service.vendor]})`,
+    kind: "icon",
+    service: service.key,
+    width: 104,
+    height: 112,
+    text: service.name,
+  };
+}
+
+/** An uploaded icon as a shape, named by its file. */
+export function uploadedItem(icon: { id: string; name: string }): PaletteItem {
+  return { key: `uploaded:${icon.id}`, label: icon.name, kind: "icon", iconId: icon.id, width: 96, height: 96, text: icon.name };
+}
+
+/** The built-in libraries, each a vendor's services. */
+export const LIBRARIES = VENDOR_KEYS.map((vendor) => ({
+  vendor,
+  name: VENDORS[vendor],
+  items: servicesOf(vendor).map(serviceItem),
+}));
 
 const item = (kind: ShapeKind, width: number, height: number, text: string, label = SHAPE_NAMES[kind]): PaletteItem => ({
   key: `${kind}:${label}`,
@@ -88,6 +118,8 @@ export function shapeContent(item: PaletteItem, at: { x: number; y: number }): J
       height: item.height,
       text: item.text || null,
       icon: item.icon ?? null,
+      service: item.service ?? null,
+      iconId: item.iconId ?? null,
     },
   };
 }
@@ -104,12 +136,37 @@ export const STARTERS: { starter: Starter; label: string; keywords: string }[] =
   { starter: "architecture", label: "Architecture drawing", keywords: "draw system cloud network diagram" },
 ];
 
-const find = (kind: ShapeKind, icon?: ShapeIcon) =>
+const find = (kind: ShapeKind, icon?: GenericIcon) =>
   PALETTE_ITEMS.find((entry) => entry.kind === kind && entry.icon === icon)!;
-const shape = (kind: ShapeKind, x: number, y: number, text: string, icon?: ShapeIcon) => {
+const shape = (kind: ShapeKind, x: number, y: number, text: string, icon?: GenericIcon) => {
   const content = shapeContent({ ...find(kind, icon), text }, { x, y });
   return { content, id: String(content.attrs!.id) };
 };
+
+/** Libraries with a starting set, offered in a drawing's own panel (Phase 22 D14). */
+export const STARTING_SETS: { vendor: Vendor; services: string[] }[] = [
+  { vendor: "aws", services: ["aws.cloudfront", "aws.api-gateway", "aws.lambda", "aws.dynamodb"] },
+  { vendor: "azure", services: ["azure.front-door", "azure.app-service", "azure.functions", "azure.cosmos-db"] },
+  { vendor: "databricks", services: ["databricks.lakeflow-pipeline", "databricks.delta-table", "databricks.sql-warehouse", "databricks.dashboard"] },
+  { vendor: "snowflake", services: ["snowflake.stage", "snowflake.snowpipe", "snowflake.table", "snowflake.warehouse"] },
+];
+
+/**
+ * A few connected services of one library inside a group, placed with its top left here. Added to
+ * a drawing as it is, so it is undone as one step.
+ */
+export function startingSet(vendor: Vendor, at: { x: number; y: number }): JSONContent[] {
+  const set = STARTING_SETS.find((entry) => entry.vendor === vendor);
+  if (!set) return [];
+  const group = shapeContent({ ...find("container"), text: VENDORS[vendor] }, at);
+  group.attrs!.width = 40 + set.services.length * 150;
+  group.attrs!.height = 200;
+  const items = set.services.map((key, index) =>
+    shapeContent(serviceItem(SERVICES.get(key)!), { x: at.x + 30 + index * 150, y: at.y + 56 }),
+  );
+  const lines = items.slice(1).map((item, index) => lineContent(String(items[index].attrs!.id), String(item.attrs!.id)));
+  return [group, ...items, ...lines];
+}
 
 /** A drawing to start from, with a few shapes in place (D12). */
 export function starterCanvas(starter: Starter): JSONContent {

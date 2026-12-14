@@ -30,6 +30,7 @@ const exported = (content: PageContent, extra: Partial<ExportedContent> = {}): E
   links: {},
   people: {},
   files: {},
+  icons: {},
   macros: [],
   ...extra,
 });

@@ -57,6 +57,7 @@ Which tests cover each approved v1 feature in `Feature-Walkthrough.md` (Phase 18
 | 3.10 | Mermaid diagrams | pages: "diagrams are images…", "only pages with a diagram load the code that draws them" | pages/full-editor | full-editor | |
 | 3.11 | Phones: reading and commenting, basic editing | pages: "phones have basic editing, and everything can be read"; comments: "a commenter's inline comment, on a phone…"; look-and-feel: "on a phone, a page can be read, commented on and edited…" | | | |
 | 3.12 | Drawn diagrams: shapes, flowcharts, mind maps, IT shapes | drawings: "a writer draws a flowchart, and a reader reads it in light and dark", "a mind map grows from the keyboard", "two people edit one drawing and see each other's selection", "React Flow is loaded only when a drawing is opened", "phones read drawings, and don't offer to edit them" | pages/canvas, collaboration/collaboration-server | canvas, live-rules, compare | |
+| 3.12 | Cloud service libraries and uploaded icon packs (Phase 22) | drawing-icons: "an admin uploads an icon pack, and others can't open the screen", "a writer places a Snowflake service and an uploaded icon, and a reader sees both in light and dark", "a starting set adds a vendor's services below the drawing", "a retired pack leaves the palette but not drawings, and a deleted one leaves placeholders" | drawing-icons/drawing-icons, permissions/drawing-icon-matrix | drawing-icons (SVG cleaning, stored trees, pack reading), cloud-libraries | C4, org charts and data models are Later (D16) |
 
 ## Area 4: Live editing
 

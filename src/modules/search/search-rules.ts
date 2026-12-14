@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import { serviceName } from "@/modules/pages/cloud-services";
 import { visitContent, type PageContent } from "@/modules/pages/content";
 
 // Rules without the database: what is indexed, labels, queries and excerpts.
@@ -60,7 +61,10 @@ export function pageText(
       case "canvas":
         parts.push(`\n${node.attrs.description}\n`);
         break;
+      // A service's name and vendor are words too, so "Snowflake" finds the drawings using it (Phase 22 D15).
       case "canvasShape":
+        parts.push(`\n${node.attrs.text ?? ""} ${node.attrs.service ? (serviceName(node.attrs.service) ?? "") : ""}\n`);
+        break;
       case "canvasLine":
         parts.push(`\n${node.attrs.text ?? ""}\n`);
         break;

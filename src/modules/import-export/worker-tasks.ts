@@ -1,3 +1,4 @@
+import { IconPackRefusedError, readIconPack, type PackRead, type PackUpload } from "@/modules/drawing-icons/icon-pack-read";
 import { fileKey } from "@/modules/files/file-views";
 
 import type { ExportPlan } from "./export-model";
@@ -22,14 +23,16 @@ export type DrawPdfTask = {
 
 export type WorkerTask =
   | { task: "read-uploads"; uploads: Upload[]; fileBytes: number }
+  | { task: "read-icon-pack"; uploads: PackUpload[] }
   | ({ task: "draw-pdf" } & DrawPdfTask);
 
 /** A refusal crosses threads as data, since an error loses its class on the way. */
 export type Refusal =
   | { kind: "zip"; problem: ZipRefusedError["problem"] }
-  | { kind: "import"; problem: ImportRefusedError["problem"] };
+  | { kind: "import"; problem: ImportRefusedError["problem"] }
+  | { kind: "icon-pack"; problem: IconPackRefusedError["problem"] };
 
-export type WorkerOutcome = { ok: true; value: ImportPlan | Uint8Array } | { ok: false; refused: Refusal };
+export type WorkerOutcome = { ok: true; value: ImportPlan | PackRead | Uint8Array } | { ok: false; refused: Refusal };
 
 /** Bytes as pdfmake takes them. A Buffer arrives from another thread as a plain Uint8Array. */
 const asBuffer = (bytes: Uint8Array) => Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength);
@@ -67,10 +70,12 @@ export async function drawPdf({ plan, paper, tree, baseUrl, pictures }: DrawPdfT
 export async function runTask(task: WorkerTask): Promise<WorkerOutcome> {
   try {
     if (task.task === "read-uploads") return { ok: true, value: readUploads(task.uploads, task.fileBytes) };
+    if (task.task === "read-icon-pack") return { ok: true, value: readIconPack(task.uploads) };
     return { ok: true, value: await drawPdf(task) };
   } catch (error) {
     if (error instanceof ZipRefusedError) return { ok: false, refused: { kind: "zip", problem: error.problem } };
     if (error instanceof ImportRefusedError) return { ok: false, refused: { kind: "import", problem: error.problem } };
+    if (error instanceof IconPackRefusedError) return { ok: false, refused: { kind: "icon-pack", problem: error.problem } };
     throw error;
   }
 }

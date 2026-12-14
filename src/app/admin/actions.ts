@@ -7,6 +7,7 @@ import { isEmailEnabled } from "@/config/runtime";
 import { getDatabase, type Database } from "@/db";
 import type { ActionState } from "@/http/action-state";
 import { runAction, text } from "@/http/run-action";
+import { deleteIconPack, renameIconPack, setIconPackRetired } from "@/modules/drawing-icons/drawing-icons";
 import { addEmbedSite, removeEmbedSite } from "@/modules/organization/embed-sites";
 import { sendTestEmail, updateSettings } from "@/modules/organization/settings";
 import { emailInput, nameInput } from "@/modules/organization/user-input";
@@ -190,6 +191,37 @@ export async function sendTestEmailAction() {
     },
     { conflict: "Email is off." },
   );
+}
+
+const packId = (form: FormData) => z.uuid().parse(text(form, "packId"));
+const packGone = { not_found: "Not found. It may have been deleted already." };
+
+export async function renameIconPackAction(_previous: ActionState, form: FormData) {
+  return runAction(
+    async (actor) => {
+      await renameIconPack(getDatabase(), actor, { packId: packId(form), name: text(form, "name") });
+      refresh();
+      return { message: "Renamed." };
+    },
+    { ...packGone, conflict: "Another pack has this name.", validation_failed: "Use a name of up to 100 characters." },
+  );
+}
+
+export async function setIconPackRetiredAction(_previous: ActionState, form: FormData) {
+  return runAction(async (actor) => {
+    const retired = text(form, "retired") === "true";
+    await setIconPackRetired(getDatabase(), actor, { packId: packId(form), retired });
+    refresh();
+    return { message: retired ? "Retired. Drawings keep its icons." : "Restored to the palette." };
+  }, packGone);
+}
+
+export async function deleteIconPackAction(_previous: ActionState, form: FormData) {
+  return runAction(async (actor) => {
+    await deleteIconPack(getDatabase(), actor, packId(form));
+    refresh();
+    return { message: "Deleted. Drawings that used its icons show placeholders." };
+  }, packGone);
 }
 
 /** Starts deleting an archived space for good (1.5, D3). */

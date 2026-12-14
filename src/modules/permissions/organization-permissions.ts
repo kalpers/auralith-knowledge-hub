@@ -7,6 +7,7 @@ export const ORGANIZATION_PERMISSIONS = [
   "users.invite",
   "users.manage",
   "templates.manage",
+  "drawing-icons.manage",
   "spaces.manage",
   "audit.view",
 ] as const;

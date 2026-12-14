@@ -1,3 +1,4 @@
+import type { IconView } from "@/modules/drawing-icons/icon-tree";
 import type { ChildPage, ListedPage, MacroFile } from "@/modules/pages/macros";
 import type { PageContent } from "@/modules/pages/content";
 
@@ -38,6 +39,8 @@ export type ExportedContent = {
   people: Record<string, string>;
   /** By file key. Files missing here show as their caption or nothing. */
   files: Record<string, ExportFile>;
+  /** Uploaded icons that drawings use, by ID (Phase 22 D15). */
+  icons: Record<string, IconView>;
   macros: ExportMacro[];
 };
 

@@ -253,7 +253,7 @@ function cellNode(writer: Writer, cell: Cell, across: number, down: number): Nod
 
 /** A drawing as SVG in light colors, then its description and the pages it links to (D8, D10). */
 function canvas(writer: Writer, node: Canvas): Node[] {
-  const drawn = canvasSvg(node, { text: TEXT_COLORS, soft: LIGHT_COLORS });
+  const drawn = canvasSvg(node, { text: TEXT_COLORS, soft: LIGHT_COLORS }, writer.content.icons);
   const links = canvasOutline(node).shapes.flatMap((shape) => {
     const path = shape.pageId ? writer.content.links[shape.pageId] : undefined;
     return path ? [pageLink(writer, shape.pageId!, shape.name, path)] : [];

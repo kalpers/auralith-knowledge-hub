@@ -305,6 +305,14 @@ input[type="radio"] {
   stroke-linecap: round;
   stroke-linejoin: round;
 }
+/* A cloud service's vendor, above its icon (Phase 22 D2). */
+.canvas-shape text.canvas-tag {
+  fill: var(--color-muted);
+}
+/* Where an uploaded icon is gone (Phase 22 D7). Uploaded icons keep their own colors. */
+.canvas-icon-missing {
+  stroke: var(--color-muted);
+}
 .canvas-line path {
   fill: none;
   stroke: var(--color-control);

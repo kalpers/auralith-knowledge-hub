@@ -19,6 +19,7 @@ import { listPageFiles } from "@/modules/files/files";
 import { listTrash } from "@/modules/pages/trash";
 import { getImportPlace } from "@/modules/import-export/imports";
 import { listEmbedSites } from "@/modules/organization/embed-sites";
+import { listIconPacks } from "@/modules/drawing-icons/drawing-icons";
 import { getTrashDays } from "@/modules/organization/retention";
 import { getAuditAccess, listAuditEvents, type AuditScope } from "@/modules/auditing/audit-log";
 import { decodeCursor, parseAuditFilter } from "@/modules/auditing/audit-rules";
@@ -103,6 +104,8 @@ export const loadSettingsPage = (actor: Actor) =>
     ...(await getSettings(getDatabase(), actor)),
     embedSites: await listEmbedSites(getDatabase(), actor),
   }));
+
+export const loadDrawingIconsPage = (actor: Actor) => loadForPage(() => listIconPacks(getDatabase(), actor));
 
 export const loadSbusPage = (actor: Actor) => loadForPage(() => listSbus(getDatabase(), actor));
 

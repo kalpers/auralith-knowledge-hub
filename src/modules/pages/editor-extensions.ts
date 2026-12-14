@@ -4,6 +4,7 @@ import { TaskItem, TaskList } from "@tiptap/extension-list";
 import { Table, TableCell, TableHeader, TableRow } from "@tiptap/extension-table";
 import StarterKit from "@tiptap/starter-kit";
 
+import { isServiceKey } from "./cloud-services";
 import type { Macro } from "./content";
 import {
   CANVAS_EXTENT,
@@ -330,6 +331,8 @@ export const CanvasShape = Node.create({
     text: data("text", "text", null as string | null, nullable(upTo(MAX_CANVAS_TEXT))),
     color: data("color", "color", null as string | null, only(isColor)),
     icon: data("icon", "icon", null as string | null, only(isShapeIcon)),
+    service: data("service", "service", null as string | null, only(isServiceKey)),
+    iconId: data("iconId", "icon-id", null as string | null, uuid),
     pageId: data("pageId", "page", null as string | null, uuid),
   }),
   parseHTML: () => [{ tag: "div[data-shape]" }],

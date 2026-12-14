@@ -23,7 +23,15 @@ export function isZip(bytes: Uint8Array): boolean {
  * are left out. Limits are checked from the sizes the ZIP states before anything is unpacked, and
  * unpacking can't make more than was stated, so a ZIP bomb is refused without filling memory (D18).
  */
-export function readZip(bytes: Uint8Array, limits: { fileBytes: number }): Map<string, Uint8Array> {
+export function readZip(
+  bytes: Uint8Array,
+  limits: {
+    fileBytes: number;
+    entries?: number;
+    /** Files to unpack, by name. Others are left in the ZIP and not counted. */
+    only?: (name: string) => boolean;
+  },
+): Map<string, Uint8Array> {
   let entries = 0;
   let total = 0;
   let refused: ZipProblem | undefined;
@@ -32,9 +40,10 @@ export function readZip(bytes: Uint8Array, limits: { fileBytes: number }): Map<s
     unpacked = unzipSync(bytes, {
       filter: (file) => {
         if (refused || file.name.endsWith("/") || /(^|\/)(__MACOSX|\.DS_Store)(\/|$)/.test(file.name)) return false;
+        if (limits.only && !limits.only(file.name)) return false;
         entries += 1;
         total += file.originalSize;
-        if (entries > MAX_ZIP_ENTRIES) refused = "too-many-entries";
+        if (entries > (limits.entries ?? MAX_ZIP_ENTRIES)) refused = "too-many-entries";
         else if (file.originalSize > limits.fileBytes) refused = "file-too-large";
         else if (total > MAX_UNPACKED_BYTES) refused = "too-large-unpacked";
         return !refused;

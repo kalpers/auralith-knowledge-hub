@@ -39,7 +39,9 @@ import {
 
 import { readableTextOn } from "@/infrastructure/color/contrast";
 import { readCanvasPresence, type LiveEditor } from "@/modules/collaboration/live-protocol";
+import type { IconView } from "@/modules/drawing-icons/icon-tree";
 import { drawLine, drawShape, type Box } from "@/modules/pages/canvas-drawing";
+import { serviceName, VENDORS, type Vendor } from "@/modules/pages/cloud-services";
 import type { Canvas, CanvasShape, LineAttrs, ShapeAttrs } from "@/modules/pages/content";
 import {
   COLORS,
@@ -59,8 +61,18 @@ import { useMode } from "../diagram";
 import { Choice, named, ToolButton } from "../editor/toolbar";
 import { buttonClass } from "../fields";
 import { heldBy, parentOf, tidyPositions } from "./canvas-layout";
-import { canvasOf, editCanvas, findCanvas, type CanvasEdit } from "./canvas-model";
-import { lineContent, PALETTE, PALETTE_ITEMS, shapeContent, type PaletteItem } from "./canvas-starters";
+import { LibraryPalette } from "./canvas-libraries";
+import { canvasOf, editCanvas, findCanvas, uploadedIconsOf, type CanvasEdit } from "./canvas-model";
+import {
+  lineContent,
+  PALETTE,
+  PALETTE_ITEMS,
+  shapeContent,
+  startingSet,
+  STARTING_SETS,
+  type PaletteItem,
+} from "./canvas-starters";
+import { useUploadedIcons } from "./drawing-icon-store";
 
 // The full-window drawing editor (D6). The page's draft holds the drawing; this shows it with React
 // Flow and turns each finished gesture into one change of the draft, which everyone then sees.
@@ -77,6 +89,15 @@ type Actions = {
   resized: (id: string, box: Box) => void;
 };
 const ActionsContext = createContext<Actions | null>(null);
+/** Uploaded icons the drawing uses, as they arrive (Phase 22). */
+const IconsContext = createContext<Readonly<Record<string, IconView>>>({});
+
+/** A shape's kind in words, naming its service or uploaded icon (Phase 22). */
+function kindOf(attrs: ShapeAttrs, icons: Readonly<Record<string, IconView>>): string {
+  if (attrs.service) return serviceName(attrs.service) ?? SHAPE_NAMES[attrs.kind];
+  if (attrs.iconId) return icons[attrs.iconId] ? `Icon, ${icons[attrs.iconId].name}` : "Icon, not found";
+  return SHAPE_NAMES[attrs.kind];
+}
 /** Where each shape is now, while it is dragged or resized too, so lines follow it. */
 const BoxesContext = createContext<ReadonlyMap<string, Box>>(new Map());
 
@@ -90,6 +111,7 @@ const isLineSide = (value: unknown): value is LineSide => (LINE_SIDES as readonl
 
 function ShapeView({ id, data, selected, width, height }: NodeProps<ShapeNode>) {
   const actions = useContext(ActionsContext)!;
+  const icons = useContext(IconsContext);
   const w = width ?? data.attrs.width;
   const h = height ?? data.attrs.height;
   const drawn = drawShape({ type: "canvasShape", attrs: { ...data.attrs, x: 0, y: 0, width: w, height: h } });
@@ -103,7 +125,7 @@ function ShapeView({ id, data, selected, width, height }: NodeProps<ShapeNode>) 
         onResizeEnd={(_event, box) => actions.resized(id, box)}
       />
       <svg className="canvas-picture" width={w} height={h} viewBox={`0 0 ${w} ${h}`} overflow="visible" aria-hidden>
-        <ShapeFigure shape={drawn} />
+        <ShapeFigure shape={drawn} icons={icons} prefix="dlg-" />
       </svg>
       {data.others.length > 0 && (
         <span className="canvas-others" style={{ borderColor: data.others[0].color }}>
@@ -267,6 +289,7 @@ function CanvasDialog({ editor, canvasId, pages, onClose }: Props) {
     [nodes, edges],
   );
   const others = useOthers(editor, canvasId, selected);
+  const icons = useUploadedIcons(uploadedIconsOf(canvas));
 
   const edit = useCallback((change: CanvasEdit) => editCanvas(editor, canvasId, change), [editor, canvasId]);
 
@@ -287,7 +310,7 @@ function CanvasDialog({ editor, canvasId, pages, onClose }: Props) {
           height: keep ? was.height : attrs.height,
           selected: arrived ? arrived.id === attrs.id : Boolean(was?.selected),
           zIndex: HOLDER_KINDS.includes(attrs.kind) ? -1 : 0,
-          ariaLabel: `${SHAPE_NAMES[attrs.kind]}: ${attrs.text?.replaceAll("\n", " ") || "no text"}`,
+          ariaLabel: `${kindOf(attrs, icons)}: ${attrs.text?.replaceAll("\n", " ") || "no text"}`,
           data: { attrs, others: [] },
         };
       });
@@ -318,7 +341,7 @@ function CanvasDialog({ editor, canvasId, pages, onClose }: Props) {
       pending.current = undefined;
       if (arrived.edit) setEditing(arrived.id);
     }
-  }, [canvas]);
+  }, [canvas, icons]);
 
   const shown = useMemo(
     () => nodes.map((node) => (others.has(node.id) ? { ...node, data: { ...node.data, others: others.get(node.id)! } } : node)),
@@ -515,9 +538,11 @@ function CanvasDialog({ editor, canvasId, pages, onClose }: Props) {
                 </div>
               </section>
             ))}
+            <LibraryPalette onAdd={addShape} />
           </nav>
           <div className="canvas-editor-flow">
             <ActionsContext.Provider value={actions}>
+              <IconsContext.Provider value={icons}>
               <BoxesContext.Provider value={boxes}>
                 <ReactFlow<ShapeNode, LineEdge>
                   nodes={shown}
@@ -574,6 +599,7 @@ function CanvasDialog({ editor, canvasId, pages, onClose }: Props) {
                   <MiniMap pannable zoomable ariaLabel="Overview of the drawing" />
                 </ReactFlow>
               </BoxesContext.Provider>
+              </IconsContext.Provider>
             </ActionsContext.Provider>
           </div>
           <aside aria-label="Selected" className="canvas-editor-side">
@@ -581,6 +607,7 @@ function CanvasDialog({ editor, canvasId, pages, onClose }: Props) {
               <ShapePanel
                 key={shape.id}
                 shape={shape}
+                kind={kindOf(shape, icons)}
                 canvas={canvas}
                 pages={pages}
                 set={(values) => edit({ update: new Map([[shape.id, values]]) })}
@@ -609,7 +636,18 @@ function CanvasDialog({ editor, canvasId, pages, onClose }: Props) {
                 </ToolButton>
               </Panel>
             ) : (
-              <CanvasPanel canvas={canvas} set={(values) => edit({ canvas: values })} />
+              <CanvasPanel
+                canvas={canvas}
+                set={(values) => edit({ canvas: values })}
+                addSet={(vendor) => {
+                  // Below what is there, so nothing is covered.
+                  const bottom = Math.max(0, ...shapesOf(canvas).map(({ attrs }) => attrs.y + attrs.height + 60));
+                  const left = Math.min(0, ...shapesOf(canvas).map(({ attrs }) => attrs.x));
+                  edit({ add: startingSet(vendor, { x: left, y: shapesOf(canvas).length > 0 ? bottom : 0 }) });
+                  setMessage(`${VENDORS[vendor]} shapes added. Undo takes them away.`);
+                  setTimeout(() => void flow.fitView({ duration: 200 }), 50);
+                }}
+              />
             )}
           </aside>
         </div>
@@ -654,6 +692,7 @@ function TextArea(props: { label: string; value: string; max: number; onChange: 
 
 function ShapePanel(props: {
   shape: ShapeAttrs;
+  kind: string;
   canvas: Canvas;
   pages: { id: string; label: string }[];
   set: (values: Record<string, unknown>) => void;
@@ -662,12 +701,18 @@ function ShapePanel(props: {
 }) {
   const { shape, set } = props;
   const others = shapesOf(props.canvas).filter(({ attrs }) => attrs.id !== shape.id);
+  const ownIcon = !shape.service && !shape.iconId;
   return (
-    <Panel title={SHAPE_NAMES[shape.kind]}>
+    <Panel title={props.kind}>
       <TextArea label="Text" value={shape.text ?? ""} max={MAX_CANVAS_TEXT} onChange={(text) => set({ text: text || null })} />
       <Choice label="Kind" value={shape.kind} options={SHAPE_KINDS.map((kind) => [kind, SHAPE_NAMES[kind]] as const)} onChange={(kind) => set({ kind })} />
-      {shape.kind === "icon" && (
+      {shape.kind === "icon" && ownIcon && (
         <Choice label="Icon" value={shape.icon ?? "server"} options={SHAPE_ICONS.map((icon) => [icon, ICON_NAMES[icon]] as const)} onChange={(icon) => set({ icon })} />
+      )}
+      {shape.kind === "icon" && !ownIcon && (
+        <ToolButton kind="secondary" onClick={() => set({ service: null, iconId: null, icon: "server" })}>
+          Use a generic icon instead
+        </ToolButton>
       )}
       <Choice label="Color" value={shape.color ?? ""} options={[["", "No color"], ...named(COLORS)]} onChange={(color) => set({ color: color || null })} />
       {props.pages.length > 0 && (
@@ -711,7 +756,15 @@ function LinePanel(props: { line: LineAttrs; set: (values: Record<string, unknow
   );
 }
 
-function CanvasPanel({ canvas, set }: { canvas: Canvas; set: (values: Record<string, unknown>) => void }) {
+function CanvasPanel({
+  canvas,
+  set,
+  addSet,
+}: {
+  canvas: Canvas;
+  set: (values: Record<string, unknown>) => void;
+  addSet: (vendor: Vendor) => void;
+}) {
   return (
     <Panel title="This drawing">
       <TextArea
@@ -726,6 +779,14 @@ function CanvasPanel({ canvas, set }: { canvas: Canvas; set: (values: Record<str
         options={[["free", "Placed by hand"], ["mindmap", "Mind map, laid out for you"]]}
         onChange={(layout) => set({ layout })}
       />
+      {canvas.attrs.layout === "free" && (
+        <Choice
+          label="Add a starting set"
+          value=""
+          options={[["", "Choose a library..."], ...STARTING_SETS.map(({ vendor }) => [vendor, `${VENDORS[vendor]} services`] as const)]}
+          onChange={(vendor) => vendor && addSet(vendor as Vendor)}
+        />
+      )}
       <p className="text-sm text-muted">
         Add shapes from the list. Drag from a shape&apos;s edge to another to connect them. Double-click or press F2 to
         type. In a mind map, Tab adds a topic below and Enter one beside.

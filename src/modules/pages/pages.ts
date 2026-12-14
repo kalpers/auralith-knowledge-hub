@@ -211,7 +211,7 @@ export async function resolveReferences(
   content: PageContent | undefined,
   options: { macros?: boolean } = {},
 ): Promise<ContentReferences> {
-  if (!content) return { links: {}, people: {}, embeds: {}, files: {} };
+  if (!content) return { links: {}, people: {}, embeds: {}, files: {}, icons: {} };
   return {
     ...(await resolveContentReferences(tx, user, page, content)),
     ...(options.macros !== false && { macros: await resolveMacros(tx, user, page, content) }),
