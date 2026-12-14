@@ -44,6 +44,8 @@ it("applies migrations to an empty database, and nothing the second time", async
     "comment_threads",
     "comments",
     "discarded_drafts",
+    "drawing_icon_packs",
+    "drawing_icons",
     "embed_sites",
     "favorites",
     "file_versions",

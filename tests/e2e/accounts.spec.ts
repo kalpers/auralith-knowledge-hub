@@ -17,6 +17,7 @@ const PAGES: Record<string, "public" | "signed in" | "admin"> = {
   "/account/notifications": "signed in",
   "/admin/audit": "admin",
   "/admin/groups": "admin",
+  "/admin/drawing-icons": "admin",
   "/admin/settings": "admin",
   "/admin/spaces": "admin",
   "/admin/templates": "admin",

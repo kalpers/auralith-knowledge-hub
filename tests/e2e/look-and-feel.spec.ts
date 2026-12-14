@@ -48,6 +48,7 @@ function screens(): Record<string, string> {
     "/account/notifications": "/account/notifications",
     "/admin/audit": "/admin/audit",
     "/admin/groups": "/admin/groups",
+    "/admin/drawing-icons": "/admin/drawing-icons",
     "/admin/settings": "/admin/settings",
     "/admin/spaces": "/admin/spaces",
     "/admin/templates": "/admin/templates",

@@ -83,6 +83,8 @@ async function acceptAndSignIn(browser: Browser, link: string, email: string) {
 test.beforeAll(async ({ browser }) => {
   const run = (script: string, ...args: string[]) =>
     execFileSync(process.execPath, ["node_modules/tsx/dist/cli.mjs", script, ...args], { env: testWebProcessEnv("dev"), encoding: "utf8" });
+  // Other files made their own first administrator in the shared database.
+  run("tests/helpers/reset-accounts.ts");
   const output = run(
     "tests/helpers/e2e-people.ts",
     JSON.stringify({
