@@ -110,7 +110,7 @@ describe("schema version 5", () => {
     node.check();
     expect(parseContent(node.toJSON())).toEqual(parsed);
     expect(Object.keys(schema.nodes).sort()).toEqual(
-      "blockquote bulletList childPages codeBlock column columns diagram doc embed expand fileList hardBreak heading horizontalRule includePage labelPages listItem media mention orderedList panel paragraph recentPages status table tableCell tableHeader tableOfContents tableRow taskItem taskList text".split(" "),
+      "blockquote bulletList canvas canvasLine canvasShape childPages codeBlock column columns diagram doc embed expand fileList hardBreak heading horizontalRule includePage labelPages listItem media mention orderedList panel paragraph recentPages status table tableCell tableHeader tableOfContents tableRow taskItem taskList text".split(" "),
     );
     expect(Object.keys(schema.marks).sort()).toEqual(
       "bold code comment highlight italic link pageLink strike textColor underline".split(" "),

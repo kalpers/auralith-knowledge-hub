@@ -1,6 +1,7 @@
 import { fileKey } from "@/modules/files/file-views";
+import { canvasOutline, canvasSvg } from "@/modules/pages/canvas-export";
 import { PANELS, type Color, type PanelKind } from "@/modules/pages/content-options";
-import type { Block, Cell, Inline, Mark, Row } from "@/modules/pages/content";
+import type { Block, Canvas, Cell, Inline, Mark, Row } from "@/modules/pages/content";
 
 import type { ExportedContent, ExportedPage, ExportFile, ExportMacro, ExportPlan, PageHref } from "./export-model";
 
@@ -250,6 +251,23 @@ function cellNode(writer: Writer, cell: Cell, across: number, down: number): Nod
   };
 }
 
+/** A drawing as SVG in light colors, then its description and the pages it links to (D8, D10). */
+function canvas(writer: Writer, node: Canvas): Node[] {
+  const drawn = canvasSvg(node, { text: TEXT_COLORS, soft: LIGHT_COLORS }, writer.content.icons);
+  const links = canvasOutline(node).shapes.flatMap((shape) => {
+    const path = shape.pageId ? writer.content.links[shape.pageId] : undefined;
+    return path ? [pageLink(writer, shape.pageId!, shape.name, path)] : [];
+  });
+  return [
+    // Screen pixels to points.
+    { svg: drawn.svg, width: Math.min(writer.width, drawn.width * 0.75), margin: [0, 4, 0, 4] },
+    ...(node.attrs.description ? [paragraph(node.attrs.description, { italics: true })] : []),
+    ...(links.length > 0
+      ? [paragraph([{ text: "Linked pages: " }, ...links.flatMap((link, index) => (index > 0 ? [{ text: ", " }, link] : [link]))])]
+      : []),
+  ];
+}
+
 function media(writer: Writer, attrs: Extract<Block, { type: "media" }>["attrs"]): Node[] {
   const file = writer.content.files[fileKey(attrs)];
   const caption = attrs.caption ? [{ text: attrs.caption, italics: true, fontSize: 8.5, color: "#4b5563", alignment: attrs.align ?? "center", margin: [0, 0, 0, 8] }] : [];
@@ -356,6 +374,8 @@ function block(writer: Writer, node: Block): Node[] {
       ];
     case "media":
       return media(writer, node.attrs);
+    case "canvas":
+      return canvas(writer, node);
     default: {
       const result = writer.content.macros[writer.macro];
       writer.macro += 1;

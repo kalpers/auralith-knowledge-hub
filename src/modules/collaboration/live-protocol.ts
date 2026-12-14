@@ -11,6 +11,21 @@ export function liveDocumentName(pageId: string, generation: number): string {
 
 export type LiveEditor = { id: string; name: string; initials: string; color: string };
 
+/** Which drawing someone has open and what they have selected in it (Phase 21 D6). */
+export type CanvasPresence = { id: string; selected: string[] };
+const MAX_SELECTED_SHOWN = 50;
+const CANVAS_ID = /^[A-Za-z0-9_-]{1,40}$/;
+
+/** What a browser says about its drawing, kept only if it is just names. Anything else is none. */
+export function readCanvasPresence(value: unknown): CanvasPresence | null {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) return null;
+  const { id, selected, ...rest } = value as Record<string, unknown>;
+  if (Object.keys(rest).length > 0 || typeof id !== "string" || !CANVAS_ID.test(id)) return null;
+  if (!Array.isArray(selected) || selected.length > MAX_SELECTED_SHOWN) return null;
+  if (!selected.every((item) => typeof item === "string" && CANVAS_ID.test(item))) return null;
+  return { id, selected: selected as string[] };
+}
+
 /** A request to be told what was received, starting with this, also has it stored first. */
 export const STORE_REQUEST = "store.";
 

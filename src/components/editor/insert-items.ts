@@ -8,6 +8,7 @@ import {
   type MacroType,
 } from "@/modules/pages/content-options";
 
+import { STARTERS, starterCanvas } from "../canvas/canvas-starters";
 import { columnsContent, insertBlock, mayInsert } from "./commands";
 import { CHOOSE_FILES } from "./media";
 
@@ -155,6 +156,15 @@ export const INSERT_ITEMS: InsertItem[] = [
         attrs: { code: "flowchart LR\n  Start --> Finish", description: "" },
       }),
   },
+  // Drawn diagrams (3.12, D12).
+  ...STARTERS.map(
+    ({ starter, label, keywords }): InsertItem => ({
+      label,
+      keywords,
+      node: "canvas",
+      run: (editor) => insertBlock(editor, starterCanvas(starter)),
+    }),
+  ),
   ...MACRO_TYPES.map(
     (type): InsertItem => ({
       label: MACRO_NAMES[type],

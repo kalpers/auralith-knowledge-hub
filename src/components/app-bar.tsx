@@ -33,6 +33,7 @@ const ADMIN = [
   { href: "/admin/users", label: "Users", permission: "users.view" },
   { href: "/admin/groups", label: "Organization groups", permission: "groups.manage" },
   { href: "/admin/templates", label: "Organization templates", permission: "templates.manage" },
+  { href: "/admin/drawing-icons", label: "Drawing icons", permission: "drawing-icons.manage" },
   { href: "/admin/spaces", label: "Archived spaces", permission: "spaces.manage" },
   { href: "/admin/settings", label: "Organization settings", permission: "organization.manage-settings" },
   { href: "/admin/audit", label: "Audit log", permission: "audit.view" },

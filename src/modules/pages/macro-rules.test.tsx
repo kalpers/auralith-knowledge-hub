@@ -190,6 +190,7 @@ describe("drawing macros", () => {
           people: {},
           embeds: {},
           files: {},
+          icons: {},
           macros: [
             { type: "includePage", state: "link", pageId: ID, title: "Third", path: "/third" },
             { type: "tableOfContents" },

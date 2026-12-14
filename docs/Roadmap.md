@@ -25,6 +25,10 @@
 | 18 | Full end-to-end and load validation | 4.6, canonical scenario |
 | 19 | Installation and release: production Compose, AWS (EC2, RDS, S3) guide, contributor docs, public repository | v1 release |
 | 20 | Confluence import | 14.3 |
+| 21 | Drawn diagrams: the drawing block, basic, flowchart, mind map and generic IT shapes | 3.12 |
+| 22 | Cloud service libraries and icon packs | 3.12 |
+
+Phases 21 and 22 were added by the owner on 2026-12-13 and are built before Phase 19, so v1 is released with them.
 
 Folders (2.8) and the other Later items in `Feature-Walkthrough.md`, including SSO, public API and webhooks, blog posts and AI features, have no fixed order.
 

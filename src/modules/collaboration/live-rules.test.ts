@@ -12,7 +12,7 @@ import { EMPTY_CONTENT, MAX_CONTENT_BYTES, parseContent } from "@/modules/pages/
 import { token } from "../../../tests/helpers/theme-tokens";
 
 import { fillDocument, readDocument, readTitle, writeTitle } from "./live-document";
-import { CONTENT_FIELD, EDITOR_COLORS, initialsOf, pickColor, TITLE_FIELD } from "./live-protocol";
+import { CONTENT_FIELD, EDITOR_COLORS, initialsOf, pickColor, readCanvasPresence, TITLE_FIELD } from "./live-protocol";
 import { createLiveToken, readLiveToken } from "./live-tokens";
 
 const connect = {
@@ -110,6 +110,27 @@ function roundTrip(document: Y.Doc): Y.Doc {
   Y.applyUpdate(loaded, Y.encodeStateAsUpdate(document));
   return loaded;
 }
+
+describe("presence in a drawing (Phase 21 D6)", () => {
+  it("keeps only a drawing's name and the names selected in it", () => {
+    expect(readCanvasPresence({ id: "c1", selected: ["a", "b_2"] })).toEqual({ id: "c1", selected: ["a", "b_2"] });
+    expect(readCanvasPresence({ id: "c1", selected: [] })).toEqual({ id: "c1", selected: [] });
+  });
+
+  it.each([
+    ["nothing", undefined],
+    ["text", "c1"],
+    ["a list", ["c1"]],
+    ["another field", { id: "c1", selected: [], name: "Ann" }],
+    ["a long name", { id: "x".repeat(41), selected: [] }],
+    ["markup as a name", { id: "<b>", selected: [] }],
+    ["markup selected", { id: "c1", selected: ["<img src=x>"] }],
+    ["too much selected", { id: "c1", selected: Array.from({ length: 51 }, (_, index) => `s${index}`) }],
+    ["selected as text", { id: "c1", selected: "a" }],
+  ])("ignores %s", (_name, value) => {
+    expect(readCanvasPresence(value)).toBeNull();
+  });
+});
 
 describe("live documents", () => {
   it.each([

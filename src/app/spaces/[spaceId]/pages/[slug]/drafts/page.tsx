@@ -48,7 +48,7 @@ export default async function DraftsPage({
               content={shown.content}
               links={shown.links}
               people={shown.people}
-              embeds={shown.embeds} files={shown.files}
+              embeds={shown.embeds} files={shown.files} icons={shown.icons}
             />
           ) : (
             <p>This draft can&apos;t be shown.</p>

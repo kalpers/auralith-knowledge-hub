@@ -1,4 +1,6 @@
 import type { CommentListing } from "@/modules/comments/listing";
+import type { FoundIcon, PalettePack } from "@/modules/drawing-icons/drawing-icons";
+import type { IconView } from "@/modules/drawing-icons/icon-tree";
 import type { FileView } from "@/modules/files/file-views";
 import type { quickFind } from "@/modules/search/search";
 
@@ -41,6 +43,11 @@ export type ActionState =
       codes?: string[];
       /** Shown once. */
       setup?: { image: string; secret: string };
+      /** Drawing icon packs for the palette, icons found in them, and icons to draw (Phase 22). */
+      iconPacks?: PalettePack[];
+      found?: FoundIcon[];
+      more?: boolean;
+      icons?: IconView[];
     };
 
 export type FormAction = (previous: ActionState, form: FormData) => Promise<ActionState>;

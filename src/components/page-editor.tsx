@@ -5,7 +5,7 @@ import CollaborationCaret from "@tiptap/extension-collaboration-caret";
 import { EditorContent, useEditor, type Editor } from "@tiptap/react";
 import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type * as Y from "yjs";
 
 import {
@@ -25,6 +25,8 @@ import type { TreeNode } from "@/modules/pages/tree";
 
 import { useLiveDraft, type LiveState, type StopReason } from "./live-connection";
 import { buttonClass } from "./fields";
+import { flattenTree } from "./tree-options";
+import { CanvasHost, withCanvasView } from "./editor/canvas-view";
 import { newRequestKey } from "./request-key";
 import { sendFile } from "./upload-request";
 import { PeopleLabels, TaskIds } from "./editor/behavior";
@@ -494,7 +496,7 @@ function TextEditor(props: {
   };
   const editor = useEditor({
     extensions: [
-      ...editorExtensions,
+      ...withCanvasView(editorExtensions),
       Collaboration.configure({ document: provider!.document, field: CONTENT_FIELD }),
       CollaborationCaret.configure({ provider, user: {}, render: renderCaret }),
       PeopleLabels.configure({ names }),
@@ -542,6 +544,12 @@ function TextEditor(props: {
     },
   });
   const { uploads, add } = useUploads(editor, infos, props);
+  // Pages a drawn shape may link to (Phase 21 D10).
+  const { tree, ownId } = props;
+  const pages = useMemo(
+    () => flattenTree(tree).filter((page) => page.id !== ownId).map(({ id, label }) => ({ id, label })),
+    [tree, ownId],
+  );
   const chooser = useRef<HTMLInputElement>(null);
   useEffect(() => {
     addFilesRef.current = add;
@@ -595,6 +603,7 @@ function TextEditor(props: {
         </ul>
       )}
       <SuggestMenu menu={menu} />
+      <CanvasHost editor={editor} pages={pages} />
     </>
   );
 }

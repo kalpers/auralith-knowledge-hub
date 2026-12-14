@@ -70,6 +70,8 @@ function settingsKey(node: Node): string {
   const attrs: Record<string, unknown> = { ...("attrs" in node ? node.attrs : undefined) };
   if (node.type === "taskItem") delete attrs.id;
   if (node.type === "orderedList") attrs.start ??= 1;
+  // A drawing is shown whole, so its shapes and lines are part of what it is (Phase 21 D9).
+  if (node.type === "canvas") attrs.content = node.content ?? [];
   return `${node.type}${stable(attrs)}`;
 }
 
@@ -153,6 +155,7 @@ const isWhole = (node: Node) =>
   node.type === "media" ||
   node.type === "embed" ||
   node.type === "diagram" ||
+  node.type === "canvas" ||
   (MACRO_TYPES as readonly string[]).includes(node.type);
 
 function childrenOf(node: Node): Node[] {

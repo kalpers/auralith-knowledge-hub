@@ -1,6 +1,7 @@
 import { fileKey } from "@/modules/files/file-views";
+import { canvasMermaid, canvasOutline } from "@/modules/pages/canvas-export";
 import { PANELS } from "@/modules/pages/content-options";
-import type { Block, Cell, Inline, Mark, Row } from "@/modules/pages/content";
+import type { Block, Canvas, Cell, Inline, Mark, Row } from "@/modules/pages/content";
 
 import type { ExportedContent, ExportFile, ExportMacro, PageHref } from "./export-model";
 
@@ -127,6 +128,21 @@ function listItem(writer: Writer, marker: string, content: Block[]): string {
 function pageLink(writer: Writer, id: string, title: string, path: string): string {
   const href = writer.context.page(id, path);
   return href ? `[${escapeText(title)}](${destination(href)})` : escapeText(title);
+}
+
+/** A drawing as Mermaid text, which loses positions, with links to the pages it names (D8, D10). */
+function canvas(writer: Writer, node: Canvas): string {
+  const links = canvasOutline(node).shapes.flatMap((shape) => {
+    const path = shape.pageId ? writer.content.links[shape.pageId] : undefined;
+    return path ? [pageLink(writer, shape.pageId!, shape.name, path)] : [];
+  });
+  return [
+    node.attrs.description ? escapeText(node.attrs.description) : "",
+    fenced(canvasMermaid(node), "mermaid"),
+    links.length > 0 ? `Linked pages: ${links.join(", ")}` : "",
+  ]
+    .filter(Boolean)
+    .join("\n\n");
 }
 
 function childList(writer: Writer, pages: { id: string; title: string; path: string; children?: unknown[] }[], depth = 0): string {
@@ -279,6 +295,8 @@ function block(writer: Writer, node: Block): string {
         .join("\n\n");
     case "media":
       return media(writer, node.attrs);
+    case "canvas":
+      return canvas(writer, node);
     default: {
       const result = writer.content.macros[writer.macro];
       writer.macro += 1;

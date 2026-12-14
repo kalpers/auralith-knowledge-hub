@@ -12,7 +12,8 @@ import { logger } from "@/infrastructure/logging/logger";
 import { withTransaction, type Transaction } from "@/infrastructure/transactions/with-transaction";
 import { readerFileObjects } from "@/modules/files/page-files";
 import { fileKey } from "@/modules/files/file-views";
-import { fileReferences, linkedPageIds, namedUserIds, readContent, type PageContent } from "@/modules/pages/content";
+import { resolveDrawingIcons } from "@/modules/drawing-icons/drawing-icons";
+import { fileReferences, linkedPageIds, namedUserIds, readContent, uploadedIconIds, type PageContent } from "@/modules/pages/content";
 import { resolveMacros, type MacroResult } from "@/modules/pages/macros";
 import { auditPage } from "@/modules/pages/page-audit";
 import { pagePath } from "@/modules/pages/page-path";
@@ -224,6 +225,7 @@ async function exportedContent(
     links: await resolveLinks(tx, user.id, linkedPageIds(content)),
     people: await resolvePeople(tx, user.organizationId, namedUserIds(content)),
     files: Object.fromEntries(files.map((file) => [fileKey(file), file])),
+    icons: await resolveDrawingIcons(tx, user.organizationId, uploadedIconIds(content)),
     macros,
   };
 }
@@ -247,6 +249,7 @@ async function exportedMacro(tx: Transaction, user: AuthorizedUser, result: Macr
       links: page.links,
       people: page.people,
       files: Object.fromEntries(files.map((file) => [fileKey(file), file])),
+      icons: page.icons,
       // One level deep: included pages show their own includes as links.
       macros: page.macros.map((macro) =>
         macro.type === "includePage" && macro.state === "shown"

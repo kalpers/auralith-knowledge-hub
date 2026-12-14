@@ -12,6 +12,7 @@ import {
   users,
 } from "@/db/schema";
 import type { Transaction } from "@/infrastructure/transactions/with-transaction";
+import type { IconView } from "@/modules/drawing-icons/icon-tree";
 import type { FileView } from "@/modules/files/file-views";
 import type { Player } from "@/modules/organization/embed-rules";
 import { readableVersions } from "@/modules/permissions/file-access";
@@ -57,6 +58,7 @@ export type Included = {
   people: Record<string, string>;
   embeds: Record<string, Player>;
   files: Record<string, FileView>;
+  icons: Record<string, IconView>;
   macros: MacroResult[];
 };
 

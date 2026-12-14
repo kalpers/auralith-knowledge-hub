@@ -46,6 +46,7 @@ import {
   removeRestriction,
   setRestriction,
 } from "@/modules/pages/restrictions";
+import { SCHEMA_VERSION } from "@/modules/pages/schema-version";
 import { listTrash, purgeOldTrash, purgePage, restorePage, trashPage } from "@/modules/pages/trash";
 import type { TreeNode } from "@/modules/pages/tree";
 import type { Actor } from "@/modules/permissions/authorize";
@@ -157,7 +158,7 @@ describe("writing and publishing", () => {
       .where(eq(pageVersions.pageId, id))
       .orderBy(pageVersions.number);
     expect(versions.map(({ number }) => number)).toEqual([1, 2]);
-    expect(versions[1]).toMatchObject({ note: "Why", publishedByUserId: adminUser.id, schemaVersion: 5 });
+    expect(versions[1]).toMatchObject({ note: "Why", publishedByUserId: adminUser.id, schemaVersion: SCHEMA_VERSION });
     expect([...versions[1].contributorUserIds].sort()).toEqual([editorUser.id, adminUser.id].sort());
     expect(await auditOf(id)).toEqual(["pages.created", "pages.published", "pages.published"]);
     const events = await db().select().from(auditEvents).where(eq(auditEvents.targetId, id));

@@ -2,6 +2,7 @@ export * from "./account-links";
 export * from "./account-notices";
 export * from "./audit-events";
 export * from "./comments";
+export * from "./drawing-icons";
 export * from "./embed-sites";
 export * from "./files";
 export * from "./finding";

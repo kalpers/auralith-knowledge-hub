@@ -61,6 +61,16 @@
   --text-purple: light-dark(#5925dc, #bba8ff);
   --soft-purple: light-dark(#ebe9fe, #2e2456);
 
+  /* Cloud vendors' brand colors, for their service icons (owner, 2026-12-14, changing Phase 22
+     C1). The same in both modes, and the same as VENDOR_COLORS in cloud-services.ts. */
+  --vendor-aws: #ff9900;
+  --vendor-azure: #0078d4;
+  --vendor-microsoft: #7fba00;
+  --vendor-databricks: #ff3621;
+  --vendor-snowflake: #29b5e8;
+  --vendor-gcp: #4285f4;
+  --vendor-kubernetes: #326ce5;
+
   color-scheme: light;
 }
 :root[data-theme="dark"] {
