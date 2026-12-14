@@ -6,7 +6,20 @@ import StarterKit from "@tiptap/starter-kit";
 
 import type { Macro } from "./content";
 import {
+  CANVAS_EXTENT,
   DEFAULT_MACRO_LIMIT,
+  isCanvasId,
+  isCanvasLayout,
+  isLineArrows,
+  isLineDash,
+  isLineSide,
+  isShapeIcon,
+  isShapeKind,
+  MAX_CANVAS_DESCRIPTION,
+  MAX_CANVAS_TEXT,
+  MAX_SHAPE_SIZE,
+  MIN_SHAPE_SIZE,
+  newCanvasId,
   isAlignment,
   isChildDepth,
   isCodeLanguage,
@@ -194,7 +207,7 @@ const Panel = Node.create({
 const Expand = Node.create({
   name: "expand",
   group: "wide",
-  content: "(block | panel | columns | table | embed | diagram | media | macro)+",
+  content: "(block | panel | columns | table | embed | diagram | media | canvas | macro)+",
   defining: true,
   isolating: true,
   addAttributes: () => ({ title: data("title", "expand", "", upTo(MAX_EXPAND_TITLE)) }),
@@ -214,7 +227,7 @@ const Columns = Node.create({
 
 const Column = Node.create({
   name: "column",
-  content: "(block | panel | table | embed | diagram | media | macro)+",
+  content: "(block | panel | table | embed | diagram | media | canvas | macro)+",
   isolating: true,
   parseHTML: () => [{ tag: "div[data-column]" }],
   renderHTML: () => ["div", { "data-column": "" }, 0],
@@ -277,6 +290,68 @@ const Media = Node.create({
     },
   ],
   renderHTML: ({ HTMLAttributes }) => ["div", HTMLAttributes, "File"],
+});
+
+/**
+ * A drawing (3.12, D2). Each shape and line is a node of its own with plain values, so two people
+ * changing different shapes merge. The page editor shows it with its own view; this HTML is for
+ * copying and pasting, which gives a pasted drawing a new name.
+ */
+export const Canvas = Node.create({
+  name: "canvas",
+  group: "wide",
+  atom: true,
+  draggable: true,
+  content: "(canvasShape | canvasLine)*",
+  addAttributes: () => ({
+    id: data("id", "canvas", "", () => newCanvasId()),
+    // Not data-layout, which columns use.
+    layout: data("layout", "canvas-layout", "free", only(isCanvasLayout)),
+    description: data("description", "description", "", upTo(MAX_CANVAS_DESCRIPTION)),
+  }),
+  parseHTML: () => [{ tag: "div[data-canvas]" }],
+  renderHTML: ({ HTMLAttributes }) => ["div", HTMLAttributes, 0],
+});
+
+const canvasId = (value: string) => (isCanvasId(value) ? value : undefined);
+const nullable = <T>(read: (value: string) => T | undefined) => (value: string) =>
+  value === "" ? undefined : read(value);
+
+export const CanvasShape = Node.create({
+  name: "canvasShape",
+  atom: true,
+  addAttributes: () => ({
+    id: data("id", "shape", "", canvasId),
+    kind: data("kind", "kind", "rectangle", only(isShapeKind)),
+    x: data("x", "x", 0, between(-CANVAS_EXTENT, CANVAS_EXTENT)),
+    y: data("y", "y", 0, between(-CANVAS_EXTENT, CANVAS_EXTENT)),
+    width: data("width", "width", 160, between(MIN_SHAPE_SIZE, MAX_SHAPE_SIZE)),
+    height: data("height", "height", 64, between(MIN_SHAPE_SIZE, MAX_SHAPE_SIZE)),
+    text: data("text", "text", null as string | null, nullable(upTo(MAX_CANVAS_TEXT))),
+    color: data("color", "color", null as string | null, only(isColor)),
+    icon: data("icon", "icon", null as string | null, only(isShapeIcon)),
+    pageId: data("pageId", "page", null as string | null, uuid),
+  }),
+  parseHTML: () => [{ tag: "div[data-shape]" }],
+  renderHTML: ({ HTMLAttributes }) => ["div", HTMLAttributes],
+});
+
+export const CanvasLine = Node.create({
+  name: "canvasLine",
+  atom: true,
+  addAttributes: () => ({
+    id: data("id", "line", "", canvasId),
+    from: data("from", "from", "", canvasId),
+    to: data("to", "to", "", canvasId),
+    fromSide: data("fromSide", "from-side", null as string | null, only(isLineSide)),
+    toSide: data("toSide", "to-side", null as string | null, only(isLineSide)),
+    text: data("text", "text", null as string | null, nullable(upTo(MAX_CANVAS_TEXT))),
+    dash: data("dash", "dash", "solid", only(isLineDash)),
+    arrows: data("arrows", "arrows", "end", only(isLineArrows)),
+    color: data("color", "color", null as string | null, only(isColor)),
+  }),
+  parseHTML: () => [{ tag: "div[data-line]" }],
+  renderHTML: ({ HTMLAttributes }) => ["div", HTMLAttributes],
 });
 
 const scope = () => data("scope", "scope", "space", only(isMacroScope));
@@ -413,6 +488,9 @@ export const editorExtensions = [
   Embed,
   Diagram,
   Media,
+  Canvas,
+  CanvasShape,
+  CanvasLine,
   ...Macros,
   Table.extend({ group: "wide" }).configure({ resizable: true, cellMinWidth: 40 }),
   TableRow,

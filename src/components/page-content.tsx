@@ -17,6 +17,7 @@ import { MACRO_NAMES, MACRO_TYPES, PANELS } from "@/modules/pages/content-option
 import { headingsOf, macroSummary, type Heading } from "@/modules/pages/macro-rules";
 import type { ChildPage, Included, ListedPage, MacroResult } from "@/modules/pages/macros";
 
+import { CanvasPicture } from "./canvas-picture";
 import { Diagram } from "./diagram";
 import { EmbedFrame } from "./embed-frame";
 import { Media } from "./media";
@@ -384,6 +385,9 @@ function BlockNode({ node, to }: { node: Block; to: References }): ReactNode {
       return <Diagram code={node.attrs.code} description={node.attrs.description} />;
     case "media":
       return <Media attrs={node.attrs} file={to.files[fileKey(node.attrs)]} />;
+    case "canvas":
+      // Links to pages the reader can't view are left out, as in text (D10).
+      return <CanvasPicture canvas={node} links={to.links} />;
     default:
       return <MacroBlock node={node} to={to} />;
   }

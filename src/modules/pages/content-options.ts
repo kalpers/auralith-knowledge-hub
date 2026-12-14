@@ -79,6 +79,102 @@ export const MAX_MEDIA_TEXT = 500;
 export const MIN_MEDIA_WIDTH = 10;
 export const MAX_MEDIA_WIDTH = 100;
 
+/** Drawn diagrams (3.12, Phase 21). A mind map lays itself out; a free drawing is placed by hand. */
+export const CANVAS_LAYOUTS = ["free", "mindmap"] as const;
+export type CanvasLayout = (typeof CANVAS_LAYOUTS)[number];
+export const SHAPE_KINDS = [
+  "rectangle",
+  "rounded",
+  "ellipse",
+  "text",
+  "note",
+  "container",
+  "terminal",
+  "decision",
+  "data",
+  "document",
+  "database",
+  "subprocess",
+  "lane",
+  "central",
+  "topic",
+  "icon",
+] as const;
+export type ShapeKind = (typeof SHAPE_KINDS)[number];
+/** Drawn under everything else. Moving one moves what is inside it (D13). */
+export const HOLDER_KINDS: readonly ShapeKind[] = ["container", "lane"];
+/** Our own icons (D11). Phase 22 adds cloud services to this list. */
+export const SHAPE_ICONS = [
+  "server",
+  "database",
+  "queue",
+  "storage",
+  "user",
+  "group",
+  "browser",
+  "mobile",
+  "firewall",
+  "loadBalancer",
+  "network",
+  "api",
+  "cloud",
+  "function",
+  "containerImage",
+  "key",
+] as const;
+export type ShapeIcon = (typeof SHAPE_ICONS)[number];
+export const SHAPE_NAMES: Record<ShapeKind, string> = {
+  rectangle: "Rectangle",
+  rounded: "Rounded rectangle",
+  ellipse: "Ellipse",
+  text: "Text",
+  note: "Note",
+  container: "Container",
+  terminal: "Start or end",
+  decision: "Decision",
+  data: "Input or output",
+  document: "Document",
+  database: "Database",
+  subprocess: "Subprocess",
+  lane: "Lane",
+  central: "Central topic",
+  topic: "Topic",
+  icon: "Icon",
+};
+export const ICON_NAMES: Record<ShapeIcon, string> = {
+  server: "Server",
+  database: "Database",
+  queue: "Queue",
+  storage: "Storage",
+  user: "Person",
+  group: "Group of people",
+  browser: "Web browser",
+  mobile: "Mobile device",
+  firewall: "Firewall",
+  loadBalancer: "Load balancer",
+  network: "Network",
+  api: "API",
+  cloud: "Cloud",
+  function: "Function",
+  containerImage: "Container image",
+  key: "Key or secret",
+};
+export const LINE_SIDES = ["top", "right", "bottom", "left"] as const;
+export type LineSide = (typeof LINE_SIDES)[number];
+export const LINE_DASHES = ["solid", "dashed"] as const;
+export type LineDash = (typeof LINE_DASHES)[number];
+export const LINE_ARROWS = ["none", "end", "both"] as const;
+export type LineArrows = (typeof LINE_ARROWS)[number];
+export const MAX_CANVASES = 20;
+export const MAX_SHAPES = 500;
+export const MAX_LINES = 800;
+export const MAX_CANVAS_TEXT = 200;
+export const MAX_CANVAS_DESCRIPTION = 500;
+/** How far from the middle a shape may be placed, either way. */
+export const CANVAS_EXTENT = 100_000;
+export const MIN_SHAPE_SIZE = 8;
+export const MAX_SHAPE_SIZE = 4_000;
+
 /** Macros (11.4, Phase 12 D2). */
 export const MAX_MACROS = 20;
 export const MAX_INCLUDES = 5;
@@ -132,6 +228,21 @@ export const isCodeLanguage = isOneOf(CODE_LANGUAGES);
 export const isMediaShown = isOneOf(MEDIA_SHOWN);
 export const isMediaAlignment = isOneOf(MEDIA_ALIGNMENTS);
 export const isMacroScope = isOneOf(MACRO_SCOPES);
+export const isCanvasLayout = isOneOf(CANVAS_LAYOUTS);
+export const isShapeKind = isOneOf(SHAPE_KINDS);
+export const isShapeIcon = isOneOf(SHAPE_ICONS);
+export const isLineSide = isOneOf(LINE_SIDES);
+export const isLineDash = isOneOf(LINE_DASHES);
+export const isLineArrows = isOneOf(LINE_ARROWS);
+
+/** A drawing's, shape's or line's own name, made by the editor. */
+export function isCanvasId(value: unknown): value is string {
+  return typeof value === "string" && /^[A-Za-z0-9_-]{1,40}$/.test(value);
+}
+
+export function newCanvasId(): string {
+  return crypto.randomUUID().replaceAll("-", "");
+}
 export const isTocLevel = (value: unknown): value is TocLevel =>
   (TOC_LEVELS as readonly unknown[]).includes(value);
 export const isChildDepth = (value: unknown): value is ChildDepth =>

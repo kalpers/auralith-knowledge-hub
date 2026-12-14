@@ -12,6 +12,7 @@ import { editorExtensions } from "@/modules/pages/editor-extensions";
 import { MAX_TEMPLATE_DESCRIPTION, MAX_TEMPLATE_NAME } from "@/modules/templates/template-rules";
 
 import { TaskIds } from "./editor/behavior";
+import { CanvasHost, withCanvasView } from "./editor/canvas-view";
 import { ContextBar } from "./editor/context-bar";
 import { Suggest, SuggestMenu, SuggestMenuState } from "./editor/suggest";
 import { Toolbar, ToolButton } from "./editor/toolbar";
@@ -63,7 +64,7 @@ export function TemplateEditor(props: Props) {
   const [changed, setChanged] = useState(false);
   const [menu] = useState(() => new SuggestMenuState());
   const editor = useEditor({
-    extensions: [...editorExtensions, TemplateHistory, TaskIds, Suggest.configure({ menu })],
+    extensions: [...withCanvasView(editorExtensions), TemplateHistory, TaskIds, Suggest.configure({ menu })],
     content: props.content,
     immediatelyRender: false,
     shouldRerenderOnTransaction: true,
@@ -140,6 +141,8 @@ export function TemplateEditor(props: Props) {
       {editor && <ContextBar editor={editor} embedSites={props.embedSites} />}
       <EditorContent editor={editor} />
       <SuggestMenu menu={menu} />
+      {/* A template belongs to no space, so its shapes link to no pages. */}
+      <CanvasHost editor={editor} pages={[]} />
       <p className="my-2">
         Templates can&apos;t hold files or images. Add them to a page after making it.
       </p>

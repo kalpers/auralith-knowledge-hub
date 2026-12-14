@@ -305,6 +305,19 @@ describe("presence", () => {
     });
   });
 
+  it("passes on what is selected in a drawing, and drops anything else (3.12)", async () => {
+    const [drawer, watcher] = [await open(editor), await open(other)];
+    const canvasOf = () => (stateOf(watcher, drawer.document.clientID) as { canvas?: unknown } | undefined)?.canvas;
+    drawer.provider.awareness!.setLocalState({ cursor: null, canvas: { id: "c1", selected: ["s1", "s2"] } });
+    await vi.waitFor(() => expect(canvasOf()).toEqual({ id: "c1", selected: ["s1", "s2"] }));
+    for (const canvas of [{ id: "c1", selected: [], extra: "<b>" }, { id: "not an id!", selected: [] }, "c1"]) {
+      drawer.provider.awareness!.setLocalState({ cursor: null, canvas: { id: "c1", selected: ["s1"] } });
+      await vi.waitFor(() => expect(canvasOf()).toEqual({ id: "c1", selected: ["s1"] }));
+      drawer.provider.awareness!.setLocalState({ cursor: null, canvas });
+      await vi.waitFor(() => expect(canvasOf()).toBeNull());
+    }
+  });
+
   it("can't change or remove another connection's", async () => {
     const [victim, attacker, watcher] = [await open(editor), await open(other), await open(other)];
     victim.provider.awareness!.setLocalState({ cursor: null });

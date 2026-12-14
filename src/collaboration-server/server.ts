@@ -17,6 +17,7 @@ import {
   initialsOf,
   liveDocumentName,
   pickColor,
+  readCanvasPresence,
   STORE_REQUEST,
   type LiveEditor,
   type LiveMessage,
@@ -362,6 +363,7 @@ export class CollaborationServer {
       states.set(clientId, {
         user: this.identity(document, session),
         cursor: small ? cursor : null,
+        canvas: readCanvasPresence(state.canvas),
       });
     }
     for (const clientId of removed) {

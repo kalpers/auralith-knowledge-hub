@@ -86,6 +86,7 @@ Approved by the owner as recommended, 2026-11-24:
 | 3.9 | No raw HTML or scripts in pages. |
 | 3.10 | Mermaid diagrams in v1; equations later. |
 | 3.11 | On phones, reading and commenting work fully, with basic editing. Full editing on tablets and desktops. |
+| 3.12 | Drawn diagrams: a block in a page where shapes are placed and connected, for flowcharts, mind maps and architecture, edited live by several people. Cloud service libraries (AWS, Azure, Microsoft, Databricks and others) use our own icons; organization admins may upload official icon packs. Added by the owner, 2026-12-13 (Phases 21 and 22). It is not a whiteboard (15.2). |
 
 ## Area 4: Live editing
 

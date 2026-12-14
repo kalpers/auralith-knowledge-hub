@@ -56,6 +56,14 @@ export function pageText(
       case "media":
         parts.push(`\n${node.attrs.caption ?? ""} ${node.attrs.alt ?? ""}\n`);
         break;
+      // A drawing's words are read, unlike Mermaid code (Phase 21 D9).
+      case "canvas":
+        parts.push(`\n${node.attrs.description}\n`);
+        break;
+      case "canvasShape":
+      case "canvasLine":
+        parts.push(`\n${node.attrs.text ?? ""}\n`);
+        break;
       case "hardBreak":
         parts.push(" ");
         break;

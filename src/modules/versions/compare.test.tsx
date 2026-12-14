@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import { Comparison as View } from "@/components/comparison";
 import { readContent, type Block, type Inline, type PageContent } from "@/modules/pages/content";
+import { SCHEMA_VERSION } from "@/modules/pages/schema-version";
 
 import { compareContent, type Change, type Comparison, type InlineChange } from "./compare";
 
@@ -18,7 +19,7 @@ const p = (...content: (Inline | string)[]) =>
     type: "paragraph",
     ...(content.length && { content: content.map((item) => (typeof item === "string" ? text(item) : item)) }),
   }) as Block;
-const doc = (...content: unknown[]) => readContent({ type: "doc", content }, 3);
+const doc = (...content: unknown[]) => readContent({ type: "doc", content }, SCHEMA_VERSION);
 const compare = (older: PageContent, newer: PageContent, titles = ["Title", "Title"]) =>
   compareContent({ title: titles[0], content: older }, { title: titles[1], content: newer });
 const bold = { type: "bold" };
@@ -113,6 +114,11 @@ const samples: Record<string, (value: string) => unknown> = {
   embed: (v) => ({ type: "embed", attrs: { url: `https://example.com/${v}` } }),
   diagram: (v) => ({ type: "diagram", attrs: { code: `graph TD; a-->${v}`, description: "" } }),
   media: (v) => ({ type: "media", attrs: { fileId: FILE, number: 1, shown: "image", caption: v } }),
+  canvas: (v) => ({
+    type: "canvas",
+    attrs: { id: "c1", layout: "free", description: "" },
+    content: [{ type: "canvasShape", attrs: { id: "s1", kind: "rectangle", x: 0, y: 0, width: 120, height: 60, text: v } }],
+  }),
 };
 
 const sampleDoc = (value: string) => doc(...Object.values(samples).map((make) => make(value)));
@@ -127,7 +133,7 @@ describe("comparing", () => {
   it("finds the change inside every kind of block", () => {
     const [older, newer] = [sampleDoc("red"), sampleDoc("green")];
     const result = check(older, newer);
-    const whole = ["embed", "diagram", "media"];
+    const whole = ["embed", "diagram", "media", "canvas"];
     for (const name of Object.keys(samples)) {
       const found = result.blocks.filter(({ node }) => node.type === name).map(({ kind }) => kind);
       expect([name, found]).toEqual([name, whole.includes(name) ? ["removed", "added"] : ["changed"]]);

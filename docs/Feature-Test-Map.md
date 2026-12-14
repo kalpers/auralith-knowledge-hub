@@ -56,6 +56,7 @@ Which tests cover each approved v1 feature in `Feature-Walkthrough.md` (Phase 18
 | 3.9 | No raw HTML or scripts | pages: "diagrams are images, faulty ones show their text, and hostile ones run nothing"; files: "hostile files run nothing, whatever they are called"; hardening: "every screen and download carries the security headers" | pages/full-editor, pages/pages | full-editor, security-headers | |
 | 3.10 | Mermaid diagrams | pages: "diagrams are images…", "only pages with a diagram load the code that draws them" | pages/full-editor | full-editor | |
 | 3.11 | Phones: reading and commenting, basic editing | pages: "phones have basic editing, and everything can be read"; comments: "a commenter's inline comment, on a phone…"; look-and-feel: "on a phone, a page can be read, commented on and edited…" | | | |
+| 3.12 | Drawn diagrams: shapes, flowcharts, mind maps, IT shapes | drawings: "a writer draws a flowchart, and a reader reads it in light and dark", "a mind map grows from the keyboard", "two people edit one drawing and see each other's selection", "React Flow is loaded only when a drawing is opened", "phones read drawings, and don't offer to edit them" | pages/canvas, collaboration/collaboration-server | canvas, live-rules, compare | |
 
 ## Area 4: Live editing
 

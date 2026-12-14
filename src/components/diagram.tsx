@@ -15,7 +15,7 @@ function currentMode(): Mode {
 }
 
 /** Follows the mode as the person or the device changes it. */
-function useMode(): Mode | undefined {
+export function useMode(): Mode | undefined {
   const [mode, setMode] = useState<Mode>();
   useEffect(() => {
     const update = () => setMode(currentMode());

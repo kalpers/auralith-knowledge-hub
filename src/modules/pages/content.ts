@@ -1,7 +1,28 @@
 import { AppError } from "@/infrastructure/errors/app-error";
 
 import {
+  CANVAS_EXTENT,
   DEFAULT_MACRO_LIMIT,
+  isCanvasId,
+  isCanvasLayout,
+  isLineArrows,
+  isLineDash,
+  isLineSide,
+  isShapeIcon,
+  isShapeKind,
+  MAX_CANVAS_DESCRIPTION,
+  MAX_CANVAS_TEXT,
+  MAX_CANVASES,
+  MAX_LINES,
+  MAX_SHAPE_SIZE,
+  MAX_SHAPES,
+  MIN_SHAPE_SIZE,
+  type CanvasLayout,
+  type LineArrows,
+  type LineDash,
+  type LineSide,
+  type ShapeIcon,
+  type ShapeKind,
   isAlignment,
   isChildDepth,
   isCodeLanguage,
@@ -48,6 +69,7 @@ import { parseContentV1 } from "./content-v1";
 import { parseContentV2 } from "./content-v2";
 import { parseContentV3 } from "./content-v3";
 import { parseContentV4 } from "./content-v4";
+import { parseContentV5 } from "./content-v5";
 import { SCHEMA_VERSION } from "./schema-version";
 
 export { SCHEMA_VERSION };
@@ -98,6 +120,39 @@ export type MediaAttrs = {
   alt?: string;
 };
 
+/** A shape in a drawing. Positions are of its top left corner, in the drawing's own units. */
+export type ShapeAttrs = {
+  id: string;
+  kind: ShapeKind;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  text?: string;
+  color?: Color;
+  /** Drawn on icon shapes only. */
+  icon?: ShapeIcon;
+  pageId?: string;
+};
+/** A line between two shapes. One whose shape is gone is kept and not drawn (D4). */
+export type LineAttrs = {
+  id: string;
+  from: string;
+  to: string;
+  fromSide?: LineSide;
+  toSide?: LineSide;
+  text?: string;
+  /** Solid if not set. */
+  dash?: Exclude<LineDash, "solid">;
+  /** At the end if not set. */
+  arrows?: Exclude<LineArrows, "end">;
+  color?: Color;
+};
+export type CanvasShape = { type: "canvasShape"; attrs: ShapeAttrs };
+export type CanvasLine = { type: "canvasLine"; attrs: LineAttrs };
+export type CanvasAttrs = { id: string; layout: CanvasLayout; description: string };
+export type Canvas = { type: "canvas"; attrs: CanvasAttrs; content?: (CanvasShape | CanvasLine)[] };
+
 export type Block =
   | { type: "paragraph"; attrs?: Aligned; content?: Inline[] }
   | { type: "heading"; attrs: { level: 1 | 2 | 3 | 4 } & Aligned; content?: Inline[] }
@@ -114,6 +169,7 @@ export type Block =
   | { type: "embed"; attrs: { url: string } }
   | { type: "diagram"; attrs: { code: string; description: string } }
   | { type: "media"; attrs: MediaAttrs }
+  | Canvas
   | Macro;
 
 /** Worked out for each reader when the page is read, never stored (11.4, Phase 12 D3). */
@@ -128,7 +184,7 @@ export type Macro =
 
 export type ListItem = { type: "listItem"; content: Block[] };
 export type PageContent = { type: "doc"; content: Block[] };
-export type ContentNode = Block | ListItem | Task | Inline | Row | Cell | Column;
+export type ContentNode = Block | ListItem | Task | Inline | Row | Cell | Column | CanvasShape | CanvasLine;
 
 export const EMPTY_CONTENT: PageContent = { type: "doc", content: [{ type: "paragraph" }] };
 
@@ -290,16 +346,24 @@ const MACROS = [
   "recentPages",
   "fileList",
 ] as const;
+const WIDE = ["embed", "diagram", "media", "canvas"] as const;
 const PLACES = {
-  top: new Set<unknown>([...SIMPLE, "panel", "expand", "columns", "table", "embed", "diagram", "media", ...MACROS]),
+  top: new Set<unknown>([...SIMPLE, "panel", "expand", "columns", "table", ...WIDE, ...MACROS]),
   simple: new Set<unknown>(SIMPLE),
   cell: new Set<unknown>([...SIMPLE, "panel", "media"]),
-  column: new Set<unknown>([...SIMPLE, "panel", "table", "embed", "diagram", "media", ...MACROS]),
-  expand: new Set<unknown>([...SIMPLE, "panel", "columns", "table", "embed", "diagram", "media", ...MACROS]),
+  column: new Set<unknown>([...SIMPLE, "panel", "table", ...WIDE, ...MACROS]),
+  expand: new Set<unknown>([...SIMPLE, "panel", "columns", "table", ...WIDE, ...MACROS]),
 };
 type Place = keyof typeof PLACES;
 
-type Counts = { embeds: number; diagrams: number; media: number; macros: number; includes: number };
+type Counts = {
+  embeds: number;
+  diagrams: number;
+  media: number;
+  macros: number;
+  includes: number;
+  canvases: number;
+};
 
 function parseBlocks(value: unknown, place: Place, depth: number, counts: Counts): Block[] {
   const items = list(value);
@@ -518,6 +582,10 @@ function parseBlock(value: unknown, place: Place, depth: number, counts: Counts)
       counts.media += 1;
       if (counts.media > MAX_MEDIA) refuse();
       return { type: "media", attrs: parseMedia(raw.attrs) };
+    case "canvas":
+      counts.canvases += 1;
+      if (counts.canvases > MAX_CANVASES) refuse();
+      return parseCanvas(raw);
     case "tableOfContents":
     case "childPages":
     case "includePage":
@@ -596,11 +664,94 @@ function parseMedia(value: unknown): MediaAttrs {
   });
 }
 
+function canvasId(value: unknown): string {
+  return isCanvasId(value) ? value : refuse();
+}
+
+/** Plain text, which may run over several lines. Empty is the same as none. */
+function canvasText(value: unknown): string | undefined {
+  return plainText(value ?? "", MAX_CANVAS_TEXT) || undefined;
+}
+
+function parseShape(raw: Raw): CanvasShape {
+  const attrs = attributes(raw.attrs, ["id", "kind", "x", "y", "width", "height", "text", "color", "icon", "pageId"]);
+  if (!isShapeKind(attrs.kind)) refuse();
+  if (attrs.color !== undefined && !isColor(attrs.color)) refuse();
+  if (attrs.icon !== undefined && !isShapeIcon(attrs.icon)) refuse();
+  return {
+    type: "canvasShape",
+    attrs: present({
+      id: canvasId(attrs.id),
+      kind: attrs.kind,
+      x: whole(attrs.x, -CANVAS_EXTENT, CANVAS_EXTENT),
+      y: whole(attrs.y, -CANVAS_EXTENT, CANVAS_EXTENT),
+      width: whole(attrs.width, MIN_SHAPE_SIZE, MAX_SHAPE_SIZE),
+      height: whole(attrs.height, MIN_SHAPE_SIZE, MAX_SHAPE_SIZE),
+      text: canvasText(attrs.text),
+      color: attrs.color as Color | undefined,
+      icon: attrs.icon as ShapeIcon | undefined,
+      pageId: attrs.pageId === undefined ? undefined : uuid(attrs.pageId),
+    }),
+  };
+}
+
+function parseLine(raw: Raw): CanvasLine {
+  const attrs = attributes(raw.attrs, ["id", "from", "to", "fromSide", "toSide", "text", "dash", "arrows", "color"]);
+  for (const side of [attrs.fromSide, attrs.toSide]) if (side !== undefined && !isLineSide(side)) refuse();
+  const dash = attrs.dash ?? "solid";
+  const arrows = attrs.arrows ?? "end";
+  if (!isLineDash(dash) || !isLineArrows(arrows)) refuse();
+  if (attrs.color !== undefined && !isColor(attrs.color)) refuse();
+  return {
+    type: "canvasLine",
+    attrs: present({
+      id: canvasId(attrs.id),
+      from: canvasId(attrs.from),
+      to: canvasId(attrs.to),
+      fromSide: attrs.fromSide as LineSide | undefined,
+      toSide: attrs.toSide as LineSide | undefined,
+      text: canvasText(attrs.text),
+      dash: dash === "solid" ? undefined : dash,
+      arrows: arrows === "end" ? undefined : arrows,
+      color: attrs.color as Color | undefined,
+    }),
+  };
+}
+
+/** A drawing. Shapes and lines each have their own name, used once (D2). */
+function parseCanvas(raw: Raw): Canvas {
+  const attrs = attributes(raw.attrs, ["id", "layout", "description"]);
+  const layout = attrs.layout ?? "free";
+  if (!isCanvasLayout(layout)) refuse();
+  const items = raw.content === undefined ? [] : list(raw.content);
+  const content = items.map((item) => {
+    const node = object(item, ["type", "attrs"]);
+    if (node.type === "canvasShape") return parseShape(node);
+    if (node.type === "canvasLine") return parseLine(node);
+    return refuse();
+  });
+  const shapes = content.filter((node) => node.type === "canvasShape");
+  if (shapes.length > MAX_SHAPES || content.length - shapes.length > MAX_LINES) refuse();
+  for (const kind of ["canvasShape", "canvasLine"]) {
+    const ids = content.filter((node) => node.type === kind).map((node) => node.attrs.id);
+    if (new Set(ids).size !== ids.length) refuse();
+  }
+  return {
+    type: "canvas",
+    attrs: {
+      id: canvasId(attrs.id),
+      layout,
+      description: plainText(attrs.description ?? "", MAX_CANVAS_DESCRIPTION),
+    },
+    ...(content.length > 0 && { content }),
+  };
+}
+
 /** Checks content against the schema. Anything it doesn't know is refused, never dropped. */
 export function parseContent(value: unknown): PageContent {
   const raw = object(value, ["type", "content"]);
   if (raw.type !== "doc") refuse();
-  const counts = { embeds: 0, diagrams: 0, media: 0, macros: 0, includes: 0 };
+  const counts = { embeds: 0, diagrams: 0, media: 0, macros: 0, includes: 0, canvases: 0 };
   return { type: "doc", content: parseBlocks(raw.content, "top", 1, counts) };
 }
 
@@ -622,6 +773,7 @@ export function readContent(value: unknown, schemaVersion: number): PageContent 
   if (schemaVersion === 2) return parseContentV2(value);
   if (schemaVersion === 3) return parseContentV3(value);
   if (schemaVersion === 4) return parseContentV4(value);
+  if (schemaVersion === 5) return parseContentV5(value);
   if (schemaVersion !== SCHEMA_VERSION) throw new Error("Unknown content schema version");
   return parseContent(value);
 }
@@ -635,10 +787,11 @@ export function visitContent(content: PageContent, visit: (node: ContentNode) =>
   content.content.forEach(step);
 }
 
-/** The pages that content links to. */
+/** The pages that content links to, from text and from drawn shapes (D10). */
 export function linkedPageIds(content: PageContent): string[] {
   const found = new Set<string>();
   visitContent(content, (node) => {
+    if (node.type === "canvasShape" && node.attrs.pageId) found.add(node.attrs.pageId);
     if (node.type !== "text") return;
     for (const mark of node.marks ?? []) {
       if (mark.type === "pageLink") found.add(mark.attrs.pageId);

@@ -143,6 +143,7 @@ export function ContextBar({ editor, pageId, names, infos, embedSites }: Props) 
           <Diagram code={String(found.node.attrs.code)} description={String(found.node.attrs.description)} />
         </div>
       ))}
+      {part("canvas", "Drawing", (found) => remove("drawing", found))}
       {infos && part("media", "File", (found) => (
         <>
           <MediaControls
